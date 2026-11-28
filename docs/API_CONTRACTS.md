@@ -45,7 +45,7 @@ Préfixe `/api/v1`. L'API officielle est aussi décrite par `/docs` du backend l
 | POST `/groups/{id}/children/{case}/end`            | Fin d'appartenance motivée                                                                     |
 | GET `/groups/{id}/assignments`                     | Métadonnées de gestion accessibles au gestionnaire habilité                                    |
 | POST `/group-assignments/{id}/revoke`              | Révocation motivée immédiate                                                                   |
-| POST `/cases`                                      | Création canonique par professionnel habilité ; identifiant alloué en base                     |
+| POST `/cases`                                      | Enregistrement canonique au centre de session vérifié. Crée l’enfant et son dossier pour les rôles actifs habilités. Un rôle national actif exclut cette commande. |
 | GET `/cases/{id}`                                  | Dossier limité aux informations autorisées                                                     |
 | PATCH `/cases/{id}/identity`                       | Champs canoniques explicitement autorisés ; pas de modification d'identifiants/centre          |
 | POST `/cases/{id}/observations`                    | Catégorie contrôlée, auteur et date imposés par le backend                                     |
@@ -75,6 +75,7 @@ Les pièces jointes du Forum acceptent PDF avec texte, DOCX et TXT UTF-8, au max
 ## Parcours et administration
 
 - `GET /api/v1/cases/{caseId}/identity?view=display` renvoie le nom bilingue et le code sous finalité d’identité. La création d’un dossier retourne `child_code` et `child_code_pending`.
+- `POST /api/v1/cases` ouvre la même procédure d’inscription au travailleur social, au psychologue, à l’éducateur, à l’administration de centre et à l’administrateur régional. Ce dernier consulte le dossier par code dans sa projection administrative. Le dossier successif reste soumis aux droits sociaux et d’identité existants.
 - `GET /api/v1/cases/{caseId}/group-memberships` projette l’historique autorisé. `POST /api/v1/cases/{caseId}/group-transfer` effectue le changement sous transaction et conserve les appartenances précédentes.
 - `GET /api/v1/cases/{caseId}/recommendations/stages/{1..5}` fournit un aperçu documentaire, son empreinte et les contextes de ressources autorisés. `POST` sur la même route enregistre un aperçu courant en historique. Le feedback utilise le circuit central. Le champ facultatif `stageId` du moteur limite les contextes de ressources.
 - `/api/v1/admin/scope`, `/users`, `/groups`, `/templates`, `/cases` et `/stats` appliquent la portée régionale ou nationale. La liste administrative des dossiers est paginée et par code. `/reports/statistics.pdf` reprend les filtres et accepte `language=ar|fr`. `POST /api/v1/admin/codes/{code}/correction` requiert une portée nationale, un centre de référence et un motif.

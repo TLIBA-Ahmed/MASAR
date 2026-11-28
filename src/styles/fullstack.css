@@ -248,6 +248,47 @@
   align-items: center;
   justify-content: center;
 }
+.goal-panel .recommendation-studio-inline {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin: 20px 20px 0;
+}
+.recommendation-studio-inline .studio-generation-actions {
+  display: block;
+  border: 0;
+  padding: 0;
+}
+.recommendation-studio-inline .studio-generation-actions .button {
+  width: 100%;
+}
+.inline-recommendations-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.inline-recommendations-heading h3 {
+  margin: 0;
+  color: var(--role-accent, var(--primary));
+}
+.recommendation-studio-inline .proposal-card {
+  padding: clamp(12px, 2vw, 20px);
+}
+.recommendation-studio-inline .proposal-card .section-heading {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 0;
+}
+.recommendation-studio-inline .proposal-card .badge {
+  white-space: normal;
+}
+.recommendation-studio-inline .proposal-card h4 {
+  margin: 12px 0;
+  color: var(--role-accent, var(--primary));
+  font-size: 1.02rem;
+}
 .roadmap-plan {
   margin-top: 24px;
   padding: 24px;

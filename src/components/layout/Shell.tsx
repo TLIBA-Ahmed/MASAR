@@ -31,6 +31,7 @@ import { accessPolicyService } from '../../services/accessPolicy';
 import { features } from '../../config/features';
 import { api } from '../../services/api';
 import './journey-shell.css';
+import './role-accents.css';
 import { WorkspaceBack } from './WorkspaceBack';
 
 const destinations: [string, string, LucideIcon][] = [
@@ -144,7 +145,7 @@ export function Shell() {
     navigate(path);
   };
   return (
-    <div className="journey-shell">
+    <div className="journey-shell" data-professional-role={session?.role}>
       <header className="journey-shell-header">
         <div className="journey-header-start">
           <div className="journey-header-brand">

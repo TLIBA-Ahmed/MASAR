@@ -5,6 +5,7 @@ import type { ChildJourney } from './types';
 
 export function RehabilitationCycleHistory({ journey }: { journey: ChildJourney }) {
   const { l, date } = useLocale();
+  const closed = journey.caseStatus === 'closed';
   return (
     <Panel className="journey-cycle-history">
       <SectionHeading
@@ -38,6 +39,7 @@ export function RehabilitationCycleHistory({ journey }: { journey: ChildJourney 
                     <Badge tone={d.kind === 'validate_stage' ? 'green' : 'orange'}>
                       {d.kind === 'validate_stage' ? l('مرحلة مصادق عليها', 'Étape validée')
                         : d.kind === 'reopen_stage' ? l('إعادة فتح المرحلة', 'Étape rouverte')
+                        : d.kind === 'close' ? l('ختم الملف', 'Clôture du dossier')
                         : <bdi>{d.to} <ArrowLeft size={12} /> {d.from}</bdi>}
                     </Badge>{' '}
                     {date(d.date)} · {d.professionalId}
@@ -64,7 +66,11 @@ export function RehabilitationCycleHistory({ journey }: { journey: ChildJourney 
                 </p>
               )}
             </div>
-            {cycle.number === journey.cycle && <Badge tone="blue">{l('الحالية', 'Actuel')}</Badge>}
+            {cycle.number === journey.cycle && (
+              <Badge tone={closed ? 'green' : 'blue'}>
+                {closed ? l('مختومة', 'Clôturé') : l('الحالية', 'Actuel')}
+              </Badge>
+            )}
           </article>
         ))}
       </div>

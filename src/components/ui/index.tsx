@@ -279,9 +279,9 @@ export function useAction() {
       'استخدم ملف الإدارة التجريبي لتوثيق هذا القرار.',
       'Sélectionnez le profil Administration pour cette décision.',
     ),
-    SOCIAL_ONLY: l(
-      'يفتح الأخصائي الاجتماعي الملفات الجديدة.',
-      'Les nouveaux dossiers sont ouverts par le travailleur social.',
+    REGISTRATION_FORBIDDEN: l(
+      'فتح ملف جديد غير متاح لهذا الدور.',
+      'Ce rôle ne permet pas d’ouvrir un nouveau dossier.',
     ),
     REASON: l('يرجى توثيق سبب القرار.', 'Veuillez motiver la décision.'),
     SUPERVISION: l(

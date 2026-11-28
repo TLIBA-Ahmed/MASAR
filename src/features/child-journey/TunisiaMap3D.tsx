@@ -1,9 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from 'react';
-import { Focus, Minus, Plus, RotateCcw, RotateCw, Route } from 'lucide-react';
+import { Focus, Minus, Plus, RotateCcw, RotateCw } from 'lucide-react';
 import { useLocale } from '../../i18n';
 import { IconButton } from '../../components/ui';
 import { JourneyCheckpoint } from './JourneyCheckpoint';
-import { journeyGeometry, type JourneyMapLayout, svgRoad } from './mapGeometry';
+import { journeyGeometry, svgRoad } from './mapGeometry';
 import type { MapPositions, MapScene } from './TunisiaScene';
 import type { JourneyCheckpointData } from './types';
 import type { Stage } from '../../types';
@@ -28,9 +28,7 @@ export function TunisiaMap3D({
 }) {
   const { l, b } = useLocale();
   const [mode, setMode] = useState<'3d' | '2d'>('3d');
-  const [layoutPreference, setLayout] = useState<JourneyMapLayout>('horizontal');
-  const layout = summaryView ? 'perspective' : layoutPreference;
-  const [unavailable, setUnavailable] = useState(false);
+  const layout = summaryView ? 'perspective' : 'horizontal';
   const [positions, setPositions] = useState<MapPositions>({});
   const [zoom2d, setZoom2d] = useState(1);
   const [viewport, setViewport] = useState({ width: 1000, height: 365 });
@@ -50,10 +48,7 @@ export function TunisiaMap3D({
     },
     [onPositions],
   );
-  const onFailure = useCallback(() => {
-    setUnavailable(true);
-    setMode('2d');
-  }, []);
+  const onFailure = useCallback(() => setMode('2d'), []);
   useEffect(() => {
     if (selected && mode === '3d') scene.current?.focus(selected);
   }, [selected, mode]);
@@ -94,41 +89,7 @@ export function TunisiaMap3D({
       className={`tunisia-map-card ${overview ? 'is-overview' : ''}`}
       aria-label={l('مسار تفاعلي من خمس مراحل', 'Parcours interactif en cinq étapes')}
     >
-      <div className="journey-map-topline">
-        <span>
-          <Route size={18} aria-hidden="true" />
-          {l('مراحل المسار', 'Étapes du parcours')}
-        </span>
-        <div
-          className="journey-view-toggle"
-          aria-label={l('طريقة عرض المسار', 'Mode d’affichage du parcours')}
-        >
-          <button
-            type="button"
-            aria-pressed={mode === '3d'}
-            disabled={unavailable}
-            onClick={() => setMode('3d')}
-          >
-            3D
-          </button>
-          <button type="button" aria-pressed={mode === '2d'} onClick={() => setMode('2d')}>
-            2D
-          </button>
-          {!summaryView && (
-            <button
-              type="button"
-              aria-pressed={layout === 'perspective'}
-              onClick={() => {
-                setLayout((value) => (value === 'horizontal' ? 'perspective' : 'horizontal'));
-                setZoom2d(1);
-              }}
-            >
-              {l('منظور', 'Perspective')}
-            </button>
-          )}
-        </div>
-      </div>
-      {unavailable && (
+      {mode === '2d' && (
         <p className="journey-fallback-notice" role="status">
           {l('تم تفعيل العرض التفاعلي ثنائي الأبعاد.', 'Le parcours interactif est affiché en 2D.')}
         </p>
@@ -163,8 +124,8 @@ export function TunisiaMap3D({
               viewBox={`0 0 ${graphicWidth} ${graphicHeight}`}
               role="img"
               aria-label={l(
-                'طريق بمنظور متدرّج يربط المحطات الخمس للمسار',
-                'Route en perspective reliant les cinq étapes du parcours',
+                'طريق يربط المحطات الخمس للمسار',
+                'Route reliant les cinq étapes du parcours',
               )}
             >
               <defs>
@@ -214,6 +175,7 @@ export function TunisiaMap3D({
                   selected={selected === s.id}
                   position={positions[s.id]}
                   onSelect={onSelect}
+                  layout={layout}
                 />
               ),
           )}

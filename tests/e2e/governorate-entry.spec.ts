@@ -53,7 +53,7 @@ test('accueil : 24 territoires, clavier, sélection bilingue et login conservé 
   await page.screenshot({ path: '.tmp/login-governorate-fr.png', fullPage: true });
   await page.getByRole('button', { name: demoLoginButton, exact: true }).click();
   await expect(page).toHaveURL(/\/child-journey$/);
-  await expect(page.locator('.journey-child-card')).toHaveCount(6);
+  await expect(page.locator('.journey-child-card')).toHaveCount(7);
   await expect(page.locator('.journey-child-header')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

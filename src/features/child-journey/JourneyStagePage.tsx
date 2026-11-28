@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
-import { BookOpen, Check, Clock3, FileText, LockKeyhole, Plus } from 'lucide-react';
+import { ArrowRight, BookOpen, Check, Circle, Clock3, FileText, LockKeyhole, Plus } from 'lucide-react';
 import { Badge, Button, Empty, Field, Info, Modal, PageHeading, Panel } from '../../components/ui';
 import { stages } from '../../config/workflow';
 import { useLocale } from '../../i18n';
@@ -37,6 +37,19 @@ const badgeTones = {
   pending: 'orange',
   notStarted: 'neutral',
   future: 'neutral',
+} as const;
+
+const substepStyles = {
+  completed: { tone: 'green', icon: Check },
+  validated: { tone: 'green', icon: Check },
+  current: { tone: 'blue', icon: Clock3 },
+  inProgress: { tone: 'blue', icon: Clock3 },
+  pending: { tone: 'orange', icon: Clock3 },
+  notStarted: { tone: 'neutral', icon: Circle },
+  future: { tone: 'neutral', icon: Clock3 },
+  unavailable: { tone: 'neutral', icon: LockKeyhole },
+  notApplicable: { tone: 'neutral', icon: FileText },
+  draft: { tone: 'neutral', icon: FileText },
 } as const;
 
 function StageOverview({ stage }: { stage: Stage }) {
@@ -213,7 +226,9 @@ function CaseStage({ caseId, stage }: { caseId: string; stage: Stage }) {
             </strong>
             <bdi className="mono">{data.child_code}</bdi>
             <Badge tone={badgeTones[s.status]}>{b(statusLabels[s.status])}</Badge>
-            {s.future && s.status !== 'future' && <Badge>{b(statusLabels.future)}</Badge>}
+            {s.future && s.status !== 'future' && (
+              <Badge>{s.status === 'completed' ? l('سجل تاريخي', 'Historique') : b(statusLabels.future)}</Badge>
+            )}
             <span>
               {l('الدورة', 'Cycle')} {data.cycle}
             </span>
@@ -240,10 +255,11 @@ function CaseStage({ caseId, stage }: { caseId: string; stage: Stage }) {
           )}
           {s.future && (
             <Info>
-              {l(
-                'هذه المرحلة مستقبلية في النموذج التجريبي. يمكن قراءة العناصر التاريخية المأذونة.',
-                'Cette étape est future dans le PoC. Les éléments historiques autorisés restent consultables.',
-              )}
+              {s.status === 'completed'
+                ? l('هذه المرحلة مكتملة. السجل التاريخي المأذون متاح للقراءة فقط.',
+                    'Cette étape est terminée. L’historique autorisé est consultable en lecture seule.')
+                : l('هذه المرحلة مستقبلية في النموذج التجريبي. يمكن قراءة العناصر التاريخية المأذونة.',
+                    'Cette étape est future dans le PoC. Les éléments historiques autorisés restent consultables.')}
             </Info>
           )}
           <nav className="stage-sections" aria-label={l('أقسام المرحلة', 'Sections de l’étape')}>
@@ -261,29 +277,59 @@ function CaseStage({ caseId, stage }: { caseId: string; stage: Stage }) {
               </Panel>
               <Panel id="stage-forms">
                 <h2>{l('المراحل الفرعية', 'Sous-étapes')}</h2>
-                <ul className="journey-substeps">
-                  {s.substeps.map((step) => (
-                    <li key={step.key}>
-                      <div>
-                        <strong>{b(step.title)}</strong>
-                        <small>
-                          {b(
-                            statusLabels[step.status as keyof typeof statusLabels] ??
-                              statusLabels.notStarted,
-                          )}
-                          {step.date && ` · ${date(step.date)}`}
-                          {step.dueDate && ` · ${l('الأجل', 'Échéance')} ${date(step.dueDate)}`}
-                        </small>
-                      </div>
-                      {!s.future &&
-                        step.status !== 'unavailable' &&
-                        !step.path.startsWith('/documents/') && (
-                          <Link className="text-link" to={step.path}>
-                            {l('فتح', 'Ouvrir')}
-                          </Link>
+                <ul className="stage-substeps">
+                  {s.substeps.map((step) => {
+                    const status = Object.hasOwn(substepStyles, step.status)
+                      ? (step.status as keyof typeof substepStyles)
+                      : 'notStarted';
+                    const { tone, icon: Icon } = substepStyles[status];
+                    const title = b(step.title);
+                    const statusLabel = b(statusLabels[status]);
+                    const canOpen =
+                      !s.future && status !== 'unavailable' && !step.path.startsWith('/documents/');
+                    const content = (
+                      <>
+                        <div className="stage-substep-top">
+                          <span className="stage-substep-icon" aria-hidden="true">
+                            <Icon size={19} />
+                          </span>
+                          <Badge tone={tone}>{statusLabel}</Badge>
+                        </div>
+                        <h3>{title}</h3>
+                        {(step.date || step.dueDate) && (
+                          <div className="stage-substep-dates">
+                            {step.date && <time dateTime={step.date}>{date(step.date)}</time>}
+                            {step.dueDate && (
+                              <span>
+                                {l('الأجل', 'Échéance')}{' '}
+                                <time dateTime={step.dueDate}>{date(step.dueDate)}</time>
+                              </span>
+                            )}
+                          </div>
                         )}
-                    </li>
-                  ))}
+                        {canOpen && (
+                          <span className="text-link stage-substep-action">
+                            {l('فتح', 'Ouvrir')} <ArrowRight size={14} aria-hidden="true" />
+                          </span>
+                        )}
+                      </>
+                    );
+                    return (
+                      <li key={step.key} className="panel stage-substep-card" data-tone={tone}>
+                        {canOpen ? (
+                          <Link
+                            className="stage-substep-block"
+                            to={step.path}
+                            aria-label={`${l('فتح', 'Ouvrir')} ${title} · ${statusLabel}`}
+                          >
+                            {content}
+                          </Link>
+                        ) : (
+                          <div className="stage-substep-block">{content}</div>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
                 <h2>{l('الاستمارات والوثائق', 'Formulaires et documents')}</h2>
                 {!(data.forms.length || data.restrictedForms.length) && (

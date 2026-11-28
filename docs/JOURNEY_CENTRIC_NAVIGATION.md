@@ -7,9 +7,9 @@
 | Connexion et barre supérieure | L’entrée par gouvernorat et centre, le formulaire de connexion et la recherche globale centrée sont conservés. Le profil ouvre le Tableau de bord, le Calendrier, les Tâches, le Forum et les fonctions autorisées de session et d’administration. |
 | Accueil | Un champ enfant et un filtre par groupe remplacent les filtres d’étape et les boutons autour du parcours. Les résultats correspondants apparaissent sous les champs pendant une recherche. |
 | Dossier | Le clic sur un résultat ouvre le dossier central autorisé. Le dossier actif est prioritaire. Les autres dossiers et les cycles sont accessibles dans l’historique. |
-| Route et repères | La scène Three.js et sa géométrie en perspective sont conservées. Le tracé horizontal réutilise le rendu 3D, les contrôles, les repères et le repli SVG interactif. |
+| Route et repères | Le tracé 3D s’affiche directement. Les cinq repères et les commandes de caméra sont intégrés à la carte. La géométrie en perspective sert à la vue des synthèses. Le repli SVG interactif s’active automatiquement si WebGL échoue. |
 | Étape | Les fonctions du panneau latéral sont ouvertes dans une page dédiée. La page regroupe synthèse, sous-étapes, documents, objectifs, recommandations, suivi, groupes et présences. La Bibliothèque éducative est la première ressource de l’étape 3. |
-| Enregistrement | Le formulaire d’inscription et la commande canonique sont ouverts depuis l’étape collective 1. Après création, le dossier s’ouvre directement et le code en attente reste signalé. |
+| Enregistrement | L’étape collective 1 ouvre le formulaire à tous les rôles hormis l’administrateur national. Après inscription, le dossier s’ouvre dans la vue professionnelle ou dans la vue régionale par code. Le code en attente reste signalé. |
 | Recommandations | Le moteur central fournit le contexte et les preuves. Le panneau affiche jusqu’à trois propositions au départ. Il se développe sur place et ouvre le studio existant pour la revue des ressources. Les autres espaces gardent leurs accès contextuels. |
 | Aide et apparence | Aucun accès d’aide ni vidéo d’aide arabe appropriée n’a été trouvé. La tâche utilise le thème clair. Les anciennes variantes sombres multipliaient les couleurs locales et les surfaces claires fixes. |
 

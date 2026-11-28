@@ -93,7 +93,7 @@ test('Assigned Children, dossier et confidentialité des profils', async ({ page
   await expect(page.locator('.case-journey-roadmap')).toBeVisible();
   await expect(page.locator('.journey-map-checkpoint > button')).toHaveCount(5);
   const data = await page.evaluate(async () => await (await fetch('/api/v1/workspace')).json());
-  expect(data.cases).toHaveLength(6);
+  expect(data.cases).toHaveLength(7);
   expect(data.submissions.some((s: { formId: string }) => s.formId === 'F12')).toBe(false);
   await reenterDemo(page, 'p6', '/recommendations?context=workshops&case=CDIS-024');
   await expect(page.getByText('Aucun contexte disponible pour cette affectation')).toBeVisible();

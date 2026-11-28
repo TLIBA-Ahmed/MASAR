@@ -308,11 +308,11 @@ def _project(c, employee, case_id, data):
             status = 'pending'
         # Only dates explicitly recorded for entry/exit are displayed, never inferred from version creation.
         starts = [d['date'] for d in decisions if d.get('to') == n and d.get('kind') in ('advance', 'extend') and d.get('date')]
-        ends = [d['date'] for d in decisions if d.get('from') == n and d.get('kind') in ('advance', 'extend') and d.get('date')]
+        ends = [d['date'] for d in decisions if d.get('from') == n and d.get('kind') in ('advance', 'extend', 'close') and d.get('date')]
         start = case['openedAt'] if n == 1 else max(starts, default=None)
         end = max((value for value in ends if not start or value >= start), default=None)
         checkpoints.append(dict(id=n, title=stage['title'], short=stage['short'], description=stage['description'],
-                                status=status, current=current, future=future,
+                                status=status, current=current and case['status'] != 'closed', future=future,
                                 startedAt=start, endedAt=end, completedSubsteps=completed, totalSubsteps=total,
                                 pendingCount=pending, documentCount=len({d['documentId'] for d in stage_documents}), substeps=substeps,
                                 events=stage_events, documents=stage_documents))

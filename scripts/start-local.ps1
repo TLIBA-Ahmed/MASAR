@@ -1,4 +1,4 @@
-param([ValidateSet('local','demo')][string]$AiMode='local',[int]$FrontendPort=5173,[ValidateRange(1024,65535)][int]$ApiPort=8000)
+param([ValidateSet('local','demo')][string]$AiMode='local',[ValidateRange(1024,65535)][int]$FrontendPort=5173,[ValidateRange(1024,65535)][int]$ApiPort=8000)
 $ErrorActionPreference='Stop'
 $taskRoot=Split-Path $PSScriptRoot -Parent
 Set-Location -LiteralPath $taskRoot
@@ -8,6 +8,7 @@ if(-not $PSBoundParameters.ContainsKey('ApiPort')){
 }
 if($ApiPort -lt 1024 -or $ApiPort -gt 65535){throw 'MASAR_API_PORT must be between 1024 and 65535.'}
 $env:MASAR_API_PORT="$ApiPort"
+$env:MASAR_LOCAL_FRONTEND_PORT="$FrontendPort"
 $python=Join-Path $taskRoot '.venv\Scripts\python.exe'
 if(-not(Test-Path -LiteralPath $python)){throw 'Run scripts/setup-local.ps1 first.'}
 $env:AI_MODE=$AiMode

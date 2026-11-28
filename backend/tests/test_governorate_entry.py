@@ -48,7 +48,7 @@ def test_verified_demo_identity_keeps_existing_rbac_abac_and_case_scope(client):
     assert me['selectedCentreId']=='siliana' and me['centreIds']==['siliana']
     assert me['centres'][0]['governorateId']=='TN-34'
     workspace=client.get('/api/v1/workspace').json()
-    assert len(workspace['cases'])==6
+    assert len(workspace['cases'])==7
     assert client.get('/api/v1/cases/CDIS-024/access').status_code==200
     with transaction(principal='admin') as c:
         other=one(c,"SELECT id FROM cases WHERE centre_id='gabes' LIMIT 1")['id']
@@ -76,17 +76,28 @@ def test_identity_mode_does_not_publish_real_or_non_demo_employee_profiles(clien
         object.__setattr__(settings,'identity_mode',previous_mode)
         with transaction(principal='admin') as c:c.execute(text("UPDATE employees SET is_demo_identity=true WHERE id='p1'"))
 
-@pytest.mark.parametrize('statement',[
-    "UPDATE employees SET active=false WHERE id='p3'",
-    "UPDATE employee_centres SET active=false WHERE employee_id='p3'",
-    "UPDATE group_assignments SET assignment_status='REVOKED' WHERE employee_id='p3'",
-    "UPDATE group_assignment_scopes SET revoked_at=now() WHERE group_assignment_id IN (SELECT id FROM group_assignments WHERE employee_id='p3') AND scope_code='general.read'",
-    "UPDATE centres SET active=false WHERE id='siliana'",
+@pytest.mark.parametrize('statements',[
+    pytest.param(("UPDATE employees SET active=false WHERE id='p3'",), id='inactive-employee'),
+    pytest.param(("UPDATE employee_centres SET active=false WHERE employee_id='p3'",), id='inactive-affiliation'),
+    pytest.param((
+        "UPDATE group_assignments SET assignment_status='REVOKED' WHERE employee_id='p3'",
+        "UPDATE case_assignments SET assignment_status='REVOKED' WHERE employee_id='p3'",
+    ), id='revoked-assignments'),
+    pytest.param((
+        "UPDATE group_assignment_scopes SET revoked_at=now() WHERE group_assignment_id IN (SELECT id FROM group_assignments WHERE employee_id='p3') AND scope_code='general.read'",
+        "UPDATE assignment_scopes SET revoked_at=now() WHERE case_assignment_id IN (SELECT id FROM case_assignments WHERE employee_id='p3') AND scope_code='general.read'",
+    ), id='revoked-read-scopes'),
+    pytest.param(("UPDATE centres SET active=false WHERE id='siliana'",), id='inactive-centre'),
 ])
-def test_inactive_or_revoked_assignments_are_rechecked_before_login(client,statement):
+def test_inactive_or_revoked_assignments_are_rechecked_before_login(client,statements):
+    # An active direct case assignment can independently authorize centre entry.
+    assignment_tables = ('group_assignments', 'case_assignments')
+    scope_tables = ('group_assignment_scopes', 'assignment_scopes')
     with transaction(principal='admin') as c:
-        previous={table:rows(c,f'SELECT * FROM {table}') for table in ['employees','employee_centres','group_assignments','group_assignment_scopes','centres']}
-        c.execute(text(statement))
+        tables = ('employees', 'employee_centres', 'centres', *assignment_tables, *scope_tables)
+        previous = {table: rows(c, f'SELECT * FROM {table}') for table in tables}
+        for statement in statements:
+            c.execute(text(statement))
     try:
         profiles=client.get('/api/v1/auth/demo/professionals?governorate_id=TN-34&centre_id=siliana').json()
         assert 'p3' not in {p['id'] for p in profiles}
@@ -97,8 +108,8 @@ def test_inactive_or_revoked_assignments_are_rechecked_before_login(client,state
                 for r in values:
                     if table in ('employees','centres'):c.execute(text(f'UPDATE {table} SET active=:active WHERE id=:id'),dict(r))
                     elif table=='employee_centres':c.execute(text('UPDATE employee_centres SET active=:active WHERE employee_id=:employee_id AND centre_id=:centre_id'),dict(r))
-                    elif table=='group_assignments':c.execute(text('UPDATE group_assignments SET assignment_status=:assignment_status WHERE id=:id'),dict(r))
-                    else:c.execute(text('UPDATE group_assignment_scopes SET revoked_at=:revoked_at WHERE id=:id'),dict(r))
+                    elif table in assignment_tables:c.execute(text(f'UPDATE {table} SET assignment_status=:assignment_status WHERE id=:id'),dict(r))
+                    elif table in scope_tables:c.execute(text(f'UPDATE {table} SET revoked_at=:revoked_at WHERE id=:id'),dict(r))
 
 def test_multiple_centres_are_selected_only_from_verified_assignments_after_identity(client):
     with transaction(principal='admin') as c:

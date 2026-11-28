@@ -67,47 +67,6 @@
   min-width: 0;
   box-shadow: 0 8px 35px #143e5305;
 }
-.journey-map-topline {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  align-items: center;
-  padding: 17px 20px;
-  border-bottom: 1px solid var(--border);
-}
-.journey-map-topline > span {
-  font-size: 12px;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-}
-.journey-map-topline > span svg {
-  color: var(--teal);
-}
-.journey-view-toggle {
-  display: flex;
-  border-radius: 7px;
-  padding: 3px;
-  background: var(--surface-alt);
-  border: 1px solid var(--border);
-  direction: ltr;
-  flex-shrink: 0;
-}
-.journey-view-toggle button {
-  border: 0;
-  background: none;
-  color: var(--muted);
-  font-size: 11px;
-  padding: 5px 11px;
-  border-radius: 5px;
-}
-.journey-view-toggle button[aria-pressed='true'] {
-  background: var(--surface);
-  color: var(--primary);
-  box-shadow: 0 1px 5px #123e5310;
-  font-weight: 600;
-}
 .tunisia-map-viewport {
   --roadmap-paper: #edf3f6;
   --roadmap-highlight: #fcfdfd;
@@ -1302,15 +1261,6 @@
   .journey-child-header h2 {
     font-size: 22px;
   }
-  .journey-map-topline {
-    padding: 13px 12px;
-  }
-  .journey-map-topline > span {
-    font-size: 10px;
-  }
-  .journey-map-topline > span svg {
-    display: none;
-  }
   .tunisia-map-viewport {
     height: 560px;
   }
@@ -1369,10 +1319,6 @@
   .tunisia-map-viewport {
     height: 525px;
   }
-  .journey-map-topline > span {
-    max-width: 180px;
-    line-height: 1.5;
-  }
   .journey-child-header > div:first-child {
     min-width: 100%;
   }
@@ -1387,7 +1333,6 @@
 }
 @media print {
   .journey-map-controls,
-  .journey-view-toggle,
   .map-interaction-hint {
     display: none;
   }

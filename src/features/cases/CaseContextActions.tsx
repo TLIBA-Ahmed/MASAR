@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom';
-import { CalendarDays, Users } from 'lucide-react';
-import { Panel } from '../../components/ui';
+import { Users } from 'lucide-react';
 import { useLocale } from '../../i18n';
 import { useAppStore } from '../../stores/app';
 import { CaseAttendancePanel } from './CaseAttendancePanel';
@@ -17,19 +16,18 @@ export function CaseContextActions({
   const attendance = useAppStore(
     (state) => state.data.backend?.access[caseId]?.categories.educational?.read,
   );
+  const groupsLink = (
+    <Link className="button secondary" to={`/cases/${encodeURIComponent(caseId)}?tab=groups`}>
+      <Users size={16} aria-hidden="true" /> {l('المجموعات', 'Groupes')}
+    </Link>
+  );
   return (
     <aside className="case-profile-context" aria-label={l('متابعة الطفل', 'Suivi de l’enfant')}>
-      <Panel className="case-context-links">
-        <Link className="button secondary" to={`/cases/${caseId}?tab=groups`}>
-          <Users size={16} /> {l('المجموعات', 'Groupes')}
-        </Link>
-        {attendance && (
-          <Link className="button secondary" to={`/cases/${caseId}?tab=activities`}>
-            <CalendarDays size={16} /> {l('الحضور والغياب', 'Présences et absences')}
-          </Link>
-        )}
-      </Panel>
-      {showAttendance && attendance && <CaseAttendancePanel key={caseId} caseId={caseId} compact />}
+      {showAttendance && attendance ? (
+        <CaseAttendancePanel key={caseId} caseId={caseId} compact groupAction={groupsLink} />
+      ) : (
+        <div className="case-context-links">{groupsLink}</div>
+      )}
     </aside>
   );
 }

@@ -31,9 +31,10 @@ def bootstrap():
     seed_administration()
     from .forum import seed_forum
     seed_forum()
-    from .journey.demo import prepare_journey_demo,preserve_historical_integrations
+    from .journey.demo import prepare_journey_demo,preserve_historical_integrations,seed_completed_journey
     prepare_journey_demo()
     preserve_historical_integrations()
+    seed_completed_journey()
     print('PostgreSQL migrations, restricted principals and synthetic seed are ready.')
 
 

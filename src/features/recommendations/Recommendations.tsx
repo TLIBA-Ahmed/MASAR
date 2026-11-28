@@ -6,7 +6,7 @@ import { useLocale } from '../../i18n';
 import { api } from '../../services/api';
 import { aiMessage } from '../../services/aiMessages';
 import { materialLabels, stages } from '../../config/workflow';
-import { centralRecommendationEngine } from '../../services/recommendations';
+import { centralRecommendationEngine, type GeneratedRecommendations } from '../../services/recommendations';
 import {
   StageRecommendationCards,
   useStageRecommendations,
@@ -29,12 +29,6 @@ import type {
   RecommendationConstraints,
   Stage,
 } from '../../types';
-interface Generated {
-  status: string;
-  recommendations: Recommendation[];
-  limitations: string[];
-  mode?: string;
-}
 export function Recommendations() {
   const { data, session } = useWorkspace();
   const { l, b, t } = useLocale();
@@ -159,25 +153,29 @@ export function RecommendationStudio({
   caseId,
   stage,
   selectionParams,
+  inline = false,
 }: {
   context: RecommendationContext;
   caseId: string;
   stage: Stage | null;
   selectionParams?: URLSearchParams;
+  inline?: boolean;
 }) {
   const { data, session, refresh } = useWorkspace();
   const { l, b, t, lang } = useLocale();
   const toast = useToast();
   const c = data.cases.find((c) => c.id === caseId)!;
   const [routeParams] = useSearchParams();
-  const params = selectionParams ?? routeParams;
+  const params = inline ? null : (selectionParams ?? routeParams);
   const [groups, setGroups] = useState<AssignedGroup[]>([]),
     [groupId, setGroup] = useState('');
-  const resource = data.resources.find((item) => item.id === params.get('resource'));
+  const resource = data.resources.find((item) => item.id === params?.get('resource'));
+  const selectedActivity = params?.get('activity') ?? '';
   const [activityId, setActivity] = useState(
-    data.activities.some((a) => a.id === params.get('activity')) ? params.get('activity')! : '',
+    data.activities.some((a) => a.id === selectedActivity) ? selectedActivity : '',
   );
   useEffect(() => {
+    if (inline) return;
     const abort = new AbortController();
     void api<{ groups: AssignedGroup[] }>('/me/assigned-groups', undefined, {
       signal: abort.signal,
@@ -185,12 +183,12 @@ export function RecommendationStudio({
       .then((r) => setGroups(r.groups))
       .catch(() => undefined);
     return () => abort.abort();
-  }, []);
+  }, [inline]);
   const fields = [...context.requiredInputs, ...context.optionalInputs];
   const goals = c.goals.filter((g) => g.confirmed && g.confirmedBy && g.confirmedAt);
   const [goalIds, setGoals] = useState(goals.map((g) => g.id)),
     [project, setProject] = useState(''),
-    [workshop, setWorkshop] = useState(params.get('workshop') ?? '');
+    [workshop, setWorkshop] = useState(params?.get('workshop') ?? '');
   const [constraints, setConstraints] = useState<RecommendationConstraints>({
     maxDuration: 60,
     format: 'any',
@@ -199,7 +197,7 @@ export function RecommendationStudio({
   });
   const [request, setRequest] = useState(''),
     [additional, setAdditional] = useState(''),
-    [generated, setGenerated] = useState<Generated | null>(null),
+    [generated, setGenerated] = useState<GeneratedRecommendations | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(false);
   const [review, setReview] = useState<{
@@ -208,6 +206,10 @@ export function RecommendationStudio({
     } | null>(null),
     [reason, setReason] = useState('');
   const current = useRef('');
+  const inlineResultsHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (inline && busy) inlineResultsHeading.current?.focus();
+  }, [inline, busy]);
   const formKey = JSON.stringify([
     session?.sessionId,
     data.backend?.fingerprint,
@@ -227,7 +229,7 @@ export function RecommendationStudio({
   current.current = formKey;
   const [resultKey, setResultKey] = useState('');
   const visible = generated && resultKey === formKey ? generated : null;
-  const materials = [...new Set(data.activities.flatMap((a) => a.materials))];
+  const materials = inline ? [] : [...new Set(data.activities.flatMap((a) => a.materials))];
   const generate = async () => {
     setBusy(true);
     setGenerated(null);
@@ -302,22 +304,8 @@ export function RecommendationStudio({
       );
     }
   };
-  return (
-    <div className="recommendation-studio">
-      <div className="studio-generation-actions">
-        <p>
-          {l(
-            'راجع الأهداف والمعايير، ثم اضغط على «توليد التوصيات».',
-            'Vérifiez les objectifs et les paramètres, puis cliquez sur « Générer les recommandations ».',
-          )}
-        </p>
-        <Button onClick={() => void generate()} disabled={busy}>
-          <Sparkles size={17} />
-          {busy
-            ? l('جارٍ إعداد المقترحات…', 'Préparation des propositions…')
-            : l('توليد التوصيات', 'Générer les recommandations')}
-        </Button>
-      </div>
+  const form =
+    !inline && (
       <aside>
         <Panel className="studio-form">
           <h2>{l(context.labelAr, context.labelFr)}</h2>
@@ -503,13 +491,32 @@ export function RecommendationStudio({
           )}
         </Panel>
       </aside>
-      <div>
-        <Info>
-          {l(
-            'مقترحات استشارية. القبول أو التكييف يسجل رأيك فقط؛ تُخطط التدخلات بإجراء مستقل داخل الملف.',
-            'Propositions consultatives. Accepter ou adapter enregistre seulement votre avis ; la planification se fait séparément dans le dossier.',
-          )}
-        </Info>
+    );
+  const resultsTitle = l('الأنشطة والموارد المقترحة', 'Activités et ressources proposées');
+  const busyLabel = l('جارٍ إعداد المقترحات…', 'Préparation des propositions…');
+  const proposalCount = visible?.recommendations.length ?? 0;
+  const ProposalTitle = inline ? 'h4' : 'h2';
+  const generateLabel = inline
+    ? l('اقتراح أنشطة ملائمة', 'Recommander des activités')
+    : l('توليد التوصيات', 'Générer les recommandations');
+  const results =
+    (!inline || busy || error || visible) && (
+      <div className="studio-results" role={inline ? 'region' : undefined} aria-label={inline ? resultsTitle : undefined}>
+        {inline && (
+          <div className="inline-recommendations-heading">
+            <h3 ref={inlineResultsHeading} tabIndex={-1}>{resultsTitle}</h3>
+            {visible?.mode === 'local' && <Badge>{l('ذكاء اصطناعي محلي', 'IA locale')}</Badge>}
+            {visible?.mode === 'demo' && <Badge>{l('عرض حتمي', 'Démo déterministe')}</Badge>}
+          </div>
+        )}
+        {(!inline || proposalCount > 0) && (
+          <Info>
+            {l(
+              'مقترحات استشارية. القبول أو التكييف يسجل رأيك فقط؛ تُخطط التدخلات بإجراء مستقل داخل الملف.',
+              'Propositions consultatives. Accepter ou adapter enregistre seulement votre avis ; la planification se fait séparément dans le dossier.',
+            )}
+          </Info>
+        )}
         {error && (
           <div className="api-error" role="alert">
             {l(
@@ -518,11 +525,15 @@ export function RecommendationStudio({
             )}
           </div>
         )}
-        {visible?.limitations.map((code) => (
-          <p className="backend-status" key={code}>
-            {aiMessage(code, lang)}
-          </p>
-        ))}
+        {visible && (
+          <div role={inline && !proposalCount ? 'status' : undefined}>
+            {visible.limitations.map((code) => (
+              <p className="backend-status" key={code}>
+                {aiMessage(code, lang)}
+              </p>
+            ))}
+          </div>
+        )}
         {visible?.recommendations.length ? (
           visible.recommendations.map((rec) => (
             <Panel className="proposal-card" key={rec.id}>
@@ -534,7 +545,7 @@ export function RecommendationStudio({
                   {rec.score}% · {l('ملاءمة المورد', 'pertinence de la ressource')}
                 </Badge>
               </div>
-              <h2>{b(rec.title!)}</h2>
+              <ProposalTitle>{b(rec.title!)}</ProposalTitle>
               <p>{b(rec.summary!)}</p>
               <div className="proposal-reasons">
                 {rec.reasons.map((r, i) => (
@@ -582,13 +593,19 @@ export function RecommendationStudio({
               )}
             </Panel>
           ))
+        ) : inline ? (
+          (busy || (visible && !visible.limitations.length)) && (
+            <p className="backend-status" role="status">
+              {busy ? busyLabel : l('لا توجد مقترحات قابلة للعرض', 'Aucune proposition à afficher')}
+            </p>
+          )
         ) : (
           <Panel className="studio-empty">
             <div role={busy ? 'status' : undefined} aria-live="polite">
               <Empty
                 title={
                   busy
-                    ? l('جارٍ إعداد المقترحات…', 'Préparation des propositions…')
+                    ? busyLabel
                     : visible
                       ? l('لا توجد مقترحات قابلة للعرض', 'Aucune proposition à afficher')
                       : l('ستظهر المقترحات هنا', 'Les propositions apparaîtront ici')
@@ -614,6 +631,31 @@ export function RecommendationStudio({
           </Panel>
         )}
       </div>
+    );
+  return (
+    <div className={`recommendation-studio${inline ? ' recommendation-studio-inline' : ''}`}>
+      <div className="studio-generation-actions">
+        {!inline && (
+          <p>
+            {l(
+              'راجع الأهداف والمعايير، ثم اضغط على «توليد التوصيات».',
+              'Vérifiez les objectifs et les paramètres, puis cliquez sur « Générer les recommandations ».',
+            )}
+          </p>
+        )}
+        <Button type="button" onClick={() => void generate()} disabled={busy}>
+          <Sparkles size={17} />
+          {busy ? busyLabel : generateLabel}
+        </Button>
+      </div>
+      {form}
+      {results}
+      {inline && (
+        <Link className="text-link" to={`/recommendations?${new URLSearchParams({ case: caseId, context: context.contextId })}`}>
+          {l('ضبط معايير التوصية', 'Ajuster les critères de recommandation')}
+          <ArrowUpRight size={14} />
+        </Link>
+      )}
       <Modal
         open={Boolean(review)}
         onClose={() => setReview(null)}

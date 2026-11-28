@@ -75,7 +75,7 @@ export function NewCaseModal({
     try {
       const result = await run(
         () =>
-          api<{ id: string; child_code_pending: boolean }>('/cases', {
+          api<{ id: string; child_code: string; child_code_pending: boolean }>('/cases', {
             name: { ar: draft.ar, fr: draft.fr || draft.ar },
             birthDate: draft.birthDate,
             gender: draft.gender || null,
@@ -91,7 +91,10 @@ export function NewCaseModal({
         canLeave.current = true;
         if (result.child_code_pending) toast(l('تخصيص الرمز الدائم في الانتظار.', 'Attribution du code permanent en attente.'));
         onClose();
-        void navigate(`/cases/${encodeURIComponent(result.id)}`);
+        const destination = session?.capabilities?.includes('platform.admin.read')
+          ? `/administration/cases/${encodeURIComponent(result.child_code)}`
+          : `/cases/${encodeURIComponent(result.id)}`;
+        void navigate(destination);
         void refresh();
       }
     } finally {

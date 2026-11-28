@@ -14,7 +14,7 @@ def generate(client,context='educational-resources'):
 def test_workspace_minimization_and_templates(client):
     login(client)
     data=client.get('/api/v1/workspace').json()
-    assert len(data['cases'])==6
+    assert len(data['cases'])==7
     assert all(not child['father'] and not child['mother'] for child in data['children'])
     assert not any(s['formId']=='F12' for s in data['submissions'])
     assert data['posts'] and [c['id'] for c in data['conversations']]==['conv-1']

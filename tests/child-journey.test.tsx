@@ -65,7 +65,7 @@ describe('Route du parcours de l’enfant', () => {
     await screen.findByText('Le parcours interactif est affiché en 2D.');
     expect(screen.getByRole('region', { name: 'Parcours interactif en cinq étapes' })).toBeTruthy();
     expect(
-      screen.getByRole('img', { name: 'Route en perspective reliant les cinq étapes du parcours' }),
+      screen.getByRole('img', { name: 'Route reliant les cinq étapes du parcours' }),
     ).toBeTruthy();
     expect(container.querySelector('.tunisia-map-viewport')?.getAttribute('data-mode')).toBe('2d');
     fireEvent.click(
@@ -128,12 +128,12 @@ describe('Route du parcours de l’enfant', () => {
     expect(screen.getByTestId('rehabilitation-loop-2d')).toBeTruthy();
   });
 
-  it('conserve les cinq repères horizontaux en 2D, et réutilise la perspective originale', async () => {
+  it('conserve les cinq repères horizontaux et la géométrie des synthèses en repli 2D', async () => {
     const clientWidth = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get');
     const paths: Array<string | null> = [];
     for (const width of [900, 360]) {
       clientWidth.mockReturnValue(width);
-      const { container, unmount } = render(
+      const { container, rerender, unmount } = render(
         <TunisiaMap3D checkpoints={checkpoints} selected={3} onSelect={() => undefined} />,
       );
       const path = (await screen.findByTestId('journey-road-2d')).getAttribute('d');
@@ -144,7 +144,9 @@ describe('Route du parcours de l’enfant', () => {
         return Number.parseFloat(container.querySelector<HTMLElement>(`.checkpoint-${id}`)?.style.left ?? '');
       });
       expect(stageX).toEqual(stageX.toSorted((a, b) => a - b));
-      fireEvent.click(screen.getByRole('button', { name: 'Perspective' }));
+      rerender(
+        <TunisiaMap3D checkpoints={checkpoints} selected={3} onSelect={() => undefined} summaryView />,
+      );
       const perspective = screen.getByTestId('journey-road-2d').getAttribute('d');
       const segmentEnds = perspective
         ?.split(' C')

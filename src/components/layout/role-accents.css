@@ -1,0 +1,57 @@
+body:has(.journey-shell[data-professional-role='social']) {
+  --role-accent: var(--teal-dark);
+}
+body:has(.journey-shell[data-professional-role='psychologist']) {
+  --role-accent: #68478a;
+}
+body:has(.journey-shell[data-professional-role='educator']) {
+  --role-accent: #2d5f9b;
+}
+body:has(.journey-shell[data-professional-role='administration']) {
+  --role-accent: #84571a;
+}
+body:has(.journey-shell[data-professional-role='regional_admin']) {
+  --role-accent: #176772;
+}
+body:has(.journey-shell[data-professional-role='national_admin']) {
+  --role-accent: var(--primary);
+}
+
+/* The shell also supplies the accent to authenticated dialogs portaled into the body. */
+:where(body:has(.journey-shell[data-professional-role]))
+  :is(.main-content, .dialog-content) :is(h1, h2, h3):not(:where(.assigned-hero *)) {
+  color: var(--role-accent);
+}
+
+:where(body:has(.journey-shell[data-professional-role]))
+  :is(.journey-shell, .dialog-content) .button.primary {
+  background-color: var(--role-accent);
+}
+:where(body:has(.journey-shell[data-professional-role]))
+  :is(.journey-shell, .dialog-content) .button.primary:hover {
+  background-color: color-mix(in srgb, var(--role-accent) 86%, black);
+}
+:where(body:has(.journey-shell[data-professional-role]))
+  :is(.journey-shell, .dialog-content) :is(.button.secondary, .button.ghost, .text-link) {
+  color: var(--role-accent);
+}
+:where(body:has(.journey-shell[data-professional-role]))
+  :is(.journey-shell, .dialog-content) .button.secondary:hover {
+  border-color: var(--role-accent);
+}
+
+.journey-shell[data-professional-role] :is(
+  .journey-work-context > strong,
+  .journey-profile-trigger small,
+  .journey-profile-trigger .avatar,
+  .journey-header-actions .icon-button,
+  .journey-profile-popover > a.active,
+  .stage-sections a,
+  .case-tabs > button.active,
+  .stage-substep-action
+) {
+  color: var(--role-accent);
+}
+.journey-shell[data-professional-role] .case-tabs > button.active {
+  border-color: var(--role-accent);
+}

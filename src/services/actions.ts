@@ -50,7 +50,7 @@ export function createCase(
     familyId?: string;
   },
 ) {
-  if (session.role !== 'social') throw Error('SOCIAL_ONLY');
+  if (session.role === 'national_admin') throw Error('REGISTRATION_FORBIDDEN');
   if (
     !input.name.ar.trim() ||
     !Number.isFinite(ageAt(input.birthDate, data.demoDate)) ||

@@ -67,7 +67,7 @@ test('cartes sourcées lisibles : vraie 3D, rotation, zoom, expansion, plein éc
   await page
     .locator('.intelligent-journey-map')
     .screenshot({ path: '.tmp/intelligent-journey-ar.png' });
-  await page.getByRole('button', { name: '2D', exact: true }).click();
+  await page.locator('.tunisia-webgl canvas').dispatchEvent('webglcontextlost', { cancelable: true });
   await expect(page.locator('.tunisia-svg')).toBeVisible();
   const geometry = await page.locator('.tunisia-svg > g > path').first().getAttribute('d');
   await page.getByRole('button', { name: 'Français', exact: true }).click();

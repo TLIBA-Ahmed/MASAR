@@ -79,7 +79,7 @@ describe('Source centrale et documents historiques', () => {
     expect(prefillForm(getForm('F11')!, data, c, 'ar').address).toBe('عنوان اصطناعي');
     expect(data.events.filter((e) => e.caseId === id)).toHaveLength(1);
   });
-  it('réserve l’ouverture au travailleur social et refuse les adultes', () => {
+  it('refuse l’ouverture au rôle national et refuse les adultes', () => {
     const input = {
       name: { ar: 'تجربة', fr: 'Démo' },
       birthDate: '1990-01-01',
@@ -89,7 +89,8 @@ describe('Source centrale et documents historiques', () => {
       mother: '',
       source: '',
     };
-    expect(() => createCase(data, admin, input)).toThrow('SOCIAL_ONLY');
+    expect(() => createCase(data, { ...admin, role: 'national_admin' }, input)).toThrow('REGISTRATION_FORBIDDEN');
+    expect(() => createCase(data, admin, { ...input, birthDate: '2013-06-01' })).not.toThrow();
     expect(() => createCase(data, social, input)).toThrow('VALIDATION');
   });
   it('conserve les versions validées lors d’une modification canonique', () => {

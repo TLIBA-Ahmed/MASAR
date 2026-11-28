@@ -48,7 +48,17 @@ import { CaseContextActions } from './CaseContextActions';
 import { DraftNavigationGuard } from '../../hooks/useUnsavedChanges';
 import { IntegrationPanel } from '../integration/Integration';
 import { RecommendationLink } from '../../components/recommendations/RecommendationLink';
+import { RecommendationStudio } from '../recommendations/Recommendations';
 import { accessPolicyService } from '../../services/accessPolicy';
+import { centralRecommendationEngine } from '../../services/recommendations';
+
+const goalRecommendationContexts = [
+  'educational-project',
+  'social-intervention',
+  'professional-resources',
+  'administrative-followup',
+];
+
 const tabs: [string, string, string][] = [
   ['overview', 'نظرة عامة', 'Vue générale'],
   ['identity', 'البيانات الشخصية', 'Informations personnelles'],
@@ -114,10 +124,14 @@ export function Timeline({ caseId, limit }: { caseId: string; limit?: number }) 
 }
 export function GoalPanel({ c }: { c: Case }) {
   const { l, b, t } = useLocale();
-  const { mutate, data } = useWorkspace();
+  const { mutate, data, session } = useWorkspace();
   const canWrite = data.backend
     ? Boolean(data.backend.access[c.id]?.categories.roadmap?.write)
     : true;
+  const contexts = centralRecommendationEngine.availableContexts(data, session, c.id);
+  const recommendationContext = goalRecommendationContexts
+    .map((id) => contexts.find((item) => item.contextId === id))
+    .find((context) => context !== undefined);
   const run = useAction();
   const [skill, setSkill] = useState('communication');
   const [draftNotes, setDraftNotes] = useState<string | null>(null);
@@ -245,19 +259,15 @@ export function GoalPanel({ c }: { c: Case }) {
           </form>
         </>
       )}
-      <RecommendationLink
-        className="button primary full-width"
-        contexts={[
-          'educational-project',
-          'social-intervention',
-          'professional-resources',
-          'administrative-followup',
-        ]}
-        caseId={c.id}
-      >
-        <Sparkles size={16} />
-        {l('اقتراح أنشطة ملائمة', 'Recommander des activités')}
-      </RecommendationLink>
+      {recommendationContext && (
+        <RecommendationStudio
+          key={`${session?.sessionId}:${data.backend?.fingerprint}:${c.id}:${c.stage}:${c.cycle}:${c.status}:${c.roadmapVersion}:${recommendationContext.contextId}`}
+          caseId={c.id}
+          context={recommendationContext}
+          stage={c.stage === 3 ? 3 : null}
+          inline
+        />
+      )}
     </Panel>
   );
 }
@@ -734,15 +744,7 @@ export function CaseDetail() {
               'Seuls les objectifs confirmés sont utilisés ; aucun besoin psychologique n’est déduit automatiquement.',
             )}
           </Info>
-          <RecommendationLink
-            contexts={[
-              'educational-project',
-              'social-intervention',
-              'professional-resources',
-              'administrative-followup',
-            ]}
-            caseId={c.id}
-          >
+          <RecommendationLink contexts={goalRecommendationContexts} caseId={c.id}>
             <Sparkles size={16} />
             {l('فتح محرك التوصيات', 'Ouvrir le moteur de recommandations')}
           </RecommendationLink>

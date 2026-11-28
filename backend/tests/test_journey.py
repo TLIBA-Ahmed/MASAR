@@ -26,7 +26,7 @@ def test_journey_overview_counts_and_lists_have_identical_authorized_sources(cli
     data = response.json()
     expected = {c['id'] for c in client.get('/api/v1/workspace').json()['cases']}
     assert {c['id'] for c in data['children']} == expected
-    assert data['count'] == 6
+    assert data['count'] == len(expected)
     assert sum(s['childCount'] for s in data['checkpoints']) == data['count']
     assert all(s['childCount'] == sum(ch['stage'] == s['id'] for ch in data['children']) for s in data['checkpoints'])
     assert client.get('/api/v1/journeys/assigned?group_id=group-a').json()['count'] == 6
@@ -101,10 +101,11 @@ def test_revocation_immediately_removes_overview_stage_and_document(client, chan
         tx = c.begin()
         try:
             version = one(c, "SELECT id FROM document_versions WHERE case_id='CDIS-024' AND form_id='F08' LIMIT 1")['id']
+            group_cases = {r['case_id'] for r in rows(c, "SELECT case_id FROM child_group_memberships WHERE group_id='group-a' AND membership_status='ACTIVE'")}
             c.execute(text(change))
             c.exec_driver_sql('SET LOCAL ROLE masar_app')
             c.execute(text("SELECT set_config('masar.employee_id','p3',true),set_config('masar.purpose','case.read',true)"))
-            assert not overview(c, employee)['children']
+            assert group_cases.isdisjoint(ch['id'] for ch in overview(c, employee)['children'])
             with pytest.raises(HTTPException) as refused:
                 read_journey(c, employee, 'CDIS-024', 2)
             assert refused.value.status_code == 404
@@ -123,7 +124,7 @@ def test_membership_change_recalculates_counts_without_exposing_removed_child(cl
             c.execute(text("UPDATE child_group_memberships SET membership_status='ENDED',valid_to=now() WHERE group_id='group-a' AND case_id='CDIS-024'"))
             c.exec_driver_sql('SET LOCAL ROLE masar_app')
             c.execute(text("SELECT set_config('masar.employee_id','p3',true),set_config('masar.purpose','case.read',true)"))
-            data = overview(c, employee)
+            data = overview(c, employee, group_id='group-a')
             assert data['count'] == 5
             assert sum(s['childCount'] for s in data['checkpoints']) == 5
             assert all(ch['id'] != 'CDIS-024' for ch in data['children'])
@@ -212,3 +213,29 @@ def test_original_orientation_is_preserved_without_closing_the_case(client):
     again = client.get('/api/v1/cases/CDIS-006/journey').json()
     assert sum(e['id'] == source['id'] for e in again['events']) == 1
     assert again['caseStatus'] == 'active' and again['stage'] == 5
+
+
+def test_completed_demo_keeps_five_validations_and_a_separate_closure(client):
+    from backend.journey.demo import seed_completed_journey
+
+    login(client)
+    roster = client.post('/api/v1/journeys/assigned/search', json={'q':'Nour Démo'}).json()
+    assert len(roster['children']) == 1
+    child = roster['children'][0]
+    assert child['status'] == 'closed' and child['child_code'].startswith('1102')
+    assert child['name']['fr'] == child['child_code']
+    path = f"/api/v1/cases/{child['id']}/journey"
+    seed_completed_journey()
+    journey = client.get(path).json()
+    assert journey['caseStatus'] == 'closed'
+    assert [s['status'] for s in journey['checkpoints']] == ['completed'] * 5
+    assert not any(s['current'] for s in journey['checkpoints'])
+    assert journey['checkpoints'][-1]['endedAt'] == '2026-10-23'
+    assert sum(d['kind'] == 'validate_stage' for d in journey['cycles'][0]['decisions']) == 5
+    assert sum(d['kind'] == 'close' and d['historicalDemo'] for d in journey['cycles'][0]['decisions']) == 1
+    last = client.get(path+'/stages/5').json()
+    assert last['checkpoint']['future'] and not last['canReview']
+    assert any(e['type']=='integration' for e in last['checkpoint']['events'])
+    assert last['results']
+    login(client, 'p5')
+    assert client.get(path).status_code == 404

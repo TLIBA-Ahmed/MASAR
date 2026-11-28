@@ -1,6 +1,6 @@
 """Canonical case projections and explicit, authorized business mutations."""
 import hashlib,json,uuid
-from datetime import date,datetime,timezone,timedelta
+from datetime import date,datetime,timezone
 from fastapi import HTTPException
 from sqlalchemy import text
 from ..db import rows,one
@@ -89,47 +89,32 @@ def event(c,e,case_id,kind,title,note='',source=None,category='educational'):
     item={'id':uid('event'),'caseId':case_id,'date':now(),'type':kind,'title':title,'note':note,'professionalId':e.employee_id,'stage':case['payload']['stage'],'sourceId':source}
     record(c,'intervention_events',item['id'],case_id,item,category,e.employee_id,source=source)
 
-def create_case(c,e,body):
-    policy=AuthorizationService(c,e)
-    if not policy.capability('cases.create'):policy.deny('case')
-    today=date.today();existing=body.get('existingCaseId')
-    if existing:
-        policy.require_case(existing)
-        if not policy.capability('child.identity.write') or not one(c,"SELECT authz.has_scope(:id,'child.identity.write') AS ok",id=existing)['ok']:policy.deny('child_identity')
-        previous=one(c,'SELECT child_id,centre_id,payload FROM cases WHERE id=:id FOR UPDATE',id=existing)
-        if previous['payload']['status']=='active':error('SUCCESSIVE_CASE_REQUIRES_CLOSED_CASE',409)
-        if one(c,"SELECT id FROM cases WHERE child_id=:id AND payload->>'status'='active'",id=previous['child_id']):error('ACTIVE_CASE_EXISTS',409)
-        link=one(c,'SELECT family_id FROM case_family_links WHERE case_id=:id',id=existing)
-        if link:body={**body,'familyId':link['family_id']}
-    else:
+def create_case(c, e, body):
+    policy = AuthorizationService(c, e)
+    policy.require_active_session()
+    if not policy.capability('cases.create'):
+        policy.deny('case')
+    today = date.today()
+    previous = body.get('existingCaseId')
+    if previous is None:
         try:
-            born=date.fromisoformat(body['birthDate'])
+            born = date.fromisoformat(body['birthDate'])
         except ValueError:
             error('INVALID_CHILD')
-        age=today.year-born.year-((today.month,today.day)<(born.month,born.day))
-        if age<0 or age>=18 or not body['name']['ar'].strip():error('INVALID_CHILD')
-    centre=previous['centre_id'] if existing else one(c,'SELECT authz.session_entry_centre(CAST(:session AS uuid)) AS id',session=e.session_id)['id']
-    if not centre or not one(c,'SELECT authz.entry_centre_allowed(:employee,:centre) AS ok',employee=e.employee_id,centre=centre)['ok']:
-        policy.deny('centre')
-    number=one(c,"SELECT nextval('case_number') AS n")['n'];case_id=f'CDIS-{number:03}';child_id=previous['child_id'] if existing else uid('child')
-    family_id=body.get('familyId') or uid('family')
-    if body.get('familyId') and not one(c,'SELECT id FROM families WHERE id=:id',id=family_id):policy.deny('family')
-    if not existing:
-        child={'id':child_id,'name':body['name'],'birthDate':body['birthDate'],'birthplace':'','gender':body['gender'],'familyId':family_id,**{k:body.get(k,'') for k in ('address','father','mother')}}
-        insert(c,'children',{'id':child_id,'payload':child})
-    case={'id':case_id,'childId':child_id,'centerId':centre,'referentId':e.employee_id,'openedAt':today.isoformat(),'stage':1,'status':'active','nextDue':(today+timedelta(days=30)).isoformat(),'source':body.get('source',''),'cycle':1,'subStages':{},'supervised':False}
-    insert(c,'cases',{'id':case_id,'child_id':child_id,'centre_id':centre,'payload':case})
-    aid=uid('assignment');insert(c,'case_assignments',{'id':aid,'case_id':case_id,'employee_id':e.employee_id,'role_id':'social','assignment_status':'ACTIVE','assigned_by':e.employee_id})
-    for scope in ['general.read','general.write','social.read','social.write','educational.read','assessment.read','assessment.write','roadmap.read','roadmap.write','administrative.read','child.identity.read','child.identity.write','form.cross.read','form.access.request','form.access.share','journey.summary.generate','journey.summary.review']:
-        insert(c,'assignment_scopes',{'case_assignment_id':aid,'scope_code':scope,'granted_by':e.employee_id})
-    if not body.get('familyId'):insert(c,'families',{'id':family_id,'centre_id':centre,'author_id':e.employee_id,'payload':{'id':family_id,'label':bi('أسرة اصطناعية — '+case_id,'Famille synthétique — '+case_id),'members':[],'notes':''}})
-    insert(c,'case_family_links',{'case_id':case_id,'family_id':family_id,'confirmed_by':e.employee_id})
-    record(c,'case_profiles','social-'+case_id,case_id,{**{k:body.get(k,'') for k in ['address','father','mother']},'familyId':family_id},'social',e.employee_id)
-    record(c,'roadmaps','roadmap-'+case_id,case_id,{'notes':''},'roadmap',e.employee_id)
-    event(c,e,case_id,'registration',bi('إنشاء الملف المركزي','Création du dossier central'),category='general')
-    publish(c,e.employee_id,'CASE_CREATED',case_id);audit(c,e.employee_id,'case.create','case',case_id)
-    code=one(c,'SELECT child_code FROM children WHERE id=:id',id=child_id)['child_code']
-    return {'id':case_id,'child_code':code,'child_code_pending':not (len(code)==8 and code.isascii() and code.isdigit())}
+        age = today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+        if born > today or age >= 18 or not body['name']['ar'].strip():
+            error('INVALID_CHILD')
+    result = one(c, '''SELECT authz.register_case(CAST(:session AS uuid),CAST(:admission AS jsonb),
+        :previous,:opened_on) AS result''', session=e.session_id, admission=json.dumps(body), previous=previous,
+        opened_on=today)['result']
+    if result is None:
+        policy.deny('case')
+    if 'error' in result:
+        error(result['error'], 409)
+    publish(c, e.employee_id, 'CASE_CREATED', result['id'])
+    audit(c, e.employee_id, 'case.create', 'case', result['id'])
+    code = result['child_code']
+    return {**result, 'child_code_pending': not (len(code) == 8 and code.isascii() and code.isdigit())}
 
 def save_form(c,e,body):
     case_id=body['caseId'];form_id=body['formId'];policy=AuthorizationService(c,e)

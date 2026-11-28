@@ -2228,10 +2228,6 @@ small {
 .goal-panel > form:not(.inline-form) {
   padding: 0 20px;
 }
-.goal-panel > .full-width {
-  width: calc(100% - 40px);
-  margin: 20px 20px 0;
-}
 .inline-form {
   display: flex;
   gap: 8px;

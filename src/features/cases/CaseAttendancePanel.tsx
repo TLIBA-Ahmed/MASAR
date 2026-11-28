@@ -1,17 +1,19 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarDays } from 'lucide-react';
+import { ArrowRight, CalendarDays, CalendarX2 } from 'lucide-react';
 import { RecommendationLink } from '../../components/recommendations/RecommendationLink';
-import { Badge, Field, Panel, SectionHeading } from '../../components/ui';
+import { Badge, Field, Panel } from '../../components/ui';
 import { useWorkspace } from '../../hooks/useWorkspace';
 import { useLocale } from '../../i18n';
 
 export function CaseAttendancePanel({
   caseId,
   compact = false,
+  groupAction,
 }: {
   caseId: string;
   compact?: boolean;
+  groupAction?: ReactNode;
 }) {
   const { data } = useWorkspace();
   const { l, t, b, date } = useLocale();
@@ -29,24 +31,40 @@ export function CaseAttendancePanel({
   const visible = compact ? entries.slice(0, 3) : entries;
   return (
     <Panel className="case-attendance">
-      <SectionHeading
-        title={l('الحضور والغياب', 'Présences et absences')}
-        actions={
-          !compact && (
+      <header className="case-attendance-header">
+        <div className="case-attendance-title">
+          <span className="case-attendance-icon" aria-hidden="true">
+            <CalendarDays size={19} />
+          </span>
+          <h2>{l('الحضور والغياب', 'Présences et absences')}</h2>
+        </div>
+        <div className="case-attendance-actions">
+          {compact ? (
+            <>
+              {groupAction}
+              <Link
+                className="button primary case-attendance-register"
+                to={`/cases/${encodeURIComponent(caseId)}?tab=activities`}
+              >
+                {l('عرض سجل الحضور', 'Voir le registre de présence')}
+                <ArrowRight size={16} aria-hidden="true" />
+              </Link>
+            </>
+          ) : (
             <>
               <Link
                 className="button secondary"
                 to={`/attendance?caseId=${encodeURIComponent(caseId)}`}
               >
-                <CalendarDays size={16} /> {l('جدول الحصص', 'Calendrier des séances')}
+                <CalendarDays size={16} aria-hidden="true" /> {l('جدول الحصص', 'Calendrier des séances')}
               </Link>
               <RecommendationLink contexts={['workshops', 'support-activities']} caseId={caseId}>
                 {l('برمجة نشاط', 'Programmer une activité')}
               </RecommendationLink>
             </>
-          )
-        }
-      />
+          )}
+        </div>
+      </header>
       {!compact && (
         <div className="case-attendance-period">
           <Field label={l('من تاريخ', 'Depuis le')}>
@@ -92,12 +110,10 @@ export function CaseAttendancePanel({
           })}
         </ul>
       ) : (
-        <p>{l('لا حصص مسجلة في هذه الفترة.', 'Aucune séance pour cette période.')}</p>
-      )}
-      {compact && (
-        <Link className="text-link" to={`/cases/${encodeURIComponent(caseId)}?tab=activities`}>
-          {l('عرض سجل الحضور', 'Voir le registre de présence')}
-        </Link>
+        <div className="case-attendance-empty">
+          <CalendarX2 size={18} aria-hidden="true" />
+          <p>{l('لا حصص مسجلة في هذه الفترة.', 'Aucune séance pour cette période.')}</p>
+        </div>
       )}
     </Panel>
   );

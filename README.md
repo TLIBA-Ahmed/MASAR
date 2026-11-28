@@ -29,11 +29,13 @@ powershell -ExecutionPolicy Bypass -File scripts/start-local.ps1 -AiMode local
 
 Ouvrir **http://127.0.0.1:5173/**. Les processus sont masqués ; les journaux et PID lancés sont dans `.tmp/services`. Un service déjà présent sur un port n'est pas arrêté. Les commandes séparées sont dans [DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
-Le port API natif est configurable avec `MASAR_API_PORT` dans `.env` (8000 par défaut), partagé par le proxy Vite et `start-local.ps1`. Sur cette machine, l'instance actualisée utilise 8003 et le frontend conserve 5173.
+Le port API natif est configurable avec `MASAR_API_PORT` dans `.env` (8000 par défaut), partagé par le proxy Vite et `start-local.ps1`. L’option `-FrontendPort 5178` sélectionne un autre port Vite. Quand il démarre l’API, le script autorise `localhost` et `127.0.0.1` sur le port Vite choisi. Pour un démarrage manuel, renseigner `MASAR_LOCAL_FRONTEND_PORT` avant de lancer l’API.
 
 `-AiMode demo` active un moteur déterministe clairement identifié. `-AiMode local` exige les modèles locaux ; une indisponibilité est signalée, sans relais cloud. Pour vérifier l'état des services locaux, exécuter `.\.venv\Scripts\python.exe scripts/status-local.py`.
 
 ## Essayer
+
+Avec le profil éducateur de Siliana (`p3`), recherchez **Nour Démo** dans le parcours. Ce dossier fictif montre les cinq étapes validées, avec une orientation suivie d’une décision distincte de clôture. Les données de cet exemple sont chargées depuis `database/seed_data/completed_journey.json`.
 
 L’administration de démonstration est accessible depuis **Siliana → CDIS de Siliana** avec les profils **Administration régionale fictive** et **Administration nationale fictive**. L’accueil présente les dossiers administratifs par code dans le périmètre autorisé. Ouvrir **Administration** dans le menu du profil pour gérer les comptes, groupes et modèles ou exporter un rapport agrégé.
 

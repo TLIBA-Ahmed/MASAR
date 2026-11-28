@@ -52,12 +52,6 @@
 .journey-story-grid.with-summaries .tunisia-map-viewport {
   height: 850px;
 }
-.journey-story-grid .journey-map-topline {
-  padding: 14px 12px;
-}
-.journey-story-grid .journey-map-topline > span {
-  font-size: 10px;
-}
 .journey-story-grid .journey-map-legend {
   gap: 10px;
   padding: 15px 10px;

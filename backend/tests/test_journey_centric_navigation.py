@@ -1,5 +1,8 @@
 from uuid import uuid4
 
+import pytest
+
+from backend.db import one, transaction
 from .conftest import login
 
 
@@ -114,3 +117,57 @@ def test_interview_due_date_uses_authorized_appointment(client):
     interview = next(s for s in details['checkpoint']['substeps'] if s['key']=='interview')
     assert interview['dueDate'] == '2026-11-15'
     assert all(s['dueDate'] is None for s in details['checkpoint']['substeps'] if s['key']!='interview')
+
+
+@pytest.mark.parametrize(('employee','role','centre','prefix'), [
+    ('p1','social','siliana','1102'), ('p2','psychologist','siliana','1102'),
+    ('p3','educator','siliana','1102'), ('p4','administration','siliana','1102'),
+    ('p5','educator','gabes','1902'), ('p6','educator','siliana','1102'),
+    ('demo-regional-admin','regional_admin','siliana','1102'),
+])
+def test_registration_is_scoped_to_the_registrar_and_verified_centre(client, employee, role, centre, prefix):
+    login(client, employee)
+    assert 'cases.create' in client.get('/api/v1/me').json()['capabilities']
+    label = 'Synthetic admission '+uuid4().hex
+    result = client.post('/api/v1/cases', json={
+        'name':{'ar':label,'fr':label},'birthDate':'2013-05-01','gender':'female',
+    })
+    assert result.status_code == 200, result.text
+    registration = result.json()
+    path = '/api/v1/cases/'+registration['id']
+    code = registration['child_code']
+    assert code.startswith(prefix) and not registration['child_code_pending'] and label not in result.text
+    if role == 'regional_admin':
+        details = client.get('/api/v1/admin/cases/'+code)
+        assert details.status_code == 200 and label not in details.text
+        assert details.json()['cases'][0]['centre_id'] == centre
+        assert client.get(path+'/access').status_code == 404
+    else:
+        assert client.get(path+'/access').status_code == 200
+    identity = client.get(path+'/identity', params={'view':'display'})
+    assert identity.status_code == (404 if 'admin' in role else 200)
+    if role != 'social':
+        assert client.post(path+'/successor', json={'reason':'Test synthétique'}).status_code == 404
+    with transaction(principal='admin') as connection:
+        record = one(connection, '''SELECT ca.centre_id,a.role_id FROM cases ca
+            LEFT JOIN case_assignments a ON a.case_id=ca.id AND a.employee_id=:actor WHERE ca.id=:id''',
+            id=registration['id'],actor=employee)
+        assert record['centre_id'] == centre
+        assert record['role_id'] == (None if role == 'regional_admin' else role)
+        assert one(connection, "SELECT 1 FROM audit_events WHERE action='case.create' AND resource_id=:id", id=registration['id'])
+
+
+def test_national_role_denies_registration_even_with_another_active_role(client):
+    employee = 'demo-national-admin'
+    login(client, employee)
+    body = {'name':{'ar':'تسجيل اصطناعي','fr':'Inscription synthétique'},'birthDate':'2013-05-01','gender':None}
+    assert 'cases.create' not in client.get('/api/v1/me').json()['capabilities']
+    assert client.post('/api/v1/cases', json=body).status_code == 404
+    with transaction(principal='admin') as connection:
+        connection.exec_driver_sql("INSERT INTO employee_roles(employee_id,role_id) VALUES (%s,'educator')", (employee,))
+    try:
+        assert 'cases.create' not in client.get('/api/v1/me').json()['capabilities']
+        assert client.post('/api/v1/cases', json=body).status_code == 404
+    finally:
+        with transaction(principal='admin') as connection:
+            connection.exec_driver_sql("DELETE FROM employee_roles WHERE employee_id=%s AND role_id='educator'", (employee,))

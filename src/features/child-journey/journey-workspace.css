@@ -82,6 +82,12 @@
   border-block-start: 3px solid var(--checkpoint-color);
   gap: 4px;
 }
+.tunisia-map-viewport[data-layout='horizontal'] [data-label-placement='above'] .checkpoint-label {
+  top: auto;
+  bottom: calc(100% + 10px);
+  border-block-start: 1px solid var(--border);
+  border-block-end: 3px solid var(--checkpoint-color);
+}
 .tunisia-map-viewport[data-layout='horizontal'] .checkpoint-label strong {
   font-size: clamp(11px, 1.25cqw, 17px);
   font-weight: 700;
@@ -164,8 +170,7 @@
   scroll-margin-block-start: 85px;
 }
 .stage-content > .panel,
-.stage-context > .panel,
-.stage-context .case-attendance {
+.stage-context > .panel {
   padding: clamp(15px, 2vw, 24px);
 }
 
@@ -193,11 +198,81 @@
   font-size: 1.12rem;
   margin-block: 0 10px;
 }
-.stage-content .journey-substeps + h2 {
-  margin-block-start: 20px;
+.stage-substeps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 12px;
+  list-style: none;
+  padding: 0;
+  margin: 14px 0 24px;
 }
-.stage-content .journey-substeps strong {
-  font-size: 0.88rem;
+.stage-substep-card {
+  --substep-accent: var(--muted);
+  min-width: 0;
+}
+.stage-substep-card[data-tone='green'] {
+  --substep-accent: var(--teal-dark);
+}
+.stage-substep-card[data-tone='blue'] {
+  --substep-accent: #276bb1;
+}
+.stage-substep-card[data-tone='orange'] {
+  --substep-accent: #995b1b;
+}
+.stage-substep-block {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding: 14px;
+  gap: 10px;
+  border-radius: inherit;
+  color: var(--text);
+}
+a.stage-substep-block:hover {
+  background: var(--surface-alt);
+}
+a.stage-substep-block:focus-visible {
+  outline: 2px solid var(--teal-dark);
+  outline-offset: 2px;
+}
+.stage-substep-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.stage-substep-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  border-radius: 11px;
+  color: var(--substep-accent);
+  background: color-mix(in srgb, var(--substep-accent) 12%, var(--surface));
+}
+.stage-substep-top .badge {
+  white-space: normal;
+  text-align: start;
+}
+.stage-substep-block h3 {
+  margin: 0;
+  font-size: 0.94rem;
+  overflow-wrap: anywhere;
+}
+.stage-substep-dates {
+  display: grid;
+  gap: 3px;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.stage-substep-action {
+  margin-block-start: auto;
+  padding-block-start: 4px;
+  align-self: start;
+}
+[dir='rtl'] .stage-substep-action svg {
+  transform: scaleX(-1);
 }
 .stage-records {
   list-style: none;
@@ -238,20 +313,6 @@
   display: grid;
   gap: 10px;
 }
-.case-stage-page .case-context-links a {
-  justify-content: flex-start;
-}
-.case-identity + .case-profile-context,
-.case-journey-roadmap + .case-profile-context {
-  display: flex;
-  flex-wrap: wrap;
-  margin-block: 14px;
-  gap: 12px;
-}
-.case-identity + .case-profile-context .case-context-links,
-.case-journey-roadmap + .case-profile-context .case-context-links {
-  align-self: start;
-}
 
 @media (max-width: 900px) {
   .tunisia-map-card .tunisia-map-viewport[data-layout='horizontal'] {
@@ -266,9 +327,6 @@
   }
   .stage-context {
     grid-row: 2;
-  }
-  .case-stage-page .case-profile-context {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
   }
 }
 @media (max-width: 760px) {
