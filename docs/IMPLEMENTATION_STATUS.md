@@ -20,7 +20,7 @@ Un même formulaire peut maintenant conserver des brouillons distincts selon le 
 
 Le choix de centre utilise le même libellé Retour et conserve la destination interne autorisée quand il est ouvert depuis le profil. Dans les formulaires et l’inscription, les commandes internes désignent la section ou l’étape précédente. La protection des saisies couvre aussi les notes du projet, les observations et les modifications de l’identité. Les observations restent dans l’éditeur en cas d’échec d’enregistrement.
 
-Le lint, les 76 tests frontend et le build passent. Les suites PostgreSQL ciblées vérifient la séparation des brouillons, le refus de mutation aux étapes futures, la consultation historique, la révocation d’un accès temporaire et l’approbation des fichiers téléversés. Le serveur et le proxy de l’aperçu local répondent sur `127.0.0.1`.
+Le lint, les 76 tests frontend et le build passent. La relance générale sur PostgreSQL a validé 147 tests. Les contrôles ciblés des derniers ajustements vérifient la séparation des brouillons, le refus de mutation aux étapes futures, les recommandations par étape, la révocation d’un accès temporaire et l’approbation des fichiers téléversés. Le serveur et le proxy de l’aperçu local répondent sur `127.0.0.1`.
 
 Sept scénarios Playwright ont passé dans la série parcours et formulaires. Les deux autres ont passé en reprise ciblée. Ils couvrent les brouillons F17 distincts, la lecture seule d’une version, la prolongation historique et les anciennes routes. La reprise a corrigé le doublon du libellé Retour et ajusté l’attente du chargement sur la base de test locale.
 
