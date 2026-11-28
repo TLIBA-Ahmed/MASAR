@@ -268,7 +268,7 @@ export function NewCaseModal({
                   disabled={busy}
                   onClick={() => setStep((v) => v - 1)}
                 >
-                  {t('back')}
+                  {l('الخطوة السابقة', 'Étape précédente')}
                 </Button>
               )}
               <Button type="submit" disabled={busy}>

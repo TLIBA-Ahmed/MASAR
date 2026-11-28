@@ -30,7 +30,7 @@ def open_document(c, employee, case_id, version_id):
     if not row or not policy.can_access_document(row['document_id']):
         policy.deny('document')
     audit(c, employee.employee_id, 'journey.document.open', 'document_version', version_id)
-    return {'path': f"/documents/{case_id}/{row['form_id']}?version={row['id']}" if row['form_id'] else f"/api/v1/document-versions/{row['id']}/original"}
+    return {'path': f"/documents/{case_id}/{row['form_id']}?version={row['id']}&view=1" if row['form_id'] else f"/api/v1/document-versions/{row['id']}/original"}
 
 
 def overview(c, employee, query='', group_id=None, *, match_names=False):
@@ -169,6 +169,7 @@ def _collect(c, employee, case_id):
 
 def _project(c, employee, case_id, data):
     policy, case, records = data['policy'], data['case'], data['records']
+    cycle = case.get('cycle', 1)
     base_path = '/cases/'+case_id
     events = [_event('registration-'+case_id, 1, 'registration', case['openedAt'],
                      bi('فتح الملف الرقمي', 'Ouverture du dossier numérique'), path=base_path)]
@@ -191,12 +192,12 @@ def _project(c, employee, case_id, data):
         definition = data['definitions'][v['form_id']]['payload']
         source_event = next((e for e in events if e['sourceId'] == v['id']), None)
         p = v['payload']
-        stage = source_event['stage'] if source_event else p.get('stage',definition['stages'][0])
+        stage = p.get('stage', definition['stages'][0])
         when = p.get('date', v['created_at'].isoformat())
-        path = f"/documents/{case_id}/{v['form_id']}?version={v['id']}"
+        path = f"/documents/{case_id}/{v['form_id']}?version={v['id']}&view=1"
         documents.append(dict(id=v['id'], documentId=v['document_id'], formId=v['form_id'],
                               title=v['title'], version=v['version'], status=v['status'], date=when,
-                              stage=stage, professionalId=v['author_id'], path=path))
+                              stage=stage, cycle=p.get('cycle', 1), professionalId=v['author_id'], path=path))
         kind = 'assessment' if v['form_id'] in ASSESSMENT_FORMS else 'interview' if v['form_id'] == 'F01' else 'document'
         if not source_event:
             events.append(_event('document-'+v['id'], stage, kind, when, v['title'], author=v['author_id'], path=path, source=v['id']))
@@ -236,9 +237,10 @@ def _project(c, employee, case_id, data):
         events.append(_event(str(r['id']), r['stage'], 'recommendation', r['created_at'].isoformat(),
                              bi('مراجعة اقتراح من قبل المهني', 'Recommandation examinée'), r['reason'],
                              r['employee_id'], base_path+'?tab=recommendations'))
+    appointment_stages = {kind: stage for stage, kinds in APPOINTMENT_TYPES.items() for kind in kinds}
     for a in data['appointments']:
         if a.get('completed'):
-            events.append(_event('appointment-'+a['id'], min(case['stage'], 3),
+            events.append(_event('appointment-'+a['id'], a.get('stage') or appointment_stages.get(a.get('type'), min(case['stage'], 3)),
                                  'interview' if a.get('type') == 'interview' else 'appointment', a['date'],
                                  a['title'], a.get('notes', ''), a.get('professionalId'), '/calendar'))
     events.sort(key=lambda e: (e['date'], e['id']), reverse=True)
@@ -249,10 +251,9 @@ def _project(c, employee, case_id, data):
     for stage in STAGES:
         n = stage['id']
         stage_events = [e for e in events if e['stage'] == n]
-        stage_documents = [d for d in documents if (
-            d['stage'] == n if d['formId'] in ('F16','F17','F18','F19','F20','F21','F22')
-            else n in data['definitions'][d['formId']]['payload']['stages']
-        )]
+        future = n >= 4
+        stage_documents = [d for d in documents if d['stage'] == n]
+        cycle_documents = [d for d in stage_documents if d['cycle'] == cycle or future]
         substeps = []
         for definition in stage['substeps']:
             allowed = policy.can_access_case(case_id, definition['category'])
@@ -260,7 +261,7 @@ def _project(c, employee, case_id, data):
             if not allowed:
                 status = 'unavailable'
             elif definition['form']:
-                versions = [d for d in stage_documents if d['formId'] == definition['form']]
+                versions = [d for d in cycle_documents if d['formId'] == definition['form']]
                 if versions:
                     status = 'completed' if any(d['status'] == 'validated' for d in versions) else 'pending'
             elif definition['legacy']:
@@ -286,17 +287,22 @@ def _project(c, employee, case_id, data):
                     status = 'completed'
             if allowed and definition['key'] == 'supervision' and case.get('supervised'):
                 status = 'validated'
-            substep_date = max((d['date'] for d in stage_documents if d['formId'] == definition['form']), default=None) if allowed else None
+            substep_date = max((d['date'] for d in cycle_documents if d['formId'] == definition['form']), default=None) if allowed else None
+            due_date = None
             if allowed and definition['evidence'] == 'registration':
                 substep_date = case['openedAt']
+            if allowed and definition['key'] == 'interview':
+                interviews = [a for a in data['appointments'] if a.get('type') == 'interview'
+                              and (a.get('stage') or appointment_stages['interview']) == n]
+                substep_date = max((a['date'] for a in interviews if a.get('completed')), default=substep_date)
+                due_date = min((a['date'] for a in interviews if not a.get('completed')), default=None)
             path = f"/documents/{case_id}/{definition['form']}" if definition['form'] else base_path+'?tab='+('project' if definition['category'] == 'roadmap' else 'history')
-            substeps.append(dict(key=definition['key'], title=definition['title'], status=status, date=substep_date, path=path))
+            substeps.append(dict(key=definition['key'], title=definition['title'], status=status, date=substep_date, dueDate=due_date, path=path))
         completed = sum(s['status'] in COMPLETE for s in substeps)
         total = sum(s['status'] != 'unavailable' for s in substeps)
         pending = sum(s['status'] == 'pending' for s in substeps)
         current = case['stage'] == n
-        future = n >= 4
-        validated = case.get('stageReviews', {}).get(f"{case.get('cycle', 1)}:{n}") == 'validated'
+        validated = case.get('stageReviews', {}).get(f"{cycle}:{n}") == 'validated'
         status = 'completed' if n < case['stage'] or validated else 'current' if current else 'future' if future else 'notStarted'
         if status == 'current' and pending:
             status = 'pending'
@@ -317,7 +323,6 @@ def _project(c, employee, case_id, data):
                            bi('تدخل مبرمج', 'Intervention planifiée')), date=plan['payload']['date'], path=base_path+'?tab=interventions')
                       for plan in data['plans'] if plan['payload'].get('date') and g['id'] in plan['payload'].get('goal_ids', [])
                   ]) for g in data['goals']]
-    appointment_stages = {kind: stage for stage, kinds in APPOINTMENT_TYPES.items() for kind in kinds}
     deadlines = [dict(id=a['id'], title=a['title'], date=a['date'], path='/calendar?appointment='+a['id'],
                      stage=a.get('stage') or appointment_stages.get(a.get('type')))
                  for a in data['appointments'] if not a.get('completed')]
@@ -371,17 +376,20 @@ def read_journey(c, employee, case_id, stage_id=None):
             continue
         resource = dict(id=case_id+'-'+form_id, case_id=case_id, category=definition['category'],
                         sensitivity=3 if definition['category'] == 'psychological' else 1)
+        path = f'/documents/{case_id}/{form_id}?fromStage={stage_id}'
         readable = data['policy'].can_access_record(resource)
         if not readable:
-            if one(c,'SELECT authz.may_request_form_access(:case,:form) AS allowed',
-                   case=case_id,form=form_id)['allowed']:
-                restricted_forms.append(dict(id=form_id, title=definition['payload']['title'], path=f'/documents/{case_id}/{form_id}'))
+            if definition['active']:
+                request_allowed = not checkpoint['future'] and one(c,'SELECT authz.may_request_form_access(:case,:form) AS allowed',
+                    case=case_id,form=form_id)['allowed']
+                restricted_forms.append(dict(id=form_id, title=definition['payload']['title'], path=path, canRequest=request_allowed))
             continue
         versions = [d for d in checkpoint['documents'] if d['formId'] == form_id]
-        latest = max(versions, key=lambda d: d['version'], default=None) if readable else None
-        if not definition['active'] and not latest:
+        latest = max((d for d in versions if d['cycle'] == projection['cycle'] or checkpoint['future']),
+                     key=lambda d: d['version'], default=None)
+        if not definition['active'] and not versions:
             continue
-        forms.append(dict(id=form_id, title=definition['payload']['title'], path=f'/documents/{case_id}/{form_id}?fromStage={stage_id}',
+        forms.append(dict(id=form_id, title=definition['payload']['title'], path=path,
                           canWrite=not checkpoint['future'] and data['case']['status']=='active'
                             and (definition['active'] or bool(latest and latest['status']=='draft' and latest['professionalId']==employee.employee_id))
                             and data['policy'].can_access_record(resource,'write'), latest=latest))

@@ -263,6 +263,10 @@ export function useAction() {
   const toast = useToast();
   const { l, t } = useLocale();
   const errors: Record<string, string> = {
+    FORM_CONTEXT_CONFLICT: l(
+      'تغيّر سياق الاستمارة. افتحها من المرحلة المعنية وتحقق من النسخ المحفوظة.',
+      'Le contexte du formulaire a changé. Rouvrez-le depuis son étape et vérifiez les versions enregistrées.',
+    ),
     ACCESS: l(
       'هذا الملف خارج نطاق الجلسة التجريبية.',
       'Ce dossier est hors du périmètre de la session.',

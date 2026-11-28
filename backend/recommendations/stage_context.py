@@ -42,18 +42,19 @@ def eligible_stage_template(c, case_id, stage, template_id):
     return bool(_historical_records(c, case_id, 5))
 
 
-def _form_rules(c, policy, case_id, stage, professional_roles, history_only):
+def _form_rules(c, policy, case_id, stage, cycle, professional_roles, history_only):
     form_ids = STAGE_FORMS[stage]
-    definitions = {r['id']: r for r in rows(c, """SELECT id,version,category,payload->>'role' AS role,
+    definitions = {r['id']: r for r in rows(c, """SELECT id,version,category,active,payload->>'role' AS role,
         payload->'title' AS title FROM form_definitions
         WHERE id=ANY(:ids) AND payload->'stages' @> jsonb_build_array(CAST(:stage AS integer))""",
         ids=list(form_ids), stage=stage)}
     versions = rows(c, """SELECT DISTINCT ON (v.form_id) v.id,v.form_id,v.status,v.version,v.sha256
-        FROM document_versions v WHERE v.case_id=:case AND v.form_id=ANY(:ids)
-        AND (NOT :history OR (v.status='validated' AND (
-            v.payload->>'stage'=:stage_text OR (:stage_text='4' AND v.form_id='F09'))))
+        FROM document_versions v JOIN form_definitions f ON f.id=v.form_id
+        WHERE v.case_id=:case AND v.form_id=ANY(:ids)
+        AND COALESCE(v.payload->>'stage', f.payload->'stages'->>0)=:stage_text
+        AND ((:history AND v.status='validated') OR (NOT :history AND COALESCE(v.payload->>'cycle','1')=:cycle))
         ORDER BY v.form_id,v.version DESC,v.created_at DESC""",
-        case=case_id, ids=list(form_ids), history=history_only, stage_text=str(stage))
+        case=case_id, ids=list(form_ids), history=history_only, stage_text=str(stage), cycle=cycle)
     versions = {v['form_id']: v for v in versions}
     for form_id in form_ids:
         definition, version = definitions.get(form_id), versions.get(form_id)
@@ -75,16 +76,16 @@ def _form_rules(c, policy, case_id, stage, professional_roles, history_only):
             reason = bi('توجد نسخة متاحة تتطلب مراجعة مهنية قبل اعتمادها.',
                         'Une version accessible reste à examiner avant validation professionnelle.')
             rule = 'review_document'
-        elif not version and policy.can_access_record(scope, 'write'):
+        elif not version and definition['active'] and policy.can_access_record(scope, 'write'):
             reason = bi('هذه الاستمارة مرتبطة بالمرحلة ولم تظهر نسخة ضمن نطاق وصولك.',
                         'Ce formulaire est associé à l’étape. Aucune version ne figure dans votre périmètre d’accès.')
             rule = 'check_document'
         else:
             continue
-        path = f'/documents/{case_id}/{form_id}'
+        path = f'/documents/{case_id}/{form_id}?fromStage={stage}'
         refs = [dict(kind='form_definition', id=form_id, version=definition['version'])]
         if version:
-            path += f"?version={version['id']}"
+            path += f"&version={version['id']}&view=1"
             refs.append(dict(kind='document_versions', id=version['id'], version=version['version'], sha256=version['sha256']))
         yield dict(key=f'{rule}-{form_id}', role=definition['role'], category='documentary', action=rule,
                    title=definition['title'], summary=reason, path=path, versionId=version['id'] if version else None,
@@ -145,7 +146,7 @@ def stage_context(c, employee, case_id, stage, templates):
     roles = [r['id'] for r in rows(c, 'SELECT id FROM roles WHERE id=ANY(:roles) AND authz.has_role(id) ORDER BY id',
                                     roles=list(PROFESSIONAL_ROLES))] if policy.capability('recommendation.use') else []
     history_only = stage >= 4 or case['status'] != 'active'
-    rules = list(_form_rules(c, policy, case_id, stage, roles, history_only)) if roles else []
+    rules = list(_form_rules(c, policy, case_id, stage, case['cycle'] or '1', roles, history_only)) if roles else []
     if roles and stage >= 4:
         rules.extend(_historical_rules(c, case_id, stage, roles[0]))
     if roles and not history_only:

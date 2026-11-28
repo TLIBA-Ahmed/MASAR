@@ -26,7 +26,7 @@
 | `/child-journey/:caseId[?stage=N]` | Ancien lien redirigé sous la même garde vers le dossier ou l’étape. |
 | `/cases?new=1` | Ancien lien d’inscription qui redirige vers l’étape collective 1. |
 
-Le bouton Retour utilise l’historique interne visité pendant la session de navigation. En lien direct, une étape revient au dossier et un formulaire revient à son étape ou aux documents du dossier. Les saisies de formulaire et d’inscription sont protégées pendant les changements de page. Les saisies non enregistrées demandent une confirmation.
+Le bouton Retour utilise l’historique interne visité pendant la session de navigation. En lien direct, une étape revient au dossier et un formulaire revient à son étape ou aux documents du dossier. Le retour depuis le choix de centre reprend la destination interne depuis le profil. Les saisies non enregistrées demandent une confirmation dans les formulaires, l’inscription, les revues d’étape, les observations, les notes du projet et l’éditeur d’identité.
 
 ## Fichiers principaux
 
@@ -43,6 +43,7 @@ Le bouton Retour utilise l’historique interne visité pendant la session de na
 
 - `POST /api/v1/journeys/assigned/search` applique les droits de dossier, groupe et identité. La saisie éphémère ne figure pas dans l’URL. Les résultats utilisent les codes enfants.
 - `GET /api/v1/admin/journeys/cases` combine code et groupe à l’intérieur du périmètre serveur. `GET /api/v1/admin/cases/:childCode` expose l’historique administratif minimal.
-- `GET /api/v1/cases/:caseId/journey/stages/:stageId` rassemble les documents et métadonnées autorisés. Chaque ouverture de version est revérifiée.
+- `GET /api/v1/cases/:caseId/journey/stages/:stageId` rassemble les documents et métadonnées autorisés. Les formulaires restreints sont indiqués par leur libellé de catalogue. La demande d’accès apparaît lorsque le service l’autorise. Les rendez-vous d’entretien autorisés renseignent la date ou l’échéance de la sous-étape correspondante.
+- Les liens d’édition transmettent l’étape à l’éditeur existant et les brouillons sont enregistrés dans le cycle courant. Les ouvertures de versions par le parcours revérifient les droits et utilisent la lecture seule. L’historique conserve les versions autorisées des cycles précédents.
 - `POST /api/v1/cases/:caseId/journey/stages/:stageId/review` enregistre la validation ou réouverture motivée de l’étape courante du cycle pour les étapes 1 à 3. La validation devient verte après lecture de la projection persistée. Les décisions et versions précédentes restent consultables.
 - Les étapes 4 et 5 présentent les éléments historiques autorisés. Le workflow institutionnel des transitions et les pièces requises restent à confirmer.

@@ -21,7 +21,7 @@ def workspace(c,e,*,export=False):
     policy=AuthorizationService(c,e)
     detailed_identity=one(c,"SELECT authz.has_role('social') AS ok")['ok']
     cases=[];child_projections={};access={};templates={}
-    forms=rows(c,'SELECT id,category,active FROM form_definitions ORDER BY id')
+    forms=rows(c,'SELECT id,category,active,payload FROM form_definitions ORDER BY id')
     for row in rows(c,'SELECT ca.id,ca.child_id,ca.payload,ch.payload AS child,ch.child_code FROM cases ca JOIN children ch ON ch.id=ca.child_id ORDER BY ca.id'):
         case=dict(row['payload']);case['goals']=[];case['projectNotes']='';case['decisions']=[]
         child={k:'' for k in ['address','phone','school','education','father','mother']};child.update(row['child']);child['familyId']='';child['preferences']=[]
@@ -39,10 +39,13 @@ def workspace(c,e,*,export=False):
         for form in forms:
             form_access[form['id']]=one(c,"""SELECT authz.record_allowed(:case,:category,:sensitivity,:document,'read') AS readable,
                 :case_active AND authz.record_allowed(:case,:category,:sensitivity,:document,'write') AND (:form_active OR
-                EXISTS(SELECT 1 FROM (SELECT status,author_id FROM document_versions WHERE document_id=:document
-                    ORDER BY version DESC LIMIT 1) latest WHERE latest.status='draft' AND latest.author_id=:employee)) AS writable""",
+                EXISTS(SELECT 1 FROM (SELECT DISTINCT ON (COALESCE(payload->>'stage',:first_stage)) status,author_id
+                    FROM document_versions WHERE document_id=:document AND COALESCE(payload->>'cycle','1')=:cycle
+                    ORDER BY COALESCE(payload->>'stage',:first_stage),version DESC) latest
+                    WHERE latest.status='draft' AND latest.author_id=:employee)) AS writable""",
                 case=row['id'],category=form['category'],sensitivity=3 if form['category']=='psychological' else 1,
-                document=row['id']+'-'+form['id'],case_active=case['status']=='active',form_active=form['active'],employee=e.employee_id)
+                document=row['id']+'-'+form['id'],case_active=case['status']=='active',form_active=form['active'],employee=e.employee_id,
+                first_stage=str(form['payload']['stages'][0]),cycle=str(case.get('cycle',1)))
         access[row['id']]['forms']={key:bool(value['readable']) for key,value in form_access.items()}
         access[row['id']]['formWrites']={key:bool(value['writable']) for key,value in form_access.items()}
         identity={op:bool(one(c,'SELECT authz.identity_permitted(:case,:operation) AS ok',case=row['id'],operation=op)['ok']) for op in ('read','write')}
@@ -134,24 +137,37 @@ def save_form(c,e,body):
     if not form:policy.deny('form')
     category=form['category'];did=case_id+'-'+form_id
     if not one(c,"SELECT authz.record_allowed(:case,:cat,:s,:id,'write') AS ok",case=case_id,cat=category,s=3 if category=='psychological' else 1,id=did)['ok']:policy.deny('form')
-    case=one(c,'SELECT payload,centre_id FROM cases WHERE id=:id',id=case_id)
-    if case['payload']['status']!='active':error('INACTIVE_CASE',409)
     # Serialize the document write with other edits, and pin new versions to the publication read here.
     c.execute(text('SELECT pg_advisory_xact_lock(hashtextextended(:id,0))'),{'id':did})
     c.execute(text('SELECT pg_advisory_xact_lock_shared(hashtextextended(:id,0))'),{'id':'template:'+form_id})
+    case=one(c,'SELECT payload,centre_id FROM cases WHERE id=:id',id=case_id)
+    if not case:policy.deny('form')
+    if case['payload']['status']!='active':error('INACTIVE_CASE',409)
+    template=one(c,'SELECT payload,active FROM form_definitions WHERE id=:id',id=form_id)
+    stages=template['payload']['stages']
+    default_stage=case['payload']['stage'] if case['payload']['stage'] in stages else stages[0]
+    stage=body.get('stage',default_stage)
+    cycle=case['payload'].get('cycle',1)
+    if body.get('cycle',cycle)!=cycle:error('FORM_CONTEXT_CONFLICT',409)
+    if stage>=4:error('FORM_STAGE_READ_ONLY',409)
     prior=one(c,"""SELECT id,version,status,author_id,payload->>'definitionVersion' AS definition_version
-        FROM document_versions WHERE document_id=:id ORDER BY version DESC LIMIT 1""",id=did)
+        FROM document_versions WHERE document_id=:id AND COALESCE(payload->>'stage',:first_stage)=:stage
+            AND COALESCE(payload->>'cycle','1')=:cycle ORDER BY version DESC LIMIT 1""",
+        id=did,first_stage=str(stages[0]),stage=str(stage),cycle=str(cycle))
     updating=prior and prior['status']=='draft' and prior['author_id']==e.employee_id
     if updating:
+        if body.get('id',prior['id'])!=prior['id']:error('FORM_CONTEXT_CONFLICT',409)
         saved_version=prior['definition_version']
         pinned=int(saved_version) if saved_version and saved_version.isascii() and saved_version.isdigit() else None
         form=one(c,"""SELECT definition AS payload FROM form_definition_versions
             WHERE form_id=:id AND (CAST(:version AS integer) IS NULL OR version=:version) ORDER BY version LIMIT 1""",id=form_id,version=pinned)
         if not form:error('FORM_TEMPLATE_VERSION_UNAVAILABLE',409)
     else:
-        form=one(c,'SELECT payload FROM form_definitions WHERE id=:id AND active',id=form_id)
-        if not form:error('FORM_TEMPLATE_ARCHIVED',409)
+        if not template['active']:error('FORM_TEMPLATE_ARCHIVED',409)
+        if 'id' in body and one(c,'SELECT id FROM document_versions WHERE id=:id',id=body['id']):error('FORM_CONTEXT_CONFLICT',409)
+        form=template
     definition=form['payload']
+    if stage not in definition['stages']:error('FORM_CONTEXT_CONFLICT',409)
     if body.get('definitionVersion') not in (None,definition['version']):error('FORM_TEMPLATE_VERSION_CONFLICT',409)
     fields=[f for section in definition['sections'] for f in section['fields']];values=dict(body['values'])
     protected={'name','birthDate','birthplace','gender','address','phone','father','mother','school'}
@@ -179,9 +195,9 @@ def save_form(c,e,body):
             if f.get('required') and f.get('shared') not in protected and values.get(f['key']) in (None,'',[],{}):error('REQUIRED_FORM_FIELD')
     doc=one(c,'SELECT id FROM documents WHERE id=:id',id=did)
     if not doc:insert(c,'documents',{'id':did,'case_id':case_id,'centre_id':case['centre_id'],'category':category,'sensitivity':3 if category=='psychological' else 1,'title':definition['title'],'approval_status':'DRAFT','created_by':e.employee_id})
-    version=prior['version'] if updating else (prior['version']+1 if prior else 1)
+    version=prior['version'] if updating else one(c,'SELECT COALESCE(MAX(version),0)+1 AS next FROM document_versions WHERE document_id=:id',id=did)['next']
     vid=prior['id'] if updating else body.get('id',uid('document'))
-    item={'id':vid,'caseId':case_id,'formId':form_id,'values':values,'status':body['status'],'date':now(),'authorId':e.employee_id,'version':version,'definitionVersion':definition['version'],'stage':case['payload']['stage'] if case['payload']['stage'] in definition['stages'] else definition['stages'][0],'cycle':case['payload'].get('cycle',1)}
+    item={'id':vid,'caseId':case_id,'formId':form_id,'values':values,'status':body['status'],'date':now(),'authorId':e.employee_id,'version':version,'definitionVersion':definition['version'],'stage':stage,'cycle':cycle}
     raw=json.dumps(item,ensure_ascii=False,sort_keys=True).encode();sha=hashlib.sha256(raw).hexdigest();relative=f'{uuid.uuid4().hex}.json'
     settings.private_path.mkdir(parents=True,exist_ok=True);(settings.private_path/relative).write_bytes(raw)
     if updating:c.execute(text('UPDATE document_versions SET payload=CAST(:p AS jsonb),status=:status,storage_reference=:ref,sha256=:sha WHERE id=:id'),{'p':json.dumps(item),'status':body['status'],'ref':relative,'sha':sha,'id':vid})

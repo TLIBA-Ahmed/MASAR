@@ -49,10 +49,10 @@ Préfixe `/api/v1`. L'API officielle est aussi décrite par `/docs` du backend l
 | GET `/cases/{id}`                                  | Dossier limité aux informations autorisées                                                     |
 | PATCH `/cases/{id}/identity`                       | Champs canoniques explicitement autorisés ; pas de modification d'identifiants/centre          |
 | POST `/cases/{id}/observations`                    | Catégorie contrôlée, auteur et date imposés par le backend                                     |
-| POST `/forms`                                      | Valeurs F01–F15, brouillon/complet/validé, version allouée sous verrou                         |
+| POST `/forms`                                      | Valeurs F01–F22 et modèles publiés, brouillon/complet/validé, version allouée sous verrou. L’étape et le cycle passés en contexte sont validés côté serveur. |
 | PUT `/cases/{id}/roadmap`                          | Objectifs, notes et `expected_version` ; conflit 409 si obsolète                               |
 | POST `/documents/upload`                           | Multipart PDF texte/UTF-8 synthétique, 8 Mo maximum                                            |
-| POST `/document-versions/{id}/approve`             | Revue motivée explicite d'un brouillon                                                         |
+| POST `/document-versions/{id}/approve`             | Revue motivée explicite d’un fichier téléversé. Les formulaires utilisent `POST /forms` pour la validation. |
 | GET `/document-versions/{id}/original`             | Vue textuelle pseudonymisée après recontrôle ; les octets originaux restent privés             |
 | GET `/search?q=&category=`                         | Autocomplétion textuelle, 300 caractères maximum, aucun appel au SLM                           |
 | GET `/browser/suggestions?q=&category=`            | Alias blueprint du même service de recherche textuelle autorisée                               |
@@ -79,3 +79,5 @@ Les pièces jointes du Forum acceptent PDF avec texte, DOCX et TXT UTF-8, au max
 - `GET /api/v1/cases/{caseId}/recommendations/stages/{1..5}` fournit un aperçu documentaire, son empreinte et les contextes de ressources autorisés. `POST` sur la même route enregistre un aperçu courant en historique. Le feedback utilise le circuit central. Le champ facultatif `stageId` du moteur limite les contextes de ressources.
 - `/api/v1/admin/scope`, `/users`, `/groups`, `/templates`, `/cases` et `/stats` appliquent la portée régionale ou nationale. La liste administrative des dossiers est paginée et par code. `/reports/statistics.pdf` reprend les filtres et accepte `language=ar|fr`. `POST /api/v1/admin/codes/{code}/correction` requiert une portée nationale, un centre de référence et un motif.
 - `POST /api/v1/cases/{caseId}/forms/{formId}/access-requests` recueille le motif et la durée. `GET /api/v1/form-access-requests` expose les demandes et les décisions dans le périmètre courant. `POST /api/v1/form-access-requests/{requestId}/review` prend une décision explicite.
+- `GET /api/v1/cases/{caseId}/journey/stages/{stageId}` fournit `restrictedForms` avec les libellés de catalogue et `canRequest`. Les versions et auteurs sont exposés selon les droits de lecture. L’ouverture d’une version du parcours retourne un chemin de consultation avec `view=1` pour les formulaires.
+- `POST /api/v1/forms` accepte `stage` et `cycle` facultatifs. Le cycle doit correspondre au dossier actif et l’étape doit appartenir au modèle. Un conflit de contexte renvoie `FORM_CONTEXT_CONFLICT`. Les étapes 4 et 5 renvoient `FORM_STAGE_READ_ONLY`. Le compteur des versions est partagé par dossier et modèle. La reprise d’un brouillon est limitée à l’étape et au cycle concernés.

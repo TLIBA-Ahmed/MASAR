@@ -89,6 +89,8 @@ class FormSave(Payload):
     status:Literal['draft','completed','validated']
     language:Literal['ar','fr']
     definitionVersion:int|None=Field(default=None,ge=1)
+    stage:int|None=Field(default=None,ge=1,le=5)
+    cycle:int|None=Field(default=None,ge=1)
 class Goal(Payload):
     id:str=Field(max_length=100)
     skill:str=Field(max_length=100)

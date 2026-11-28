@@ -272,6 +272,7 @@ function CaseStage({ caseId, stage }: { caseId: string; stage: Stage }) {
                               statusLabels.notStarted,
                           )}
                           {step.date && ` · ${date(step.date)}`}
+                          {step.dueDate && ` · ${l('الأجل', 'Échéance')} ${date(step.dueDate)}`}
                         </small>
                       </div>
                       {!s.future &&
@@ -319,15 +320,14 @@ function CaseStage({ caseId, stage }: { caseId: string; stage: Stage }) {
                             caseId={caseId}
                             versionId={form.latest.id}
                             path={form.latest.path}
+                            fromStage={stage}
                           >
                             {l('اطّلاع', 'Consulter')}
                           </AuthorizedJourneyDocumentLink>
                         ) : (
-                          !s.future && (
+                          form.canWrite && (
                             <Link className="text-link" to={form.path}>
-                              {form.canWrite
-                                ? l('فتح الاستمارة', 'Ouvrir le formulaire')
-                                : l('اطّلاع', 'Consulter')}
+                              {l('فتح الاستمارة', 'Ouvrir le formulaire')}
                             </Link>
                           )
                         )}
@@ -343,9 +343,11 @@ function CaseStage({ caseId, stage }: { caseId: string; stage: Stage }) {
                         </strong>
                         <small>{l('وصول مقيّد', 'Accès restreint')}</small>
                       </div>
-                      <Link className="text-link" to={form.path}>
-                        {l('طلب النفاذ', 'Demander l’accès')}
-                      </Link>
+                      {form.canRequest && (
+                        <Link className="text-link" to={form.path}>
+                          {l('طلب النفاذ', 'Demander l’accès')}
+                        </Link>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -361,12 +363,13 @@ function CaseStage({ caseId, stage }: { caseId: string; stage: Stage }) {
                             <bdi>
                               {document.formId} · v{document.version}
                             </bdi>{' '}
-                            · {date(document.date)} · {t(document.status)}
+                            · {date(document.date)} · {t(document.status)} · {l('الدورة', 'Cycle')} {document.cycle}
                           </span>
                           <AuthorizedJourneyDocumentLink
                             caseId={caseId}
                             versionId={document.id}
                             path={document.path}
+                            fromStage={stage}
                           >
                             {l('فتح النسخة', 'Ouvrir la version')}
                           </AuthorizedJourneyDocumentLink>
@@ -448,6 +451,7 @@ function CaseStage({ caseId, stage }: { caseId: string; stage: Stage }) {
                         caseId={caseId}
                         versionId={event.sourceId}
                         path={event.path}
+                        fromStage={stage}
                       >
                         {l('المصدر', 'Source')}
                       </AuthorizedJourneyDocumentLink>

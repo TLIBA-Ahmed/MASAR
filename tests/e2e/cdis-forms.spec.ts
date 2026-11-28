@@ -53,3 +53,51 @@ test('la grille éducative conserve un brouillon et un lien clinique reste refus
     page.getByRole('button', { name: 'Enregistrer le brouillon', exact: true }),
   ).toHaveCount(0);
 });
+
+test('les brouillons F17 restent distincts par étape et les versions s’ouvrent en lecture seule', async ({ page }) => {
+  test.setTimeout(300000);
+  await enterDemo(page, 'p3');
+  const stagePath = '/cases/CDIS-024/stages/';
+  const domain = page.getByRole('textbox', { name: 'Domaine 1', exact: true });
+  const details = page.getByRole('button', { name: /Observation descriptive des acquis/ });
+  const back = page.getByRole('button', { name: 'Retour', exact: true });
+  const saveDraft = page.getByRole('button', { name: 'Enregistrer le brouillon', exact: true });
+  await page.goto('/cases/CDIS-024');
+  const openForm = async (stage: number) => {
+    await page.locator(`.checkpoint-${stage} button`).click();
+    await expect(page).toHaveURL(new RegExp(`${stagePath}${stage}$`));
+    await page.locator('.stage-records > li').filter({ hasText: /F17/ })
+      .getByRole('link', { name: 'Ouvrir le formulaire' }).click();
+    await expect(page).toHaveURL(new RegExp(`/F17\\?fromStage=${stage}$`));
+    await details.click();
+  };
+  for (const stage of [2, 3]) {
+    await openForm(stage);
+    if (!(await domain.count())) await page.getByRole('button', { name: 'Ajouter une ligne', exact: true }).click();
+    await domain.fill(`Observation synthétique, étape ${stage}`);
+    const saved = page.waitForResponse((res) => res.url().endsWith('/api/v1/forms') && res.request().method() === 'POST' && res.ok());
+    await saveDraft.click();
+    expect((await saved).request().postDataJSON().stage).toBe(stage);
+    await expect(saveDraft).toBeEnabled();
+    await back.click();
+    await expect(page).toHaveURL(new RegExp(`${stagePath}${stage}$`));
+    await back.click();
+    await expect(page).toHaveURL(/\/cases\/CDIS-024$/);
+  }
+
+  await openForm(2);
+  await expect(domain).toHaveValue('Observation synthétique, étape 2');
+  await back.click();
+  await expect(page).toHaveURL(new RegExp(`${stagePath}2$`));
+  const restricted = page.locator('.stage-records > li').filter({ hasText: /F22/ });
+  await expect(restricted).toContainText('Accès restreint');
+  await expect(restricted.getByRole('link')).toHaveCount(0);
+  await page.locator('.stage-document-history > summary').click();
+  await page.locator('.stage-document-history li').filter({ hasText: /F17/ })
+    .getByRole('link', { name: 'Ouvrir la version' }).click();
+  await expect(page).toHaveURL(/\/F17\?version=.+&view=1&fromStage=2$/);
+  await details.click();
+  await expect(page.getByRole('cell', { name: 'Observation synthétique, étape 2', exact: true })).toBeVisible();
+  await expect(domain).toHaveCount(0);
+  await expect(saveDraft).toHaveCount(0);
+});

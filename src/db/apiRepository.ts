@@ -44,6 +44,8 @@ export class ApiRepository {
         caseId: form.caseId,
         formId: form.formId,
         definitionVersion: form.definitionVersion,
+        stage: form.stage,
+        cycle: form.cycle,
         values: form.values,
         status: form.status,
         language: document.documentElement.lang === 'fr' ? 'fr' : 'ar',

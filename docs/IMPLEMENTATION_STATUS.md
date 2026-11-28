@@ -14,6 +14,16 @@ Playwright a validé 24 scénarios dans l’exécution complète. Le scénario d
 
 Les documents de conception et d’audit sont récapitulés dans [JOURNEY_CENTRIC_NAVIGATION.md](JOURNEY_CENTRIC_NAVIGATION.md).
 
+### Revue des formulaires et des retours
+
+Un même formulaire peut maintenant conserver des brouillons distincts selon le dossier, l’étape et le cycle. Les fiches d’étape et les recommandations documentaires utilisent ce contexte. L’éditeur existant ouvre les versions historiques en lecture seule et le serveur refuse l’écriture aux étapes 4 et 5. Les formulaires restreints affichent les libellés du catalogue. Le bouton de demande dépend du droit recalculé côté serveur. Les dates documentées des entretiens apparaissent dans les sous-étapes.
+
+Le choix de centre utilise le même libellé Retour et conserve la destination interne autorisée quand il est ouvert depuis le profil. Dans les formulaires et l’inscription, les commandes internes désignent la section ou l’étape précédente. La protection des saisies couvre aussi les notes du projet, les observations et les modifications de l’identité. Les observations restent dans l’éditeur en cas d’échec d’enregistrement.
+
+Le lint, les 76 tests frontend et le build passent. Les suites PostgreSQL ciblées vérifient la séparation des brouillons, le refus de mutation aux étapes futures, la consultation historique, la révocation d’un accès temporaire et l’approbation des fichiers téléversés. Le serveur et le proxy de l’aperçu local répondent sur `127.0.0.1`.
+
+Sept scénarios Playwright ont passé dans la série parcours et formulaires. Les deux autres ont passé en reprise ciblée. Ils couvrent les brouillons F17 distincts, la lecture seule d’une version, la prolongation historique et les anciennes routes. La reprise a corrigé le doublon du libellé Retour et ajusté l’attente du chargement sur la base de test locale.
+
 ## Parcours en perspective
 
 Une route bleu nuit se rétrécit jusqu’à l’horizon et relie les cinq repères dans leur ordre de visite. Le tracé, sa largeur et les positions des étapes sont partagés entre la 3D et la 2D. Le fond neutre s’adapte aux thèmes clair et sombre.

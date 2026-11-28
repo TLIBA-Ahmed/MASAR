@@ -21,6 +21,7 @@ export interface JourneyDocument {
   status: string;
   date: string;
   stage: Stage;
+  cycle: number;
   professionalId: string;
   path: string;
 }
@@ -140,13 +141,13 @@ export interface JourneyStageDetails {
   cycle: number;
   canReview: boolean;
   checkpoint: JourneyCheckpointData & {
-    substeps: { key: string; title: Bi; status: string; path: string; date?: string | null }[];
+    substeps: { key: string; title: Bi; status: string; path: string; date?: string | null; dueDate?: string | null }[];
     events: JourneyEvent[];
     documents: JourneyDocument[];
   };
   professionals: { id: string; name: Bi; role: string }[];
   forms: { id: string; title: Bi; path: string; canWrite: boolean; latest: JourneyDocument | null }[];
-  restrictedForms: { id: string; title: Bi; path: string }[];
+  restrictedForms: { id: string; title: Bi; path: string; canRequest: boolean }[];
   deadlines: JourneyDeadline[];
   goals: JourneyGoal[];
 }

@@ -52,3 +52,65 @@ def test_validation_and_reopening_persist_for_current_stage_and_cycle(client):
     assert sum(event['type']=='decision' for event in reopened['checkpoint']['events']) == 2
     login(client, 'p6')
     assert client.post(stage+'/review', json={'action':'validate','reason':'Not allowed'}).status_code == 404
+
+
+def test_form_drafts_and_history_stay_in_their_stage_and_cycle(client):
+    login(client, 'p3')
+    case_id = 'CDIS-014'
+    journey = f'/api/v1/cases/{case_id}/journey'
+    base = {'caseId':case_id, 'formId':'F17', 'cycle':2, 'values':{}, 'status':'draft', 'language':'fr'}
+
+    def save(**changes):
+        return client.post('/api/v1/forms', json={**base, **changes})
+
+    def stage(n):
+        response = client.get(f'{journey}/stages/{n}')
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    assessment = save(stage=2)
+    rehabilitation = save(stage=3)
+    assert assessment.status_code == rehabilitation.status_code == 200
+    first, second = assessment.json(), rehabilitation.json()
+    assert first['id'] != second['id'] and second['version'] == first['version'] + 1
+    approval = client.post(f"/api/v1/document-versions/{first['id']}/approve", json={'reason':'Synthetic review'})
+    assert approval.json()['detail']['code'] == 'USE_FORM_VALIDATION'
+    assert save(stage=2, id=first['id']).json() == first
+    assert save(stage=2, id=second['id']).json()['detail']['code'] == 'FORM_CONTEXT_CONFLICT'
+    assert save(stage=3, cycle=1).status_code == 409
+    assert save(stage=4).json()['detail']['code'] == 'FORM_STAGE_READ_ONLY'
+    assert save(formId='F09').json()['detail']['code'] == 'FORM_STAGE_READ_ONLY'
+
+    for number, saved in [(2, first), (3, second)]:
+        details = stage(number)
+        document = next(form['latest'] for form in details['forms'] if form['id']=='F17')
+        assert (document['id'], document['stage'], document['cycle']) == (saved['id'], number, 2)
+        assert {d['id'] for d in details['checkpoint']['documents'] if d['formId']=='F17'} == {saved['id']}
+    assert not any(d['formId']=='F17' for d in stage(4)['checkpoint']['documents'])
+    assert all(not f['canWrite'] for f in stage(4)['forms'])
+    assert client.get(f"{journey}/documents/{first['id']}/open").json()['path'].endswith('&view=1')
+    suggestions = client.get(f'/api/v1/cases/{case_id}/recommendations/stages/2').json()['suggestions']
+    assert next(item for item in suggestions if item['key']=='review_document-F17')['versionId'] == first['id']
+
+    legacy = next(d for d in stage(3)['checkpoint']['documents'] if d['formId']=='F13')
+    assert legacy['cycle'] == 1
+    assert client.get(f"{journey}/documents/{legacy['id']}/open").status_code == 200
+
+
+def test_stage_restricted_forms_expose_only_catalogue_and_allowed_requests(client):
+    login(client, 'p3')
+    details = client.get(CASE+'/journey/stages/2').json()
+    clinical = next(f for f in details['restrictedForms'] if f['id']=='F22')
+    assert set(clinical) == {'id','title','path','canRequest'}
+    assert not clinical['canRequest']
+    assert clinical['path'].endswith('/F22?fromStage=2')
+    login(client, 'p2')
+    assert any(f['id']=='F22' for f in client.get(CASE+'/journey/stages/2').json()['forms'])
+
+
+def test_interview_due_date_uses_authorized_appointment(client):
+    login(client, 'p1')
+    details = client.get(CASE+'/journey/stages/1').json()
+    interview = next(s for s in details['checkpoint']['substeps'] if s['key']=='interview')
+    assert interview['dueDate'] == '2026-11-15'
+    assert all(s['dueDate'] is None for s in details['checkpoint']['substeps'] if s['key']!='interview')

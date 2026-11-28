@@ -125,6 +125,7 @@ export function saveSubmission(
   values: FormValues,
   status: FormSubmission['status'],
   language: Language,
+  context?: { stage: Stage; cycle: number },
 ) {
   const c = requireCase(data, session, caseId);
   if (
@@ -134,8 +135,13 @@ export function saveSubmission(
   if (c.status !== 'active') throw Error('INACTIVE');
   if (status !== 'draft' && Object.keys(validateForm(form, values, data.demoDate)).length)
     throw Error('VALIDATION');
+  const stage = context?.stage ?? (form.stages.includes(c.stage) ? c.stage : form.stages[0]);
+  const cycle = context?.cycle ?? c.cycle ?? 1;
+  if (stage >= 4 || !form.stages.includes(stage) || cycle !== (c.cycle ?? 1))
+    throw Error('FORM_CONTEXT_CONFLICT');
   const prior = data.submissions.filter((s) => s.caseId === caseId && s.formId === form.id);
-  const latest = prior.reduce<FormSubmission | undefined>(
+  const contextual = prior.filter((s) => (s.stage ?? form.stages[0]) === stage && (s.cycle ?? 1) === cycle);
+  const latest = contextual.reduce<FormSubmission | undefined>(
     (candidate, current) =>
       !candidate || current.version > candidate.version ? current : candidate,
     undefined,
@@ -152,6 +158,8 @@ export function saveSubmission(
     authorId: session.professionalId,
     version: draft?.version ?? Math.max(0, ...prior.map((s) => s.version)) + 1,
     definitionVersion: form.version,
+    stage,
+    cycle,
   };
   if (draft) data.submissions = data.submissions.map((s) => (s.id === draft.id ? submission : s));
   else data.submissions.push(submission);

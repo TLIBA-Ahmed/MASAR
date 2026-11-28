@@ -12,7 +12,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { forms, getForm } from '../../data/form-definitions';
-import type { FormDefinition, FormSubmission, FormValues } from '../../types';
+import type { FormDefinition, FormSubmission, FormValues, Stage } from '../../types';
 import { useLocale } from '../../i18n';
 import { useWorkspace } from '../../hooks/useWorkspace';
 import {
@@ -198,24 +198,33 @@ export function FormPage() {
   const navigationKey = useLocation().key;
   const scopeKey = `${session?.sessionId}:${session?.centerId}:${session?.role}`;
   const versionId = params.get('version');
-  const versions = data.submissions.filter((s) => s.caseId === caseId && s.formId === formId)
-    .toSorted((a, b) => b.version - a.version);
-  const latest = versions[0];
-  const openDraft = latest?.status === 'draft' && latest.authorId === session?.professionalId;
-  const selected = versionId ? versions.find((version) => version.id === versionId)
-    : params.get('new') !== '1' || openDraft ? latest : undefined;
+  const fromStage = params.get('fromStage');
+  const forcedRead = params.get('view') === '1';
+  const c = cases.find((item) => item.id === caseId);
   const catalogue = data.backend?.formCatalogue?.filter((item) => item.definition.id === formId);
   const bundledForm = catalogue ? undefined : getForm(formId ?? '');
   const current = catalogue?.find((item) => item.current)?.definition ?? bundledForm;
+  const template = current ?? catalogue?.[0]?.definition;
+  const cycle = c?.cycle ?? 1;
+  const formStage = fromStage && /^[1-5]$/.test(fromStage) ? Number(fromStage) as Stage
+    : c && template?.stages.includes(c.stage) ? c.stage : template?.stages[0];
+  const allVersions = data.submissions.filter((s) => s.caseId === caseId && s.formId === formId)
+    .toSorted((a, b) => b.version - a.version);
+  const versions = fromStage ? allVersions.filter((s) => (s.stage ?? template?.stages[0]) === formStage || (forcedRead && s.id === versionId)) : allVersions;
+  const latest = versions.find((s) => (s.stage ?? template?.stages[0]) === formStage && (s.cycle ?? 1) === cycle);
+  const openDraft = latest?.status === 'draft' && latest.authorId === session?.professionalId;
+  const selected = versionId ? versions.find((version) => version.id === versionId)
+    : params.get('new') === '1' && !openDraft ? undefined : latest ?? (!fromStage ? allVersions[0] : undefined);
   const form = selected
     ? catalogue?.find((item) => item.definition.version === (selected.definitionVersion ?? 1))?.definition ?? bundledForm
     : current;
   const canOpen = Boolean(
     form &&
-    cases.some((c) => c.id === caseId) &&
+    c &&
     accessPolicyService.canRead(data, session, accessPolicyService.formResource(form.id, caseId)),
   );
-  const canWrite = Boolean(caseId && formId && cases.some((item) => item.id === caseId && item.status === 'active') &&
+  const canWrite = Boolean(!forcedRead && formStage && formStage < 4 && form?.stages.includes(formStage) &&
+    caseId && formId && c?.status === 'active' && (current || openDraft) &&
     (!data.backend || data.backend.access[caseId]?.formWrites?.[formId]));
   const accessPath =
     canOpen && data.backend
@@ -243,11 +252,11 @@ export function FormPage() {
   }, [accessPath, navigationKey, scopeKey, data.backend?.fingerprint]);
   if (accessPath && (access?.key !== navigationKey || access.scope !== scopeKey))
     return <p role="status">{l('جارٍ التحقق من الصلاحيات…', 'Vérification des autorisations…')}</p>;
-  if ((!canOpen || (accessPath && !access?.allowed)) && caseId && formId && form &&
-      cases.some((item) => item.id === caseId) && session?.capabilities?.includes('form.access.request')) {
+  if ((!canOpen || (accessPath && !access?.allowed)) && caseId && formId && current && c &&
+      !versionId && !forcedRead && formStage && formStage < 4 && session?.capabilities?.includes('form.access.request')) {
     return <RequestFormAccess key={`${session.sessionId}:${caseId}:${formId}`} caseId={caseId} formId={formId} />;
   }
-  if (!form || !canOpen || (accessPath && !access?.allowed))
+  if (!form || !formStage || !canOpen || (versionId && !selected) || (accessPath && !access?.allowed))
     return (
       <Empty
         title={t('noResults')}
@@ -259,14 +268,18 @@ export function FormPage() {
     );
   return (
     <FormEditor key={`${caseId}-${formId}-${form.version}-${params.toString()}`} caseId={caseId!} form={form}
-      selected={selected} versions={versions} canWrite={canWrite} canStartNew={canWrite && Boolean(current) && !openDraft} />
+      selected={selected} versions={versions} stage={formStage} cycle={cycle} latestId={latest?.id}
+      canWrite={canWrite} canStartNew={canWrite && Boolean(current?.stages.includes(formStage)) && !openDraft} />
   );
 }
-function FormEditor({ caseId, form, selected, versions, canWrite, canStartNew }: {
+function FormEditor({ caseId, form, selected, versions, stage, cycle, latestId, canWrite, canStartNew }: {
   caseId: string;
   form: FormDefinition;
   selected?: FormSubmission;
   versions: FormSubmission[];
+  stage: Stage;
+  cycle: number;
+  latestId?: string;
   canWrite: boolean;
   canStartNew: boolean;
 }) {
@@ -275,18 +288,21 @@ function FormEditor({ caseId, form, selected, versions, canWrite, canStartNew }:
   const c = cases.find((c) => c.id === caseId)!;
   const navigate = useNavigate();
   const [routeParams] = useSearchParams();
+  const [editingCycle] = useState(cycle);
   const formLocation = (target: string) => {
     const next = new URLSearchParams(target);
-    const from = routeParams.get('fromStage');
-    if (from) next.set('fromStage', from);
+    for (const name of ['fromStage', 'view']) {
+      const value = routeParams.get(name);
+      if (value) next.set(name, value);
+    }
     return `?${next}`;
   };
   const historical = Boolean(selected &&
     (selected.status !== 'draft' ||
       selected.authorId !== session?.professionalId ||
-      selected.id !== versions[0]?.id),
+      selected.id !== latestId),
   );
-  const readonly = historical || !canWrite;
+  const readonly = historical || !canWrite || editingCycle !== cycle;
   const [values, setValues] = useState<FormValues>(() =>
       structuredClone(selected?.values ?? prefillForm(form, data, c, lang)),
     ),
@@ -310,7 +326,7 @@ function FormEditor({ caseId, form, selected, versions, canWrite, canStartNew }:
       void (async () => {
         await pending?.catch(() => undefined);
         if (manualSave.current || revision !== editRevision.current) return;
-        const request = mutate((d, s) => saveSubmission(d, s, caseId, form, values, 'draft', lang));
+        const request = mutate((d, s) => saveSubmission(d, s, caseId, form, values, 'draft', lang, { stage, cycle: editingCycle }));
         inFlight.current = request;
         try {
           await request;
@@ -323,7 +339,7 @@ function FormEditor({ caseId, form, selected, versions, canWrite, canStartNew }:
       })();
     }, 1000);
     return () => window.clearTimeout(timer);
-  }, [values, dirty, readonly, mutate, caseId, form, lang]);
+  }, [values, dirty, readonly, mutate, caseId, form, lang, stage, editingCycle]);
   const save = async (status: FormSubmission['status']) => {
     if (manualSave.current) return;
     const errs = validateForm(form, values, data.demoDate);
@@ -338,7 +354,7 @@ function FormEditor({ caseId, form, selected, versions, canWrite, canStartNew }:
     try {
       await inFlight.current?.catch(() => undefined);
       const id = await run(
-      () => mutate((d, s) => saveSubmission(d, s, caseId, form, values, status, lang)),
+      () => mutate((d, s) => saveSubmission(d, s, caseId, form, values, status, lang, { stage, cycle: editingCycle })),
       status === 'validated'
         ? l(
             'حُفظت نسخة مصادق عليها تجريبياً.',
@@ -364,7 +380,7 @@ function FormEditor({ caseId, form, selected, versions, canWrite, canStartNew }:
   const completion = formCompleteness(form, values);
   return (
     <>
-      <DraftNavigationGuard dirty={dirty && !readonly} allowNavigation={allowNavigation} />
+      <DraftNavigationGuard dirty={dirty} allowNavigation={allowNavigation} />
       <PageHeading
         eyebrow={`${caseId} / ${form.id}`}
         title={b(form.title)}
@@ -389,11 +405,12 @@ function FormEditor({ caseId, form, selected, versions, canWrite, canStartNew }:
           {l('إصدار', 'Version')}{' '}
           {selected?.version ?? Math.max(0, ...versions.map((s) => s.version)) + 1}
         </span>
+        <span>{b(stages[(selected?.stage ?? (selected ? form.stages[0] : stage)) - 1].title)} · {l('الدورة', 'Cycle')} {selected ? selected.cycle ?? 1 : editingCycle}</span>
         <span>{l('إصدار النموذج', 'Version du modèle')} {form.version}</span>
         <span>
           {l('المؤلف', 'Auteur')} :{' '}
           {selected
-            ? b(data.professionals.find((p) => p.id === selected.authorId)!.name)
+            ? b(data.professionals.find((p) => p.id === selected.authorId)?.name ?? { ar: '—', fr: '—' })
             : t(form.role)}
         </span>
         {selected && <span>{date(selected.date)}</span>}
@@ -411,7 +428,7 @@ function FormEditor({ caseId, form, selected, versions, canWrite, canStartNew }:
             </option>
             {versions.map((v) => (
               <option value={v.id} key={v.id}>
-                v{v.version} · {t(v.status)} · {date(v.date)}
+                v{v.version} · {t(v.status)} · {date(v.date)} · {l('الدورة', 'Cycle')} {v.cycle ?? 1}
               </option>
             ))}
           </select>
@@ -420,8 +437,8 @@ function FormEditor({ caseId, form, selected, versions, canWrite, canStartNew }:
       {readonly ? (
         <Info tone="green">
           {historical ? l(
-            'هذه نسخة تاريخية محفوظة. تعديل بيانات الطفل الحالية لا يغيرها. أنشئ نسخة جديدة للتحديث.',
-            'Cette version historique est conservée. Les modifications du profil actuel ne la changent pas. Créez une nouvelle version pour l’actualiser.',
+            'نسخة محفوظة للقراءة فقط.',
+            'Version conservée en lecture seule.',
           ) : l('العرض فقط حسب نطاق صلاحياتك.', 'Consultation seule selon vos autorisations.')}
           {canStartNew && <Button variant="secondary" onClick={() => navigate(formLocation('new=1'))}>
             <Plus size={15} />
@@ -500,7 +517,7 @@ function FormEditor({ caseId, form, selected, versions, canWrite, canStartNew }:
                 )
               }
             >
-              {t('back')}
+              {l('القسم السابق', 'Section précédente')}
             </Button>
             <Button
               variant="secondary"
@@ -511,7 +528,7 @@ function FormEditor({ caseId, form, selected, versions, canWrite, canStartNew }:
                 )
               }
             >
-              {t('next')}
+              {l('القسم التالي', 'Section suivante')}
             </Button>
           </div>
         </Panel>

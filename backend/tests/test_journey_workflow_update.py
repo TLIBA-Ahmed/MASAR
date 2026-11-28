@@ -91,6 +91,9 @@ def test_form_request_grants_only_read_and_revocation_is_immediate(client):
     access=f'/api/v1/cases/{case_id}/forms/{form_id}/access'
     login(client,'p6')
     assert client.get(access,params={'intent':'open'}).status_code==404
+    stage_path=f'/api/v1/cases/{case_id}/journey/stages/3'
+    restricted=next(f for f in client.get(stage_path).json()['restrictedForms'] if f['id']==form_id)
+    assert restricted['canRequest']
     path=f'/api/v1/cases/{case_id}/forms/{form_id}/access-requests'
     request=client.post(path,json={'purpose':'Suivi éducatif synthétique','hours':24})
     assert request.status_code==201,request.text
@@ -104,6 +107,8 @@ def test_form_request_grants_only_read_and_revocation_is_immediate(client):
     assert client.post(review,json={'decision':'approved'}).status_code==200
     login(client,'p6')
     assert client.get(access,params={'intent':'open'}).status_code==200
+    shared=next(f for f in client.get(stage_path).json()['forms'] if f['id']==form_id)
+    assert shared['latest'] and not shared['canWrite']
     assert client.get(access).status_code==404
     assert client.post('/api/v1/forms',json=command).status_code==404
     with transaction(principal='admin') as c:

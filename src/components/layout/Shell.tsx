@@ -265,7 +265,7 @@ export function Shell() {
                   <Link to="/access-requests" onClick={() => setPopover(null)}>{l('طلبات ترخيص النفاذ', 'Demandes d’accès')}{reviews > 0 && <strong>{reviews}</strong>}</Link>
                 )}
                 {(session?.authorizedCentreIds?.length ?? 0) > 1 && (
-                  <Link to="/select-centre" onClick={() => setPopover(null)}>{l('تغيير المركز', 'Changer de centre')}</Link>
+                  <Link to="/select-centre" state={{ workspaceReturn: location.pathname + location.search }} onClick={() => setPopover(null)}>{l('تغيير المركز', 'Changer de centre')}</Link>
                 )}
                 {features.professionalNetwork && <NavLink to="/network" onClick={() => setPopover(null)}><MessageCircle size={16} />{t('network')}</NavLink>}
                 <button

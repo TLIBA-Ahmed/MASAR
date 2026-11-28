@@ -120,9 +120,11 @@ export function GoalPanel({ c }: { c: Case }) {
     : true;
   const run = useAction();
   const [skill, setSkill] = useState('communication');
-  const [notes, setNotes] = useState(c.projectNotes);
+  const [draftNotes, setDraftNotes] = useState<string | null>(null);
+  const notes = draftNotes ?? c.projectNotes;
   return (
     <Panel className="goal-panel">
+      <DraftNavigationGuard dirty={notes !== c.projectNotes} />
       <SectionHeading
         title={l('الأهداف التربوية الفردية', 'Objectifs éducatifs individualisés')}
         subtitle={l(
@@ -215,10 +217,10 @@ export function GoalPanel({ c }: { c: Case }) {
             </Button>
           </form>
           <form
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
-              run(() =>
-                mutate((d, s) => {
+              await run(async () => {
+                await mutate((d, s) => {
                   const target = requireCase(d, s, c.id);
                   target.projectNotes = notes;
                   recordEvent(
@@ -229,12 +231,13 @@ export function GoalPanel({ c }: { c: Case }) {
                     bi('تحديث المشروع الفردي', 'Projet individualisé actualisé'),
                     notes,
                   );
-                }),
-              );
+                });
+                setDraftNotes((value) => value === draftNotes ? null : value);
+              });
             }}
           >
             <Field label={l('مساهمة في المشروع المشترك', 'Contribution au projet commun')}>
-              <textarea value={notes} onChange={(e) => setNotes(e.target.value)} />
+              <textarea value={notes} onChange={(e) => setDraftNotes(e.target.value)} />
             </Field>
             <Button type="submit" variant="secondary">
               {t('save')}
@@ -370,9 +373,49 @@ export function DecisionModal({
     </Modal>
   );
 }
+function ObservationsPanel({ c }: { c: Case }) {
+  const { l, t } = useLocale();
+  const { mutate } = useWorkspace();
+  const run = useAction();
+  const [observation, setObservation] = useState('');
+  return (
+    <Panel className="detail-info">
+      <DraftNavigationGuard dirty={Boolean(observation.trim())} />
+      <SectionHeading title={t('interventions')} />
+      <form onSubmit={async (e) => {
+        e.preventDefault();
+        await run(async () => {
+          await mutate((d, s) => {
+            const target = requireCase(d, s, c.id);
+            if (target.status !== 'active') throw Error('INACTIVE');
+            recordEvent(
+              d,
+              target,
+              s,
+              'observation',
+              bi('تدخل وملاحظة مهنية', 'Intervention et observation professionnelle'),
+              observation,
+            );
+          });
+          setObservation((value) => value === observation ? '' : value);
+        });
+      }}>
+        <Field required label={l('تدخل أو ملاحظة جديدة', 'Nouvelle intervention ou observation')}>
+          <textarea required value={observation} onChange={(e) => setObservation(e.target.value)} />
+        </Field>
+        <Button type="submit" disabled={c.status !== 'active'}>
+          <Plus size={15} />
+          {l('إضافة للسجل', 'Ajouter à l’historique')}
+        </Button>
+      </form>
+      <Timeline caseId={c.id} />
+    </Panel>
+  );
+}
+
 export function CaseDetail() {
   const { caseId } = useParams();
-  const { data, cases, mutate, refresh, session } = useWorkspace();
+  const { data, cases, refresh, session } = useWorkspace();
   const { l, b, t, date } = useLocale();
   const c = cases.find((c) => c.id === caseId);
   const { data: folderAccess, error: folderError } = useJourneyResource<{ allowed: boolean }>(
@@ -381,9 +424,7 @@ export function CaseDetail() {
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') ?? 'overview';
   const [decision, setDecision] = useState(false),
-    [observation, setObservation] = useState(''),
     [identityEpoch, setIdentityEpoch] = useState(0);
-  const run = useAction();
   if (folderError || (!c && !data.backend))
     return (
       <Empty
@@ -470,7 +511,6 @@ export function CaseDetail() {
   );
   return (
     <>
-      <DraftNavigationGuard dirty={Boolean(observation.trim())} />
       <Panel className="case-identity">
         <div className="case-person">
           <Avatar name={b(ch.name)} size="lg" color={1} />
@@ -579,7 +619,7 @@ export function CaseDetail() {
           </div>
           <div>
             {(!data.backend || data.backend.access[c.id]?.categories.roadmap?.read) && (
-              <GoalPanel key={`${c.id}-${c.roadmapVersion}`} c={c} />
+              <GoalPanel key={c.id} c={c} />
             )}
             <PlanPanel c={c} />
             <RoadmapHistory caseId={c.id} />
@@ -682,48 +722,7 @@ export function CaseDetail() {
         </>
       )}
       {tab === 'history' && <CaseJourneyRoadmap key={c.id} caseId={c.id} history />}
-      {tab === 'interventions' && (
-        <Panel className="detail-info">
-          <SectionHeading title={t('interventions')} />
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              const result = run(() => {
-                mutate((d, s) => {
-                  const target = requireCase(d, s, c.id);
-                  if (target.status !== 'active') throw Error('INACTIVE');
-                  recordEvent(
-                    d,
-                    target,
-                    s,
-                    'observation',
-                    bi('تدخل وملاحظة مهنية', 'Intervention et observation professionnelle'),
-                    observation,
-                  );
-                });
-                return true;
-              });
-              if (result) setObservation('');
-            }}
-          >
-            <Field
-              required
-              label={l('تدخل أو ملاحظة جديدة', 'Nouvelle intervention ou observation')}
-            >
-              <textarea
-                required
-                value={observation}
-                onChange={(e) => setObservation(e.target.value)}
-              />
-            </Field>
-            <Button type="submit" disabled={c.status !== 'active'}>
-              <Plus size={15} />
-              {l('إضافة للسجل', 'Ajouter à l’historique')}
-            </Button>
-          </form>
-          <Timeline caseId={c.id} />
-        </Panel>
-      )}
+      {tab === 'interventions' && <ObservationsPanel key={c.id} c={c} />}
       {tab === 'activities' && <CaseAttendancePanel key={c.id} caseId={c.id} />}
       {tab === 'groups' && <CaseGroupsPanel key={c.id} caseId={c.id} />}
       {tab === 'recommendations' && (

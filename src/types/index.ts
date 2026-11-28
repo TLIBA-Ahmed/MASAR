@@ -197,6 +197,8 @@ export interface FormSubmission {
   authorId: string;
   version: number;
   definitionVersion: number;
+  stage?: Stage;
+  cycle?: number;
 }
 export interface ActivityTemplate {
   id: string;

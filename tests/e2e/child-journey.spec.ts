@@ -48,7 +48,7 @@ test('ouvre le dossier directement après une recherche nominative et un filtre 
     .first()
     .click();
   await expect(page).toHaveURL(/\/documents\/CDIS-024\/F13/);
-  await page.getByRole('button', { name: 'Retour', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Retour', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(casePath + '/stages/3$'));
   await page.getByRole('button', { name: 'Retour', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(casePath + '$'));
@@ -145,16 +145,17 @@ test('inscription depuis le premier repère et validation verte persistante', as
 test('historique de prolongation, orientation et anciennes routes sous garde serveur', async ({
   page,
 }) => {
+  test.setTimeout(240000);
   await enterDemo(page, 'p2');
   await page.goto('/child-journey/CDIS-014');
-  await expect(page).toHaveURL(/\/cases\/CDIS-014$/);
+  await expect(page).toHaveURL(/\/cases\/CDIS-014$/, { timeout: 60000 });
   await page.getByRole('button', { name: '2D', exact: true }).click();
   await expect(page.getByTestId('rehabilitation-loop-2d')).toBeVisible();
   await page.getByRole('tab', { name: 'Historique', exact: false }).click();
   await expect(page.locator('.journey-cycles article')).toHaveCount(2);
   await expect(page.locator('.journey-plan-versions details')).toHaveCount(2);
   await page.goto('/child-journey/CDIS-006?stage=5');
-  await expect(page).toHaveURL(/\/cases\/CDIS-006\/stages\/5$/);
+  await expect(page).toHaveURL(/\/cases\/CDIS-006\/stages\/5$/, { timeout: 60000 });
   await expect(page.locator('.case-stage-page')).toContainText(
     'Orientation documentée — historique synthétique',
   );

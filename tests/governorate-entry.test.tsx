@@ -183,6 +183,10 @@ describe('Entrée géographique et identité professionnelle', () => {
     expect(safeReturnPath('/network?tab=messages')).toBe('/network?tab=messages');
     expect(safeReturnPath('/cases/CDIS-024?tab=identity')).toBe('/cases/CDIS-024?tab=identity');
     expect(safeReturnPath('/cases/CDIS-024?tab=identity&secret=private')).toBe('/cases/CDIS-024');
+    expect(safeReturnPath('/documents/CDIS-024/F17?version=document-123&fromStage=2&view=1')).toBe(
+      '/documents/CDIS-024/F17?version=document-123&fromStage=2&view=1',
+    );
+    expect(safeReturnPath('/documents/CDIS-024/F17?fromStage=2&fromStage=4')).toBe('/documents/CDIS-024/F17');
     saveReturnPath('/child-journey/CDIS-024?stage=3');
     saveReturnPath('//evil.example');
     expect(returnPath()).toBe('/child-journey/CDIS-024?stage=3');

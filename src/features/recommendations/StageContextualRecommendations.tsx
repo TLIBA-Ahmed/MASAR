@@ -205,6 +205,7 @@ export function StageRecommendationCards({
                       caseId={caseId}
                       versionId={item.versionId}
                       path={source.path}
+                      fromStage={stage}
                     >
                       {label}
                     </AuthorizedJourneyDocumentLink>
@@ -221,6 +222,7 @@ export function StageRecommendationCards({
                     caseId={caseId}
                     versionId={item.versionId}
                     path={item.path}
+                    fromStage={stage}
                   >
                     {l('اطّلاع', 'Consulter')}
                   </AuthorizedJourneyDocumentLink>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { Building2, ShieldCheck, ShieldX } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Building2, ShieldCheck, ShieldX } from 'lucide-react';
 import { useLocale } from '../../i18n';
 import { useAppStore } from '../../stores/app';
 import { Button } from '../../components/ui';
@@ -96,12 +96,27 @@ export function SessionCentrePicker() {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(false);
   const navigate = useNavigate();
+  const { state } = useLocation();
+  const workspaceReturn = safeReturnPath(state?.workspaceReturn);
+  const Arrow = lang === 'ar' ? ArrowRight : ArrowLeft;
   const centre = centreChoices.find((c) => c.id === selected);
   return (
     <div className="welcome-page">
       <EntryHeader />
       <main className="centre-picker">
-        <ShieldCheck size={32} color="#419e85" />
+        <div className="centre-picker-header">
+          <Button variant="ghost" disabled={busy} onClick={() => {
+            if (workspaceReturn) {
+              void navigate(workspaceReturn, { replace: true });
+            } else {
+              void signOut().finally(() => navigate('/', { replace: true }));
+            }
+          }}>
+            <Arrow size={17} />
+            {l('رجوع', 'Retour')}
+          </Button>
+          <ShieldCheck size={32} color="#419e85" />
+        </div>
         <h1>{l('اختر مساحة عملك', 'Choisissez votre espace de travail')}</h1>
         <p>
           {l(
@@ -169,16 +184,6 @@ export function SessionCentrePicker() {
             ? l('التحقق…', 'Vérification…')
             : l('فتح مساحة العمل', 'Ouvrir mon espace de travail')}
         </Button>
-        <button
-          type="button"
-          className="welcome-demo-shortcut"
-          onClick={() => {
-            void signOut();
-            navigate('/', { replace: true });
-          }}
-        >
-          {lang === 'ar' ? 'العودة إلى اختيار الولاية' : 'Revenir au choix du gouvernorat'}
-        </button>
       </main>
       <EntryFooter />
     </div>

@@ -12,6 +12,8 @@ Le parcours interactif est l’accueil après connexion. Le menu du profil donne
 
 Les profils régionaux et nationaux ouvrent une projection administrative par code et des agrégats PostgreSQL. Les mutations administratives passent par des fonctions SQL ciblées qui vérifient la session, le périmètre et le type de délégation. Les clients professionnels chargent une définition de formulaire publiée ou la version épinglée par le document. Les rapports PDF sont générés localement à partir des agrégats, avec mise en forme française ou arabe.
 
+Le modèle de formulaire et l’identifiant documentaire restent communs à toutes les étapes. Le service de sauvegarde reprend uniquement le brouillon correspondant au dossier, à l’étape et au cycle courant. Il alloue le numéro de version sous verrou par document. Les projections d’étape reprennent ces liens et conservent les versions autorisées dans l’historique.
+
 Les recommandations documentaires des cinq checkpoints réutilisent le moteur central, la politique d’accès et les tables de décision existantes. L’ouverture d’une étape produit un aperçu, puis une commande explicite enregistre une recommandation versionnée. Les ressources compatibles restent soumises aux objectifs confirmés, à l’éligibilité et au mode CPU réellement disponible.
 
 Le blueprint de 15 pages a été analysé avant les changements. Les sources existantes ont été sauvegardées et aucun projet indépendant n'a été créé. Le frontend reste à la racine dans `src/` pour préserver Vite et les composants existants ; il n'a pas été déplacé arbitrairement vers un second dossier frontend.

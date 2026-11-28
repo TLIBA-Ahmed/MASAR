@@ -62,7 +62,8 @@ export function safeReturnPath(value: unknown): string | null {
     value.startsWith('//')
   )
     return null;
-  const [path, query = ''] = value.split('?');
+  const [path, query = '', extra] = value.split('?');
+  if (extra !== undefined) return null;
   if (
     !/^\/(?:dashboard|assigned-children|child-journey(?:\/CDIS-\d{3,8}|\/stages\/[1-5])?|cases(?:\/CDIS-\d{3,8}(?:\/stages\/[1-5])?)?|documents(?:\/CDIS-\d{3,8}\/F(?:0[1-9]|[1-9]\d))?|interviews|assessments|projects|integration|library|recommendations|sessions|attendance|search|network|calendar|tasks|journey|supervision|national|reports|professionals|administration(?:\/cases\/[A-Za-z0-9-]{1,40})?|access-requests|interventions)$/.test(
       path,
@@ -76,7 +77,15 @@ export function safeReturnPath(value: unknown): string | null {
       query,
     );
   const validForumTab = path === '/network' && /^tab=(feed|messages)$/.test(query);
-  return validStage || validTab || validForumTab ? `${path}?${query}` : path;
+  const formQuery = new URLSearchParams(query);
+  const validForm = /^\/documents\/CDIS-\d{3,8}\/F\d{2}$/.test(path) && query &&
+    query.split('&').length === formQuery.size &&
+    [...formQuery].every(([key, value]) => formQuery.getAll(key).length === 1 && (
+      (key === 'fromStage' && /^[1-5]$/.test(value)) ||
+      (key === 'version' && /^[A-Za-z0-9_-]{1,100}$/.test(value)) ||
+      ((key === 'new' || key === 'view') && value === '1')
+    ));
+  return validStage || validTab || validForumTab || validForm ? `${path}?${query}` : path;
 }
 export function saveReturnPath(value: unknown) {
   const path = safeReturnPath(value);
