@@ -35,8 +35,10 @@ export function RehabilitationCycleHistory({ journey }: { journey: ChildJourney 
               {cycle.decisions.map((d) => (
                 <div key={d.id}>
                   <p>
-                    <Badge tone="orange">
-                      04 <ArrowLeft size={12} /> 03
+                    <Badge tone={d.kind === 'validate_stage' ? 'green' : 'orange'}>
+                      {d.kind === 'validate_stage' ? l('مرحلة مصادق عليها', 'Étape validée')
+                        : d.kind === 'reopen_stage' ? l('إعادة فتح المرحلة', 'Étape rouverte')
+                        : <bdi>{d.to} <ArrowLeft size={12} /> {d.from}</bdi>}
                     </Badge>{' '}
                     {date(d.date)} · {d.professionalId}
                   </p>

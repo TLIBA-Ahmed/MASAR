@@ -17,7 +17,13 @@ interface ChildIdentityDTO {
 }
 
 /** Deliberately component-local: never stored in the workspace, IndexedDB or exports. */
-export function PersonalInformation({ caseId }: { caseId: string }) {
+export function PersonalInformation({
+  caseId,
+  onUpdated,
+}: {
+  caseId: string;
+  onUpdated?: () => void;
+}) {
   const { l, b, date } = useLocale();
   const { data } = useWorkspace();
   const [visible, setVisible] = useState(!document.hidden);
@@ -91,7 +97,10 @@ export function PersonalInformation({ caseId }: { caseId: string }) {
               key={identity.version}
               identity={identity}
               caseId={caseId}
-              onSaved={retry}
+              onSaved={() => {
+                retry();
+                onUpdated?.();
+              }}
             />
           )}
         </>

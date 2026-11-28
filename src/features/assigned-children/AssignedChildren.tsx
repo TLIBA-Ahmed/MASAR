@@ -303,9 +303,6 @@ export function AssignedChildren() {
                         {l('فتح الملف', 'Ouvrir le dossier')}
                         <ArrowUpRight size={15} />
                       </Link>
-                      <Link className="button ghost" to={`/child-journey/${c.case_id}`}>
-                        {l('عرض المسار', 'Voir le parcours')}
-                      </Link>
                     </td>
                   </tr>
                 ))}

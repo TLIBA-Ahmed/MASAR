@@ -1,8 +1,6 @@
-import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-  ArrowLeft,
-  ArrowRight,
   Check,
   FileText,
   History,
@@ -24,6 +22,7 @@ import {
   protectedIdentityFields,
 } from '../../services/forms';
 import { saveSubmission } from '../../services/actions';
+import { DraftNavigationGuard } from '../../hooks/useUnsavedChanges';
 import { stages } from '../../config/workflow';
 import {
   Badge,
@@ -42,8 +41,16 @@ import { normalize } from '../../services/search';
 import { accessPolicyService } from '../../services/accessPolicy';
 import { RecommendationLink } from '../../components/recommendations/RecommendationLink';
 import { DocumentUpload } from './DocumentUpload';
+import { RequestFormAccess } from '../access-requests/AccessRequests';
 import { api } from '../../services/api';
-export function Documents({ filter }: { filter?: 'interviews' | 'assessments' | 'projects' }) {
+const formGroups = {
+  interviews: ['F01'],
+  assessments: ['F02', 'F08', 'F09', 'F12', 'F17', 'F18', 'F19', 'F22'],
+  projects: ['F13', 'F14', 'F16', 'F20', 'F21'],
+};
+type FormGroup = keyof typeof formGroups;
+
+export function Documents({ filter }: { filter?: FormGroup }) {
   const { l, b, t } = useLocale();
   const { data, cases, session } = useWorkspace();
   const [params] = useSearchParams();
@@ -53,7 +60,19 @@ export function Documents({ filter }: { filter?: 'interviews' | 'assessments' | 
     ),
     [query, setQuery] = useState(''),
     [stage, setStage] = useState('');
-  const visible = forms.filter(
+  const [selectedGroup, setSelectedGroup] = useState<FormGroup | ''>('');
+  const group = filter ?? selectedGroup;
+  const formCatalogue = data.backend?.formCatalogue;
+  const publishedForms = formCatalogue
+    ? formCatalogue.filter((item) => item.current).map((item) => item.definition)
+    : forms;
+  const availableForms = new Map(publishedForms.map((form) => [form.id, form]));
+  for (const item of formCatalogue ?? []) {
+    if (!availableForms.has(item.definition.id) && data.submissions.some(
+      (submission) => submission.caseId === caseId && submission.formId === item.definition.id,
+    )) availableForms.set(item.definition.id, item.definition);
+  }
+  const visible = Array.from(availableForms.values()).filter(
     (f) =>
       accessPolicyService.canRead(
         data,
@@ -61,12 +80,7 @@ export function Documents({ filter }: { filter?: 'interviews' | 'assessments' | 
         accessPolicyService.formResource(f.id, caseId, 'form'),
       ) &&
       (!stage || f.stages.includes(Number(stage) as 1)) &&
-      (!filter ||
-        (filter === 'interviews'
-          ? f.id === 'F01'
-          : filter === 'assessments'
-            ? ['F02', 'F08', 'F09', 'F12'].includes(f.id)
-            : ['F13', 'F14'].includes(f.id))) &&
+      (!group || formGroups[group].includes(f.id)) &&
       normalize(`${f.id} ${b(f.title)}`).includes(normalize(query)),
   );
   return (
@@ -75,11 +89,11 @@ export function Documents({ filter }: { filter?: 'interviews' | 'assessments' | 
         eyebrow={l('مصدر واحد للمعلومة', 'UNE SEULE SOURCE D’INFORMATION')}
         title={t(filter ?? 'documents')}
         description={l(
-          '15 نموذجاً مهنياً. بيانات تُكتب مرة واحدة، ووثائق تحفظ تاريخها.',
-          '15 modèles métier. Une saisie unique et des documents qui conservent leur histoire.',
+          `${publishedForms.length} نموذجاً مهنياً. بيانات تُكتب مرة واحدة، ووثائق تحفظ تاريخها.`,
+          `${publishedForms.length} modèles métier. Une saisie unique et des documents qui conservent leur histoire.`,
         )}
         actions={
-          filter === 'projects' && (
+          group === 'projects' && (
             <RecommendationLink
               contexts={[
                 'educational-project',
@@ -115,6 +129,18 @@ export function Documents({ filter }: { filter?: 'interviews' | 'assessments' | 
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
+        {!filter && (
+          <select
+            aria-label={l('نوع الاستمارة', 'Type de formulaire')}
+            value={selectedGroup}
+            onChange={(event) => setSelectedGroup(event.target.value as FormGroup | '')}
+          >
+            <option value="">{l('جميع الأنواع', 'Tous les types')}</option>
+            {(Object.keys(formGroups) as FormGroup[]).map((item) => (
+              <option key={item} value={item}>{t(item)}</option>
+            ))}
+          </select>
+        )}
         <select
           aria-label={l('المرحلة', 'Étape')}
           value={stage}
@@ -169,12 +195,59 @@ export function FormPage() {
   const { cases, data, session } = useWorkspace();
   const { t, l } = useLocale();
   const [params] = useSearchParams();
-  const form = getForm(formId ?? '');
-  if (
-    !form ||
-    !cases.some((c) => c.id === caseId) ||
-    !accessPolicyService.canRead(data, session, accessPolicyService.formResource(form.id, caseId))
-  )
+  const navigationKey = useLocation().key;
+  const scopeKey = `${session?.sessionId}:${session?.centerId}:${session?.role}`;
+  const versionId = params.get('version');
+  const versions = data.submissions.filter((s) => s.caseId === caseId && s.formId === formId)
+    .toSorted((a, b) => b.version - a.version);
+  const latest = versions[0];
+  const openDraft = latest?.status === 'draft' && latest.authorId === session?.professionalId;
+  const selected = versionId ? versions.find((version) => version.id === versionId)
+    : params.get('new') !== '1' || openDraft ? latest : undefined;
+  const catalogue = data.backend?.formCatalogue?.filter((item) => item.definition.id === formId);
+  const bundledForm = catalogue ? undefined : getForm(formId ?? '');
+  const current = catalogue?.find((item) => item.current)?.definition ?? bundledForm;
+  const form = selected
+    ? catalogue?.find((item) => item.definition.version === (selected.definitionVersion ?? 1))?.definition ?? bundledForm
+    : current;
+  const canOpen = Boolean(
+    form &&
+    cases.some((c) => c.id === caseId) &&
+    accessPolicyService.canRead(data, session, accessPolicyService.formResource(form.id, caseId)),
+  );
+  const canWrite = Boolean(caseId && formId && cases.some((item) => item.id === caseId && item.status === 'active') &&
+    (!data.backend || data.backend.access[caseId]?.formWrites?.[formId]));
+  const accessPath =
+    canOpen && data.backend
+      ? `/cases/${caseId}/forms/${formId}/access?${new URLSearchParams({ intent: 'open', ...(versionId ? { version_id: versionId } : {}) })}`
+      : null;
+  const [access, setAccess] = useState<{
+    key: string;
+    scope: string;
+    allowed: boolean;
+  }>();
+  useEffect(() => {
+    if (!accessPath) return;
+    let current = true;
+    void api(accessPath).then(
+      () => {
+        if (current) setAccess({ key: navigationKey, scope: scopeKey, allowed: true });
+      },
+      () => {
+        if (current) setAccess({ key: navigationKey, scope: scopeKey, allowed: false });
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [accessPath, navigationKey, scopeKey, data.backend?.fingerprint]);
+  if (accessPath && (access?.key !== navigationKey || access.scope !== scopeKey))
+    return <p role="status">{l('جارٍ التحقق من الصلاحيات…', 'Vérification des autorisations…')}</p>;
+  if ((!canOpen || (accessPath && !access?.allowed)) && caseId && formId && form &&
+      cases.some((item) => item.id === caseId) && session?.capabilities?.includes('form.access.request')) {
+    return <RequestFormAccess key={`${session.sessionId}:${caseId}:${formId}`} caseId={caseId} formId={formId} />;
+  }
+  if (!form || !canOpen || (accessPath && !access?.allowed))
     return (
       <Empty
         title={t('noResults')}
@@ -185,24 +258,35 @@ export function FormPage() {
       />
     );
   return (
-    <FormEditor key={`${caseId}-${formId}-${params.toString()}`} caseId={caseId!} form={form} />
+    <FormEditor key={`${caseId}-${formId}-${form.version}-${params.toString()}`} caseId={caseId!} form={form}
+      selected={selected} versions={versions} canWrite={canWrite} canStartNew={canWrite && Boolean(current) && !openDraft} />
   );
 }
-function FormEditor({ caseId, form }: { caseId: string; form: FormDefinition }) {
+function FormEditor({ caseId, form, selected, versions, canWrite, canStartNew }: {
+  caseId: string;
+  form: FormDefinition;
+  selected?: FormSubmission;
+  versions: FormSubmission[];
+  canWrite: boolean;
+  canStartNew: boolean;
+}) {
   const { l, b, t, lang, date } = useLocale();
-  const { data, cases, mutate } = useWorkspace();
+  const { data, cases, mutate, session } = useWorkspace();
   const c = cases.find((c) => c.id === caseId)!;
   const navigate = useNavigate();
-  const [params] = useSearchParams();
-  const versions = data.submissions
-    .filter((s) => s.caseId === caseId && s.formId === form.id)
-    .toSorted((a, b) => b.version - a.version);
-  const selected =
-    versions.find((s) => s.id === params.get('version')) ??
-    (params.get('new') === '1'
-      ? undefined
-      : (versions.find((s) => s.status === 'draft') ?? versions[0]));
-  const readonly = Boolean(selected && selected.status !== 'draft');
+  const [routeParams] = useSearchParams();
+  const formLocation = (target: string) => {
+    const next = new URLSearchParams(target);
+    const from = routeParams.get('fromStage');
+    if (from) next.set('fromStage', from);
+    return `?${next}`;
+  };
+  const historical = Boolean(selected &&
+    (selected.status !== 'draft' ||
+      selected.authorId !== session?.professionalId ||
+      selected.id !== versions[0]?.id),
+  );
+  const readonly = historical || !canWrite;
   const [values, setValues] = useState<FormValues>(() =>
       structuredClone(selected?.values ?? prefillForm(form, data, c, lang)),
     ),
@@ -212,20 +296,36 @@ function FormEditor({ caseId, form }: { caseId: string; form: FormDefinition }) 
     [confirm, setConfirm] = useState(false),
     [activeSection, setActiveSection] = useState(form.sections[0].id);
   const run = useAction();
+  const editRevision = useRef(0);
+  const allowNavigation = useRef(false);
+  const inFlight = useRef<Promise<unknown> | null>(null);
+  const manualSave = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const [autoSaveFailed, setAutoSaveFailed] = useState(false);
   useEffect(() => {
     if (!dirty || readonly) return;
     const timer = window.setTimeout(() => {
-      try {
-        void mutate((d, s) => saveSubmission(d, s, caseId, form, values, 'draft', lang)).catch(
-          () => undefined,
-        );
-      } catch {
-        /* Manual save reports errors through the action wrapper. */
-      }
+      const revision = editRevision.current;
+      const pending = inFlight.current;
+      void (async () => {
+        await pending?.catch(() => undefined);
+        if (manualSave.current || revision !== editRevision.current) return;
+        const request = mutate((d, s) => saveSubmission(d, s, caseId, form, values, 'draft', lang));
+        inFlight.current = request;
+        try {
+          await request;
+          if (revision === editRevision.current) { setDirty(false); setAutoSaveFailed(false); }
+        } catch {
+          if (revision === editRevision.current) setAutoSaveFailed(true);
+        } finally {
+          if (inFlight.current === request) inFlight.current = null;
+        }
+      })();
     }, 1000);
     return () => window.clearTimeout(timer);
   }, [values, dirty, readonly, mutate, caseId, form, lang]);
   const save = async (status: FormSubmission['status']) => {
+    if (manualSave.current) return;
     const errs = validateForm(form, values, data.demoDate);
     setErrors(errs);
     if (status !== 'draft' && Object.keys(errs).length) {
@@ -233,7 +333,11 @@ function FormEditor({ caseId, form }: { caseId: string; form: FormDefinition }) 
       if (first) setActiveSection(first.id);
       return;
     }
-    const id = await run(
+    manualSave.current = true;
+    setSaving(true);
+    try {
+      await inFlight.current?.catch(() => undefined);
+      const id = await run(
       () => mutate((d, s) => saveSubmission(d, s, caseId, form, values, status, lang)),
       status === 'validated'
         ? l(
@@ -241,17 +345,26 @@ function FormEditor({ caseId, form }: { caseId: string; form: FormDefinition }) 
             'La version validée de manière simulée est conservée.',
           )
         : t('saved'),
-    );
-    if (id) {
-      setDirty(false);
-      setConfirm(false);
-      if (status !== 'draft') navigate(`?version=${id}`, { replace: true });
+      );
+      if (id) {
+        setDirty(false);
+        setAutoSaveFailed(false);
+        setConfirm(false);
+        if (status !== 'draft') {
+          allowNavigation.current = true;
+          void navigate(formLocation(`version=${id}`), { replace: true });
+        }
+      }
+    } finally {
+      manualSave.current = false;
+      setSaving(false);
     }
   };
   const section = form.sections.find((s) => s.id === activeSection)!;
   const completion = formCompleteness(form, values);
   return (
     <>
+      <DraftNavigationGuard dirty={dirty && !readonly} allowNavigation={allowNavigation} />
       <PageHeading
         eyebrow={`${caseId} / ${form.id}`}
         title={b(form.title)}
@@ -261,9 +374,6 @@ function FormEditor({ caseId, form }: { caseId: string; form: FormDefinition }) 
         )}
         actions={
           <>
-            <Link className="button secondary" to={`/cases/${caseId}?tab=documents`}>
-              {lang === 'ar' ? <ArrowRight size={16} /> : <ArrowLeft size={16} />} {t('back')}
-            </Link>
             <Button variant="secondary" onClick={() => setPrint(true)}>
               <Printer size={16} />
               {t('print')}
@@ -273,12 +383,13 @@ function FormEditor({ caseId, form }: { caseId: string; form: FormDefinition }) 
       />
       <div className="form-meta-strip">
         <Badge tone={readonly ? 'green' : 'orange'}>
-          {t(readonly ? selected!.status : 'draft')}
+          {t(selected?.status ?? (readonly ? 'notStarted' : 'draft'))}
         </Badge>
         <span>
           {l('إصدار', 'Version')}{' '}
           {selected?.version ?? Math.max(0, ...versions.map((s) => s.version)) + 1}
         </span>
+        <span>{l('إصدار النموذج', 'Version du modèle')} {form.version}</span>
         <span>
           {l('المؤلف', 'Auteur')} :{' '}
           {selected
@@ -292,10 +403,10 @@ function FormEditor({ caseId, form }: { caseId: string; form: FormDefinition }) 
             aria-label={l('نسخ الوثيقة', 'Versions du document')}
             value={selected?.id ?? 'new'}
             onChange={(e) =>
-              navigate(e.target.value === 'new' ? '?new=1' : `?version=${e.target.value}`)
+              navigate(formLocation(e.target.value === 'new' ? 'new=1' : `version=${e.target.value}`))
             }
           >
-            <option value="new">
+            <option value="new" disabled={!canStartNew}>
               {l('نسخة جديدة من البيانات الحالية', 'Nouvelle version depuis les données actuelles')}
             </option>
             {versions.map((v) => (
@@ -308,20 +419,20 @@ function FormEditor({ caseId, form }: { caseId: string; form: FormDefinition }) 
       </div>
       {readonly ? (
         <Info tone="green">
-          {l(
+          {historical ? l(
             'هذه نسخة تاريخية محفوظة. تعديل بيانات الطفل الحالية لا يغيرها. أنشئ نسخة جديدة للتحديث.',
             'Cette version historique est conservée. Les modifications du profil actuel ne la changent pas. Créez une nouvelle version pour l’actualiser.',
-          )}
-          <Button variant="secondary" onClick={() => navigate('?new=1')}>
+          ) : l('العرض فقط حسب نطاق صلاحياتك.', 'Consultation seule selon vos autorisations.')}
+          {canStartNew && <Button variant="secondary" onClick={() => navigate(formLocation('new=1'))}>
             <Plus size={15} />
             {l('نسخة جديدة', 'Nouvelle version')}
-          </Button>
+          </Button>}
         </Info>
       ) : (
         <Info>
           {l(
-            'الحقول المتاحة معبأة من الملف المركزي. التغييرات في الهوية تُطبق عند الإتمام أو المصادقة فقط. المسودات تحفظ تلقائياً.',
-            'Les champs disponibles sont préremplis depuis le dossier. Les changements d’identité s’appliquent à la complétion ou à la validation. Le brouillon est sauvegardé automatiquement.',
+            'الحقول المتاحة معبأة من الملف المركزي. بيانات الهوية المعروضة للقراءة فقط. تُحفظ المسودة تلقائيًا.',
+            'Les champs disponibles sont préremplis depuis le dossier. Les projections d’identité sont en lecture seule. Le brouillon est sauvegardé automatiquement.',
           )}
         </Info>
       )}
@@ -364,7 +475,7 @@ function FormEditor({ caseId, form }: { caseId: string; form: FormDefinition }) 
                   field={field}
                   value={values[field.key]}
                   disabled={
-                    readonly ||
+                    readonly || saving ||
                     c.status !== 'active' ||
                     Boolean(
                       data.backend && field.shared && protectedIdentityFields.has(field.shared),
@@ -372,6 +483,7 @@ function FormEditor({ caseId, form }: { caseId: string; form: FormDefinition }) 
                   }
                   error={errors[field.key]}
                   onChange={(value) => {
+                    editRevision.current++;
                     setValues((prev) => ({ ...prev, [field.key]: value }));
                     setDirty(true);
                   }}
@@ -408,20 +520,22 @@ function FormEditor({ caseId, form }: { caseId: string; form: FormDefinition }) 
         <div className="sticky-form-actions">
           <span>
             <span className="live-dot" />
-            {dirty
+            {autoSaveFailed
+              ? l('تعذّر حفظ المسودة تلقائياً', 'Échec de la sauvegarde automatique')
+              : dirty
               ? l('حفظ تلقائي للمسودة', 'Sauvegarde automatique du brouillon')
               : l('الوثيقة جاهزة للتحرير', 'Document prêt à être modifié')}
           </span>
           <div>
-            <Button variant="secondary" onClick={() => save('draft')}>
+            <Button variant="secondary" disabled={saving} onClick={() => save('draft')}>
               <Save size={16} />
               {l('حفظ المسودة', 'Enregistrer le brouillon')}
             </Button>
-            <Button variant="secondary" onClick={() => save('completed')}>
+            <Button variant="secondary" disabled={saving} onClick={() => save('completed')}>
               <Check size={16} />
               {l('إتمام', 'Terminer')}
             </Button>
-            <Button onClick={() => setConfirm(true)}>
+            <Button disabled={saving} onClick={() => setConfirm(true)}>
               <ShieldCheck size={16} />
               {l('مصادقة تجريبية', 'Valider (simulation)')}
             </Button>

@@ -1,0 +1,286 @@
+.journey-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.journey-shell-header {
+  --search-width: clamp(220px, 32vw, 460px);
+  position: sticky;
+  z-index: 30;
+  inset-block-start: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--search-width) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(12px, 1.6vw, 24px);
+  min-height: 68px;
+  padding: 10px clamp(12px, 2.5vw, 32px);
+  border-block-end: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.journey-header-start,
+.journey-header-brand,
+.journey-header-brand > a,
+.journey-header-actions,
+.journey-profile-trigger {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.journey-header-start {
+  gap: clamp(12px, 2vw, 28px);
+  min-width: 0;
+}
+
+.journey-header-brand {
+  flex-shrink: 0;
+}
+
+.journey-header-brand > a {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.journey-header-brand > a strong {
+  color: var(--teal);
+}
+
+.journey-header-brand > a img {
+  width: 38px;
+  height: 38px;
+}
+
+.journey-header-brand .journey-header-institution {
+  width: 104px;
+  background: #fff;
+}
+
+.journey-work-context {
+  display: grid;
+  min-width: 0;
+  padding-inline-start: clamp(12px, 2vw, 26px);
+  border-inline-start: 1px solid var(--border);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.journey-work-context span {
+  color: var(--muted);
+}
+
+.journey-work-context > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.journey-header-actions {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  justify-content: flex-end;
+  max-width: 100%;
+}
+
+.journey-mobile-search {
+  display: none;
+}
+
+.journey-header-search {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+}
+
+.journey-header-search .global-search-wrap {
+  min-width: 0;
+  max-width: none;
+}
+
+.journey-header-search .global-search {
+  display: flex;
+  min-width: 0;
+  min-height: 42px;
+  padding-inline: 12px;
+}
+
+.journey-header-search .global-search input {
+  font-size: 12px;
+}
+
+.journey-header-search .instant-search-popover {
+  inset-inline: 0;
+  width: 100%;
+  min-width: 0;
+}
+
+.journey-profile {
+  position: relative;
+  min-width: 0;
+}
+
+.journey-profile-trigger {
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  text-align: start;
+  padding: 4px;
+  max-width: 100%;
+}
+
+.journey-profile-trigger > span:nth-child(2) {
+  display: grid;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.journey-profile-trigger > span:nth-child(2) > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.journey-profile-trigger small,
+.journey-profile-popover span {
+  color: var(--muted);
+}
+
+.journey-profile-popover {
+  position: absolute;
+  inset-block-start: calc(100% + 10px);
+  inset-inline-end: 0;
+  display: grid;
+  width: min(260px, calc(100vw - 24px));
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 16px 36px #092b3e22;
+}
+
+.journey-profile-popover > div {
+  display: grid;
+  gap: 3px;
+  padding: 10px;
+  border-block-end: 1px solid var(--border);
+  margin-block-end: 5px;
+  font-size: 12px;
+}
+
+.journey-profile-popover > :is(a, button) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  padding: 10px;
+  text-align: start;
+}
+
+.journey-profile-popover > :is(a, button):hover {
+  background: var(--surface-alt);
+}
+
+.journey-profile-popover > a.active {
+  background: #e7f4ee;
+  color: #185c48;
+  font-weight: 650;
+}
+
+.workspace-back.button {
+  margin-block-end: 12px;
+  padding-inline: 10px;
+  color: var(--primary);
+}
+
+.journey-shell .notification-popover > a {
+  display: block;
+}
+
+.journey-shell :is(.workspace, .main-content) {
+  min-width: 0;
+}
+
+.journey-shell .command-results {
+  max-height: min(50vh, 460px);
+  overflow-y: auto;
+}
+
+@media (max-width: 1050px) {
+  .journey-shell-header {
+    --search-width: clamp(180px, 26vw, 300px);
+  }
+  .journey-header-actions {
+    gap: 6px;
+  }
+  .journey-header-brand .journey-header-institution {
+    width: 82px;
+  }
+  .journey-work-context {
+    padding-inline-start: 10px;
+  }
+  .journey-profile-trigger > span:nth-child(2) {
+    display: none;
+  }
+}
+
+@media (max-width: 960px) {
+  .journey-work-context {
+    display: none;
+  }
+}
+
+@media (max-width: 839px) {
+  .journey-shell-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    min-height: 61px;
+  }
+  .journey-header-actions {
+    grid-column: 2;
+  }
+  .journey-mobile-search {
+    display: inline-flex;
+  }
+  .journey-header-search {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: none;
+  }
+  .journey-header-search.is-open {
+    display: block;
+  }
+}
+
+@media (max-width: 560px) {
+  .journey-shell-header {
+    gap: 8px;
+  }
+  .journey-header-actions {
+    gap: 4px;
+  }
+  .journey-header-brand > a {
+    gap: 5px;
+  }
+  .journey-header-brand > a img {
+    width: 32px;
+    height: 32px;
+  }
+  .journey-header-brand > a span {
+    display: none;
+  }
+  .journey-header-brand .journey-header-institution {
+    display: none;
+  }
+  .journey-profile-trigger > svg:last-child,
+  .journey-forum-shortcut {
+    display: none;
+  }
+}

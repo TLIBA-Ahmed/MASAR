@@ -21,7 +21,7 @@ def test_public_catalogue_has_24_bilingual_iso_governorates_without_employee_dir
 
 def test_demo_profiles_are_minimal_and_filtered_by_actual_centre_and_governorate(client):
     first=client.get('/api/v1/auth/demo/professionals?governorate_id=TN-34&centre_id=siliana').json()
-    assert {p['id'] for p in first}=={'p1','p2','p3','p4','p6'}
+    assert {p['id'] for p in first}=={'p1','p2','p3','p4','p6','demo-national-admin','demo-regional-admin'}
     assert all(set(p)=={'id','name','role','specialty','centerId'} for p in first)
     second=client.get('/api/v1/auth/demo/professionals?governorate_id=TN-81&centre_id=gabes').json()
     assert [p['id'] for p in second]==['p5']
@@ -33,7 +33,7 @@ def test_workplace_mismatch_never_creates_a_session_or_grant(client,employee,gov
     with transaction(principal='admin') as c:
         before=one(c,'SELECT count(*) AS n FROM sessions')['n']
         grants=one(c,'SELECT count(*) AS n FROM employee_centres')['n']
-    r=client.post('/api/v1/auth/demo/login',json={'employee_id':employee,'governorate_id':governorate,'centre_id':centre})
+    r=client.post('/api/v1/auth/demo/login',json={'employee_id':employee,'access_code':'1234','governorate_id':governorate,'centre_id':centre})
     assert r.status_code==403 and r.json()['detail']['code']=='WORKPLACE_MISMATCH'
     assert client.get('/api/v1/workspace').status_code==401
     with transaction(principal='admin') as c:
@@ -41,7 +41,7 @@ def test_workplace_mismatch_never_creates_a_session_or_grant(client,employee,gov
         assert one(c,'SELECT count(*) AS n FROM employee_centres')['n']==grants
 
 def test_verified_demo_identity_keeps_existing_rbac_abac_and_case_scope(client):
-    r=client.post('/api/v1/auth/demo/login',json={'employee_id':'p3','governorate_id':'TN-34','centre_id':'siliana'})
+    r=client.post('/api/v1/auth/demo/login',json={'employee_id':'p3','access_code':'1234','governorate_id':'TN-34','centre_id':'siliana'})
     assert r.status_code==200
     client.headers['X-Masar-CSRF']=r.json()['csrf_token']
     me=client.get('/api/v1/me').json()
@@ -63,13 +63,13 @@ def test_identity_mode_does_not_publish_real_or_non_demo_employee_profiles(clien
     try:
         data=client.get('/api/v1/auth/demo/professionals?governorate_id=TN-34&centre_id=siliana').json()
         assert 'p1' not in {p['id'] for p in data}
-        assert client.post('/api/v1/auth/demo/login',json={'employee_id':'p1','governorate_id':'TN-34','centre_id':'siliana'}).status_code==401
+        assert client.post('/api/v1/auth/demo/login',json={'employee_id':'p1','access_code':'1234','governorate_id':'TN-34','centre_id':'siliana'}).status_code==401
         # The settings instance is frozen; replace its field explicitly for this isolated test.
         object.__setattr__(settings,'identity_mode','ehouwiya')
         assert client.get('/api/v1/bootstrap').json()['professionals']==[]
         assert client.get('/api/v1/bootstrap').json()['centers']==[]
         assert client.get('/api/v1/auth/demo/professionals?governorate_id=TN-34&centre_id=siliana').status_code==403
-        assert client.post('/api/v1/auth/demo/login',json={'employee_id':'p3'}).status_code==403
+        assert client.post('/api/v1/auth/demo/login',json={'employee_id':'p3','access_code':'1234'}).status_code==403
         with pytest.raises(Exception) as error:EHouwiyaIdentityProvider().establish_session('not-a-real-identity')
         assert error.value.status_code==501
     finally:
@@ -90,7 +90,7 @@ def test_inactive_or_revoked_assignments_are_rechecked_before_login(client,state
     try:
         profiles=client.get('/api/v1/auth/demo/professionals?governorate_id=TN-34&centre_id=siliana').json()
         assert 'p3' not in {p['id'] for p in profiles}
-        assert client.post('/api/v1/auth/demo/login',json={'employee_id':'p3','governorate_id':'TN-34','centre_id':'siliana'}).status_code in (401,403)
+        assert client.post('/api/v1/auth/demo/login',json={'employee_id':'p3','access_code':'1234','governorate_id':'TN-34','centre_id':'siliana'}).status_code in (401,403)
     finally:
         with transaction(principal='admin') as c:
             for table,values in previous.items():
@@ -133,6 +133,34 @@ def test_context_fields_are_bounded_and_cannot_claim_permissions(client):
     assert client.post('/api/v1/auth/demo/login',json={'employee_id':'p3','centre_id':'siliana'}).status_code==422
     assert client.post('/api/v1/auth/demo/login',json={'employee_id':'p3','governorate_id':'TN-34','centre_id':'siliana','roles':['administration']}).status_code==422
     assert client.post('/api/v1/auth/centre',json={'governorate_id':'TN-34','centre_id':'siliana'}).status_code==401
+
+def test_shared_demo_code_opens_sessions_and_explicit_logout_is_required(client):
+    endpoint='/api/v1/auth/demo/login'
+    assert client.post(endpoint,json={'employee_id':'p2'}).status_code==401
+    assert client.post(endpoint,json={'employee_id':'p2','access_code':'4321'}).status_code==401
+    login(client,'p3')
+    current=client.get('/api/v1/me').json()
+    previous_cookie=client.cookies.get('masar_session')
+    denied=client.post(endpoint,json={'employee_id':'p2','access_code':'1234'})
+    assert denied.status_code==409 and denied.json()['detail']['code']=='ACTIVE_SESSION'
+    assert client.get('/api/v1/me').json()['sessionId']==current['sessionId']
+    for endpoint in ('/api/v1/workspace','/api/v1/exports/workspace'):
+        profiles={person['id']:person for person in client.get(endpoint).json()['professionals']}
+        assert 'email' in profiles['p3']
+        assert set(profiles['p2'])=={'id','name','role','centerId'}
+    login(client,'p2')
+    assert client.get('/api/v1/me').json()['employeeId']=='p2'
+    old_tab={'X-Masar-Session':current['sessionId']}
+    assert client.get('/api/v1/workspace',headers=old_tab).status_code==401
+    assert client.post('/api/v1/auth/logout',headers=old_tab).status_code==401
+    assert client.get('/api/v1/me').json()['employeeId']=='p2'
+    assert client.get('/api/v1/me',headers={'Cookie':f'masar_session={previous_cookie}'}).status_code==401
+
+def test_sessions_without_account_code_policy_are_no_longer_accepted(client):
+    from backend.identity import token_hash
+    with transaction(principal='admin') as c:
+        c.execute(text("INSERT INTO sessions(token_hash,employee_id,expires_at) VALUES(:hash,'p3',now()+interval '1 hour')"),{'hash':token_hash('legacy-synthetic-session')})
+    assert client.get('/api/v1/me',headers={'Cookie':'masar_session=legacy-synthetic-session'}).status_code==401
 
 def test_reference_projection_preserves_only_known_registry_ids(client):
     from backend.privacy import ChildPrivacyService

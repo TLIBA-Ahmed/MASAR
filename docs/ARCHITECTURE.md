@@ -1,5 +1,19 @@
 # Architecture MASAR — PoC du 16 novembre 2026, enrichi le 17 novembre
 
+## Parcours, administration et accès documentaire
+
+`/child-journey` présente la recherche et la route horizontale. Les liens professionnels ouvrent `/cases/:caseId` et les repères ouvrent `/cases/:caseId/stages/:stageId`. Les repères collectifs ouvrent `/child-journey/stages/:stageId`. La création canonique part de l’étape collective 1. Un registre administratif par code s’ouvre sous `/administration/cases/:childCode`. Les anciennes URL individuelles passent par la garde de dossier et redirigent vers le dossier ou l’étape. [Navigation et routes](JOURNEY_CENTRIC_NAVIGATION.md).
+
+La recherche du parcours réutilise la projection RLS des dossiers. Une requête POST reçoit la saisie éphémère et compare les noms seulement sur les lignes où `authz.identity_allowed` autorise la consultation. La réponse contient des codes et identifiants techniques autorisés. `GET /cases/{id}/identity?view=display` reste la lecture distincte pour l’affichage. La migration 028 ajoute les projections du parcours administratif par code et groupe autorisé.
+
+La validation et la réouverture motivées relisent l’affectation et les droits d’écriture sous verrou du dossier. PostgreSQL enregistre un état documentaire par cycle et étape ainsi qu’un événement horodaté. Les états du dossier et des repères proviennent des lectures du serveur. Les étapes 4 et 5 restent futures pour les commandes métier.
+
+Le parcours interactif est l’accueil après connexion. Le menu du profil donne accès aux espaces conservés. Les projections autorisées alimentent les affectations, les documents, les groupes et les événements. L’inscription rapide appelle la création canonique de dossier et affiche le code renvoyé. Les présences proviennent des participations aux séances.
+
+Les profils régionaux et nationaux ouvrent une projection administrative par code et des agrégats PostgreSQL. Les mutations administratives passent par des fonctions SQL ciblées qui vérifient la session, le périmètre et le type de délégation. Les clients professionnels chargent une définition de formulaire publiée ou la version épinglée par le document. Les rapports PDF sont générés localement à partir des agrégats, avec mise en forme française ou arabe.
+
+Les recommandations documentaires des cinq checkpoints réutilisent le moteur central, la politique d’accès et les tables de décision existantes. L’ouverture d’une étape produit un aperçu, puis une commande explicite enregistre une recommandation versionnée. Les ressources compatibles restent soumises aux objectifs confirmés, à l’éligibilité et au mode CPU réellement disponible.
+
 Le blueprint de 15 pages a été analysé avant les changements. Les sources existantes ont été sauvegardées et aucun projet indépendant n'a été créé. Le frontend reste à la racine dans `src/` pour préserver Vite et les composants existants ; il n'a pas été déplacé arbitrairement vers un second dossier frontend.
 
 MASAR est un monolithe modulaire : API FastAPI, identité, autorisation, groupes, dossiers, documents, retrieval, Browser, moteur central, événements et workers. PostgreSQL est la source de vérité. Les modèles s'exécutent dans une gateway privée séparée pour isoler mémoire et calcul CPU ; ce n'est pas une multiplication de moteurs métier.
@@ -13,7 +27,7 @@ flowchart TD
   Auth --> Services[Groupes, dossiers, formulaires, Browser, Recommandation]
   Auth --> Journey[Projections de parcours en lecture seule]
   Journey --> DB
-  UI --> Map[Carte Tunisie WebGL ou SVG locale]
+  UI --> Map[Route du parcours WebGL ou SVG local]
   Services --> DB[(PostgreSQL, RLS et pgvector)]
   Services --> Files[Originaux privés]
   DB --> Outbox[Outbox transactionnelle]
@@ -29,7 +43,7 @@ Le **Forum / المنتدى** est un service d'échanges généraux synthétique
 
 Le **Suivi du parcours de l'enfant / متابعة مسار الطفل** projette le dossier central. `backend/journey` expose les GET autorisés de vue collective, dossier, étapes et documents, ainsi que les commandes explicites de génération et revue des synthèses dérivées. Les compteurs et listes sont issus des mêmes lignes filtrées par RLS ; les droits du dossier et des preuves sont repris à chaque lecture. `journey_stage_summaries` est un historique dérivé sourcé et immuable, sans nouveau dossier métier ni décision automatisée. Les évaluations, plans et décisions de prolongation restent dans leurs tables existantes.
 
-`src/features/child-journey` rassemble les composants de sélection, vue collective, carte, checkpoints, tooltip, panneau latéral, indicateurs, comparaisons qualitatives, historique des cycles et timeline. La carte ne reçoit que cinq résumés de checkpoints autorisés. Three.js est chargé à la demande et extrude la silhouette locale Natural Earth ; le rendu est déclenché par interaction ou changement de données. Un SVG interactif remplace automatiquement WebGL si nécessaire. Aucun appel cartographique externe et aucune position d'enfant ne sont utilisés. L'arabe RTL ne modifie pas le repère géographique. Les étapes avancées restent identifiées comme futures, même lorsque des traces historiques sont consultables. Voir [CHILD_JOURNEY.md](CHILD_JOURNEY.md).
+`src/features/child-journey` rassemble la vue collective, la route symbolique, les repères, les pages d’étape, les indicateurs, les comparaisons, les cycles et la timeline. Le rendu reçoit les cinq états autorisés. Three.js est chargé à la demande et réutilise la scène pour le tracé horizontal et le tracé en perspective. Un SVG interactif remplace automatiquement WebGL si nécessaire. La géométrie est identique en RTL et LTR. Les synthèses restent disponibles sur chaque étape et depuis la carte du dossier. Voir [CHILD_JOURNEY.md](CHILD_JOURNEY.md).
 
 La session est un cookie opaque HttpOnly dont le hash est stocké en base. DemoIdentityProvider résout une identité fictive ; EHouwiyaIdentityProvider est un adaptateur déconnecté, sans collecte d'identifiant national. Le backend relit rôles, centres, affectations et scopes, sans croire les attributs du navigateur.
 

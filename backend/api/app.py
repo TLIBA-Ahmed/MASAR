@@ -5,7 +5,7 @@ from fastapi import FastAPI,Request,Response,HTTPException,Query,Path
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
-from pydantic import BaseModel,ConfigDict,Field,model_validator
+from pydantic import BaseModel,ConfigDict,Field,SecretStr,model_validator
 from sqlalchemy.exc import DBAPIError
 from ..config import settings
 from ..db import transaction,rows,one
@@ -16,9 +16,13 @@ from ..events import audit
 from ..privacy import ChildPrivacyService,ChildIdentityService
 from ..forum import snapshot as forum_snapshot,create_post,change_post,send_message
 from ..forum.attachments import IncomingAttachment,publish as publish_forum_attachment,download as download_forum_attachment,MAX_BYTES as FORUM_MAX_BYTES,MAX_FILES as FORUM_MAX_FILES
-from ..journey import overview as journey_overview,read_journey,open_document as open_journey_document
+from ..journey import overview as journey_overview,read_journey,review_stage,open_document as open_journey_document
 from ..journey.summary_service import journey_summary_service
-from ..group_management import assigned_groups,roster,revoke_assignment,end_membership,enroll
+from ..group_management import assigned_groups,roster,revoke_assignment,end_membership,enroll,case_group_memberships,move_child_group
+from ..administration.routes import router as administration_router
+from ..administration.reports import router as administration_report_router
+from ..administration.groups import router as administration_group_router
+from ..documents.access_requests import router as form_access_router
 from ..case_management import workspace,create_case,save_form,update_roadmap,add_observation,update_identity
 from typing import Literal,Any
 from ..retrieval import AuthorizedRetrievalService
@@ -30,7 +34,11 @@ from fastapi import UploadFile,File,Form
 from fastapi.responses import FileResponse
 
 app=FastAPI(title='MASAR authorized modular API',version='1.0.0')
-app.add_middleware(CORSMiddleware,allow_origins=list(settings.origins),allow_credentials=True,allow_methods=['GET','POST','PUT','PATCH'],allow_headers=['Content-Type','X-Masar-CSRF'])
+app.include_router(administration_router)
+app.include_router(administration_report_router)
+app.include_router(administration_group_router)
+app.include_router(form_access_router)
+app.add_middleware(CORSMiddleware,allow_origins=list(settings.origins),allow_credentials=True,allow_methods=['GET','POST','PUT','PATCH'],allow_headers=['Content-Type','X-Masar-CSRF','X-Masar-Session'])
 rate=defaultdict(deque)
 
 
@@ -43,6 +51,7 @@ class Workplace(Payload):
     centre_id:str=Field(min_length=1,max_length=64)
 class DemoLogin(Payload):
     employee_id:str=Field(min_length=1,max_length=64)
+    access_code:SecretStr|None=None
     governorate_id:str|None=Field(default=None,pattern=r'^TN-\d{2}$')
     centre_id:str|None=Field(default=None,min_length=1,max_length=64)
     @model_validator(mode='after')
@@ -53,6 +62,9 @@ class Reason(Payload): reason: str=Field(min_length=3,max_length=1000)
 class ForumContent(Payload): body: str=Field(min_length=1,max_length=10000)
 class ForumPreference(Payload): active: bool
 class Enrollment(Reason):case_id:str=Field(pattern=r'^CDIS-\d{3,8}$')
+class GroupPosition(Reason):
+    from_group_id:str|None=Field(default=None,max_length=100)
+    to_group_id:str|None=Field(default=None,max_length=100)
 class CaseExport(Payload):case_ids:list[str]=Field(max_length=500)
 class SearchInput(Payload):
     q:str=Field(max_length=300)
@@ -64,7 +76,7 @@ class NewCase(Payload):
     familyId:str|None=Field(default=None,max_length=100)
     name:ChildIdentity
     birthDate:str=Field(pattern=r'^\d{4}-\d{2}-\d{2}$')
-    gender:Literal['male','female']
+    gender:Literal['male','female']|None=None
     address:str=Field(default='',max_length=500)
     father:str=Field(default='',max_length=150)
     mother:str=Field(default='',max_length=150)
@@ -72,10 +84,11 @@ class NewCase(Payload):
 class FormSave(Payload):
     id:str|None=Field(default=None,max_length=100)
     caseId:str=Field(max_length=64)
-    formId:str=Field(pattern=r'^F(0[1-9]|1[0-5])$')
+    formId:str=Field(pattern=r'^F(0[1-9]|[1-9][0-9])$')
     values:dict[str,Any]
     status:Literal['draft','completed','validated']
     language:Literal['ar','fr']
+    definitionVersion:int|None=Field(default=None,ge=1)
 class Goal(Payload):
     id:str=Field(max_length=100)
     skill:str=Field(max_length=100)
@@ -126,6 +139,7 @@ class RecommendationInput(Payload):
     activityId:str|None=Field(default=None,max_length=80)
     contextId:str=Field(max_length=80)
     caseId:str=Field(max_length=64)
+    stageId:Literal[1,2,3,4,5]|None=None
     language:Literal['ar','fr']
     goalIds:list[str]=Field(default_factory=list,max_length=50)
     groupId:str|None=None
@@ -135,6 +149,8 @@ class RecommendationInput(Payload):
     request:str=Field(default='',max_length=500)
     additionalConstraints:str=Field(default='',max_length=500)
 class Feedback(Reason):status:Literal['ACCEPTED','MODIFIED','REJECTED','DEFERRED']
+class StageRecommendationGeneration(Payload):
+    fingerprint:str=Field(pattern=r'^[a-f0-9]{64}$')
 class Plan(Reason):
     prerequisites_confirmed:Literal[True]
     intervention_id:str=Field(max_length=80)
@@ -278,15 +294,24 @@ def entry_profiles(governorate_id:str=Query(pattern=r'^TN-\d{2}$'),centre_id:str
 
 
 @app.post('/api/v1/auth/demo/login')
-def login(body: DemoLogin,response:Response):
-    token=DemoIdentityProvider().establish_session(body.employee_id,body.governorate_id,body.centre_id)
+def login(body: DemoLogin,request:Request,response:Response):
+    try:
+        resolve_employee(request,bind_session=False)
+    except HTTPException as error:
+        if error.status_code!=401:raise
+    else:
+        raise HTTPException(409,detail={'code':'ACTIVE_SESSION'})
+    token,session_id=DemoIdentityProvider().establish_session(
+        body.employee_id,body.access_code.get_secret_value() if body.access_code else '',
+        body.governorate_id,body.centre_id)
     response.set_cookie('masar_session',token,httponly=True,secure=settings.cookie_secure,samesite='strict',max_age=28800)
     with transaction(body.employee_id,'identity') as c: audit(c,body.employee_id,'session.start','session')
-    return {'csrf_token':new_csrf(response),'mode':'demo'}
+    return {'csrf_token':new_csrf(response),'mode':'demo','sessionId':session_id}
 
 
 @app.post('/api/v1/auth/logout')
 def logout(request:Request,response:Response):
+    if 'x-masar-session' in request.headers:resolve_employee(request)
     with transaction() as c: one(c,'SELECT authz.revoke_session(:hash)',hash=token_hash(request.cookies.get('masar_session','')))
     response.delete_cookie('masar_session')
     return {'csrf_token':new_csrf(response)}
@@ -299,7 +324,7 @@ def employee_view(c,e):
     current=one(c,'SELECT authz.session_entry_centre(CAST(:session AS uuid)) AS id',session=e.session_id)['id']
     selected=current if current in centres else next(iter(centres),None)
     professional={**professional,'centerId':selected or professional['centerId']}
-    roles=[r['role_id'] for r in rows(c,'SELECT role_id FROM employee_roles WHERE employee_id=:id',id=e.employee_id)]
+    roles=[r['role_id'] for r in rows(c,'SELECT role_id FROM employee_roles WHERE employee_id=:id AND active',id=e.employee_id)]
     return {'employeeId':e.employee_id,'centreIds':centres,'centres':choices,'selectedCentreId':selected,'roles':roles,'active':True,'sessionId':e.session_id,'professional':professional,'capabilities':[r['permission'] for r in rows(c,'SELECT DISTINCT permission FROM role_permissions WHERE authz.capability(permission)')]}
 
 
@@ -349,7 +374,7 @@ def read_workspace(request:Request):
 def export_workspace(request:Request):
     with authorized(request,Purpose.CASE_READ) as (c,e):
         AuthorizationService(c,e).require_active_session()
-        data=workspace(c,e)
+        data=workspace(c,e,export=True)
         audit(c,e.employee_id,'export.workspace','authorized_scope',case_count=len(data['cases']))
         return data
 
@@ -363,19 +388,47 @@ def export_case_codes(body:CaseExport,request:Request):
         return {'cases':result}
 
 @app.get('/api/v1/cases/{case_id}/forms/{form_id}/access')
-def form_export_access(case_id:str,form_id:str,request:Request,version_id:str|None=Query(default=None,max_length=100)):
+def form_export_access(case_id:str,form_id:str,request:Request,version_id:str|None=Query(default=None,max_length=100),intent:Literal['open','export']='export'):
     with authorized(request,Purpose.FORM_READ) as (c,e):
         policy=AuthorizationService(c,e);policy.require_active_session();policy.require_case(case_id)
         form=one(c,'SELECT category FROM form_definitions WHERE id=:id',id=form_id)
         if not form or not one(c,"SELECT authz.record_allowed(:case,:cat,:s,:id,'read') AS ok",case=case_id,cat=form['category'],s=3 if form['category']=='psychological' else 1,id=case_id+'-'+form_id)['ok']:policy.deny('form')
+        if intent=='export' and not policy.can_access_case(case_id,form['category']):policy.deny('form')
         if version_id and not one(c,'SELECT id FROM document_versions WHERE id=:id AND case_id=:case AND form_id=:form',id=version_id,case=case_id,form=form_id):policy.deny('document')
-        audit(c,e.employee_id,'export.form','case',case_id,form_id=form_id)
+        audit(c,e.employee_id,'form.open' if intent=='open' else 'export.form','case',case_id,form_id=form_id)
         return {'allowed':True}
 
 
 @app.get('/api/v1/journeys/assigned')
 def assigned_journeys(request:Request,q:str=Query(default='',max_length=200),group_id:str|None=Query(default=None,max_length=64)):
     with authorized(request,Purpose.CASE_READ) as (c,e):return journey_overview(c,e,q,group_id)
+
+
+class JourneySearch(Payload):
+    q: str = Field(default='',max_length=200)
+    group_id: str | None = Field(default=None,max_length=64)
+
+
+class StageReview(Payload):
+    action: Literal['validate','reopen']
+    reason: str = Field(min_length=3,max_length=800)
+
+
+@app.post('/api/v1/journeys/assigned/search')
+def search_assigned_journeys(body:JourneySearch,request:Request):
+    with authorized(request,'child.identity.read') as (c,e):
+        return journey_overview(c,e,body.q,body.group_id,match_names=True)
+
+
+@app.get('/api/v1/cases/{case_id}/group-memberships')
+def read_case_groups(case_id:str,request:Request):
+    with authorized(request,Purpose.GROUP_READ) as (c,e):return case_group_memberships(c,e,case_id)
+
+
+@app.post('/api/v1/cases/{case_id}/group-transfer')
+def change_case_group(case_id:str,body:GroupPosition,request:Request):
+    with authorized(request,Purpose.GROUP_MANAGE) as (c,e):
+        return move_child_group(c,e,case_id,body.from_group_id,body.to_group_id,body.reason)
 
 
 @app.get('/api/v1/cases/{case_id}/journey')
@@ -385,8 +438,15 @@ def case_journey(case_id:str,request:Request):
 
 @app.get('/api/v1/cases/{case_id}/journey/stages/{stage_id}')
 def case_journey_stage(case_id:str,request:Request,stage_id:int=Path(ge=1,le=5)):
-    with authorized(request,Purpose.CASE_READ) as (c,e):return read_journey(c,e,case_id,stage_id)
+    with authorized(request,Purpose.FORM_READ) as (c,e):return read_journey(c,e,case_id,stage_id)
 
+
+@app.post('/api/v1/cases/{case_id}/journey/stages/{stage_id}/review')
+def review_journey_stage(case_id:str,body:StageReview,request:Request,stage_id:int=Path(ge=1,le=5)):
+    if len(body.reason.strip())<3:
+        raise HTTPException(422,detail={'code':'JOURNEY_STAGE_REASON_REQUIRED'})
+    with authorized(request,Purpose.CASE_WRITE) as (c,e):
+        return review_stage(c,e,case_id,stage_id,body.action,body.reason)
 
 @app.get('/api/v1/cases/{case_id}/journey/documents/{version_id}/open')
 def journey_document_open(case_id:str,version_id:str,request:Request):
@@ -515,8 +575,10 @@ def identity_save(case_id:str,body:IdentityUpdate,request:Request):
     with authorized(request,'child.identity.write') as (c,e):return ChildIdentityService(c,e).update(case_id,body.changes.model_dump(exclude_none=True))
 
 @app.get('/api/v1/cases/{case_id}/identity')
-def identity_read(case_id:str,request:Request):
-    with authorized(request,'child.identity.read') as (c,e):return ChildIdentityService(c,e).read(case_id)
+def identity_read(case_id:str,request:Request,view:Literal['display','details']='details'):
+    with authorized(request,'child.identity.read') as (c,e):
+        service=ChildIdentityService(c,e)
+        return service.display(case_id) if view=='display' else service.read(case_id)
 
 @app.post('/api/v1/records/{kind}')
 def save_record(kind:Literal['tasks','appointments'],body:RecordInput,request:Request):
@@ -537,17 +599,20 @@ def update_session(session_id:str,body:SessionUpdate,request:Request):
     import json
     from sqlalchemy import text
     with authorized(request,Purpose.CASE_WRITE) as (c,e):
-        policy=AuthorizationService(c,e);old=one(c,'SELECT * FROM activity_sessions WHERE id=:id',id=session_id)
+        policy=AuthorizationService(c,e);old=one(c,'SELECT * FROM activity_sessions WHERE id=:id FOR UPDATE',id=session_id)
         if not old or old['author_id']!=e.employee_id or body.id!=session_id or body.activityId!=old['activity_id']:policy.deny('session')
-        before=rows(c,'SELECT case_id FROM session_participants WHERE session_id=:id',id=session_id)
-        if set(p.caseId for p in body.participants)!=set(p['case_id'] for p in before):raise HTTPException(422,'PARTICIPANTS_UNCHANGED_REQUIRED')
+        before={p['case_id']:p['attendance'] for p in rows(c,
+            "SELECT case_id,payload->>'attendance' AS attendance FROM session_participants WHERE session_id=:id",id=session_id)}
+        if len(body.participants)!=len(before) or {p.caseId for p in body.participants}!=set(before):raise HTTPException(422,'PARTICIPANTS_UNCHANGED_REQUIRED')
+        corrections=[]
         for p in body.participants:
             policy.require_case(p.caseId,'educational','write')
             if body.status=='completed' and p.attendance=='present' and not p.observations.strip():raise HTTPException(422,'OBSERVATION_REQUIRED')
+            if before[p.caseId]!=p.attendance:corrections.append({'case_id':p.caseId,'old':before[p.caseId],'new':p.attendance})
             c.execute(text('UPDATE session_participants SET payload=CAST(:p AS jsonb) WHERE session_id=:id AND case_id=:case'),{'p':p.model_dump_json(),'id':session_id,'case':p.caseId})
         payload=body.model_dump(exclude={'participants'},exclude_none=True);payload['educatorId']=e.employee_id
         c.execute(text('UPDATE activity_sessions SET payload=CAST(:p AS jsonb),status=:s WHERE id=:id'),{'p':json.dumps(payload),'s':body.status,'id':session_id})
-        audit(c,e.employee_id,'session.update','session',session_id)
+        audit(c,e.employee_id,'session.update','session',session_id,attendance_changes=corrections)
         return {'id':session_id}
 
 @app.get('/api/v1/browser/suggestions')
@@ -567,6 +632,14 @@ def browser_ask(body:BrowserQuestion,request:Request):return IntelligentBrowserS
 @app.get('/api/v1/cases/{case_id}/recommendation-templates')
 def templates(case_id:str,request:Request):
     with authorized(request,Purpose.RECOMMENDATION) as (c,e):return {'templates':[r['payload'] for r in available_templates(c,e,case_id)]}
+
+@app.get('/api/v1/cases/{case_id}/recommendations/stages/{stage_id}')
+def stage_recommendations(case_id:str,request:Request,stage_id:int=Path(ge=1,le=5)):
+    with authorized(request,Purpose.RECOMMENDATION) as (c,e):return central_recommendation_engine.stage(c,e,case_id,stage_id)
+
+@app.post('/api/v1/cases/{case_id}/recommendations/stages/{stage_id}')
+def generate_stage_recommendations(case_id:str,body:StageRecommendationGeneration,request:Request,stage_id:int=Path(ge=1,le=5)):
+    with authorized(request,Purpose.RECOMMENDATION) as (c,e):return central_recommendation_engine.generate_stage(c,e,case_id,stage_id,body.fingerprint)
 
 @app.post('/api/v1/recommendations')
 @app.post('/api/v1/recommendations/generate')

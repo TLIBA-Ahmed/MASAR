@@ -31,7 +31,7 @@ def source(c,event):
         return ChildPrivacyService(c).project([dict(knowledge_id=k['id'],document_id=None,document_version_id=None,case_id=None,centre_id=k['centre_id'],category=k['category'],sensitivity=1,language=lang,source_version=k['version'],page_number=None,section_title='Catalogue synthétique / مكتبة تجريبية',chunk_text=plain({field:(value.get(lang,'') if isinstance(value,dict) and lang in value else value) for field,value in k['payload'].items() if field in ['title','description','content','instructions','skills','materials','conditions','source']}),access_policy_reference='knowledge:'+k['id']) for lang in ['ar','fr']])
     if event['event_type']!='DOCUMENT_VERSION_CREATED':return []
     version=one(c,'SELECT v.*,d.category,d.sensitivity,d.centre_id FROM document_versions v JOIN documents d ON d.id=v.document_id WHERE v.id=:id',id=key)
-    if not version or version['status'] not in ('completed','validated','APPROVED'):return []
+    if not version or version['status'] not in ('completed','validated','APPROVED') or version['form_id'] in ('F18','F19','F20','F21','F22'):return []
     original=one(c,'SELECT * FROM protected_originals WHERE version_id=:id',id=key)
     if not original:
         raw=json.dumps(version['payload'],ensure_ascii=False,sort_keys=True).encode();reference=version['storage_reference'] or uuid.uuid4().hex+'.json'

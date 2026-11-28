@@ -21,7 +21,7 @@ export function ChildJourneySelector({
         {!children.some((c) => c.id === selected) && <option value={selected}>{selected}</option>}
         {children.map((c) => (
           <option key={c.id} value={c.id}>
-            {c.id} · {b(c.name)}
+            {c.child_code ?? b(c.name)}
             {c.cycle > 1 ? ` · ${l('الدورة', 'Cycle')} ${c.cycle}` : ''}
           </option>
         ))}

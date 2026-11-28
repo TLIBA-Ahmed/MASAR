@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import i18n from '../src/i18n';
 import { TunisiaMap3D } from '../src/features/child-journey/TunisiaMap3D';
 import { stages } from '../src/config/workflow';
-import { polygons, points, silhouettePath } from '../src/features/child-journey/mapGeometry';
+import { journeyGeometry, points, roadHalfWidth, svgPoint } from '../src/features/child-journey/mapGeometry';
 import type { Stage } from '../src/types';
 import type { JourneyCheckpointData } from '../src/features/child-journey/types';
 
@@ -36,17 +36,8 @@ const checkpoints: JourneyCheckpointData[] = stages.map((s) => ({
 
 beforeEach(async () => {
   await i18n.changeLanguage('fr');
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
-    width: 900,
-    height: 625,
-    x: 0,
-    y: 0,
-    top: 0,
-    left: 0,
-    bottom: 625,
-    right: 900,
-    toJSON: () => ({}),
-  });
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(900);
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(625);
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -65,15 +56,18 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('Carte du parcours de l’enfant', () => {
-  it('bascule automatiquement sur une vraie carte 2D interactive si WebGL est indisponible', async () => {
+describe('Route du parcours de l’enfant', () => {
+  it('bascule automatiquement sur la route 2D interactive si WebGL est indisponible', async () => {
     const select = vi.fn();
     const { container } = render(
       <TunisiaMap3D checkpoints={checkpoints} selected={3} onSelect={select} />,
     );
-    await screen.findByText(/La carte interactive 2D est activée/);
+    await screen.findByText('Le parcours interactif est affiché en 2D.');
+    expect(screen.getByRole('region', { name: 'Parcours interactif en cinq étapes' })).toBeTruthy();
+    expect(
+      screen.getByRole('img', { name: 'Route en perspective reliant les cinq étapes du parcours' }),
+    ).toBeTruthy();
     expect(container.querySelector('.tunisia-map-viewport')?.getAttribute('data-mode')).toBe('2d');
-    expect(container.querySelector('.tunisia-svg path')?.getAttribute('d')).toBe(silhouettePath);
     fireEvent.click(
       await screen.findByRole('button', { name: 'Étape 4 — Évaluation du parcours' }),
     );
@@ -87,17 +81,18 @@ describe('Carte du parcours de l’enfant', () => {
       return <TunisiaMap3D checkpoints={checkpoints} selected={selected} onSelect={setSelected} />;
     }
     const { container } = render(<Map />);
-    await screen.findByText(/La carte interactive 2D est activée/);
+    const road = await screen.findByTestId('journey-road-2d');
     fireEvent.click(
       screen.getByRole('button', { name: 'Étape 2 — Diagnostic et inscription au centre' }),
     );
-    const path = container.querySelector('.tunisia-svg path')?.getAttribute('d');
+    const path = road.getAttribute('d');
     await act(async () => {
       await i18n.changeLanguage('ar');
     });
     expect(document.documentElement.dir).toBe('rtl');
     expect(container.querySelector('.tunisia-map-viewport')?.getAttribute('dir')).toBe('ltr');
-    expect(container.querySelector('.tunisia-svg path')?.getAttribute('d')).toBe(path);
+    expect(road.getAttribute('d')).toBe(path);
+    expect(screen.getByRole('region', { name: 'مسار تفاعلي من خمس مراحل' })).toBeTruthy();
     expect(
       screen
         .getByRole('button', { name: 'المرحلة 2 — التشخيص والترسيم بالمركز' })
@@ -107,7 +102,7 @@ describe('Carte du parcours de l’enfant', () => {
 
   it('rend dates inconnues, statuts et compteurs accessibles au clavier', async () => {
     render(<TunisiaMap3D checkpoints={checkpoints} selected={3} onSelect={() => undefined} />);
-    await screen.findByText(/La carte interactive 2D est activée/);
+    await screen.findByTestId('journey-road-2d');
     fireEvent.focus(
       screen.getByRole('button', { name: 'Étape 3 — Réhabilitation et accompagnement' }),
     );
@@ -120,7 +115,7 @@ describe('Carte du parcours de l’enfant', () => {
     const { rerender } = render(
       <TunisiaMap3D checkpoints={checkpoints} selected={3} onSelect={() => undefined} />,
     );
-    await screen.findByText(/La carte interactive 2D est activée/);
+    await screen.findByTestId('journey-road-2d');
     expect(screen.queryByTestId('rehabilitation-loop-2d')).toBeNull();
     rerender(
       <TunisiaMap3D
@@ -133,20 +128,45 @@ describe('Carte du parcours de l’enfant', () => {
     expect(screen.getByTestId('rehabilitation-loop-2d')).toBeTruthy();
   });
 
-  it('place les cinq points symboliques dans la géométrie tunisienne locale', () => {
-    const inside = ([x, y]: readonly number[], ring: number[][]) => {
-      let contained = false;
-      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const [xi, yi] = ring[i],
-          [xj, yj] = ring[j];
-        if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi)
-          contained = !contained;
+  it('conserve les cinq repères horizontaux en 2D, et réutilise la perspective originale', async () => {
+    const clientWidth = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get');
+    const paths: Array<string | null> = [];
+    for (const width of [900, 360]) {
+      clientWidth.mockReturnValue(width);
+      const { container, unmount } = render(
+        <TunisiaMap3D checkpoints={checkpoints} selected={3} onSelect={() => undefined} />,
+      );
+      const path = (await screen.findByTestId('journey-road-2d')).getAttribute('d');
+      paths.push(path);
+      const horizontal = journeyGeometry('horizontal');
+      const stageX = checkpoints.map(({ id }) => {
+        expect(path).toContain(horizontal.svgPoint(horizontal.points[id]).join(','));
+        return Number.parseFloat(container.querySelector<HTMLElement>(`.checkpoint-${id}`)?.style.left ?? '');
+      });
+      expect(stageX).toEqual(stageX.toSorted((a, b) => a - b));
+      fireEvent.click(screen.getByRole('button', { name: 'Perspective' }));
+      const perspective = screen.getByTestId('journey-road-2d').getAttribute('d');
+      const segmentEnds = perspective
+        ?.split(' C')
+        .slice(1)
+        .map((segment) => segment.split(' ').at(-1));
+      const pinCoordinates = checkpoints.map(({ id }) => {
+        expect(segmentEnds).toContain(svgPoint(points[id]).join(','));
+        const style = container.querySelector<HTMLElement>(`.checkpoint-${id}`)?.style;
+        return {
+          x: Number.parseFloat(style?.left ?? ''),
+          y: Number.parseFloat(style?.top ?? ''),
+        };
+      });
+      expect(pinCoordinates.map(({ x }) => Math.sign(x - 50))).toEqual([1, -1, 1, -1, 1]);
+      for (let i = 1; i < pinCoordinates.length; i++) {
+        expect(pinCoordinates[i].y).toBeLessThan(pinCoordinates[i - 1].y);
+        expect(roadHalfWidth(points[checkpoints[i].id])).toBeLessThan(
+          roadHalfWidth(points[checkpoints[i - 1].id]),
+        );
       }
-      return contained;
-    };
-    expect(
-      Object.values(points).every((p) => polygons.some((polygon) => inside(p, polygon[0]))),
-    ).toBe(true);
-    expect(polygons.length).toBeGreaterThan(1); // Mainland and islands are kept.
+      unmount();
+    }
+    expect(paths[0]).toBe(paths[1]);
   });
 });

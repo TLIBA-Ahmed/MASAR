@@ -15,7 +15,7 @@ MASAR utilise un langage ERP sobre : navigation fixe, surfaces blanches, filets 
 
 Les propriétés de thème sont centralisées dans `styles/index.css`. Les composants supplémentaires sont dans `features.css`, l’impression dans `print.css`, les ajustements de lisibilité et de responsive dans `refinements.css`. Le thème sombre redéfinit les tokens de surface, texte et bordure. Les couleurs d’étape sont des accents du parcours, sans signification de danger ou d’état de santé.
 
-IBM Plex Sans Arabic et Inter sont installées via Fontsource et servies localement. Les licences OFL sont conservées dans `public/licenses/`. Le logo original MASAR et les slogans sont centralisés dans `config/brand.ts`. `institutionalLogo` constitue un emplacement pour une ressource officiellement autorisée à fournir ultérieurement.
+IBM Plex Sans Arabic et Inter sont installées via Fontsource et servies localement. Les licences OFL sont conservées dans `public/licenses/`. Le logo original MASAR, les slogans et le logo institutionnel fourni par l’utilisateur sont référencés dans `src/config/brand.ts`. Le PNG institutionnel est cadré par le composant partagé `InstitutionalLogo`.
 
 La racine HTML passe entre `lang=ar, dir=rtl` et `lang=fr, dir=ltr`. La sidebar suit automatiquement le côté de lecture ; les règles CSS utilisent les propriétés logiques `inline-start/end`. Les éléments de formulaire conservent leur état React. Les récits originaux utilisent `unicode-bidi: plaintext` et ne sont pas traduits artificiellement.
 

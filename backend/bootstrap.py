@@ -27,6 +27,8 @@ def bootstrap():
         conn.exec_driver_sql('GRANT INSERT,UPDATE,DELETE,SELECT ON document_chunks TO masar_indexer')
     from .seed import seed
     seed()
+    from .administration import seed_administration
+    seed_administration()
     from .forum import seed_forum
     seed_forum()
     from .journey.demo import prepare_journey_demo,preserve_historical_integrations

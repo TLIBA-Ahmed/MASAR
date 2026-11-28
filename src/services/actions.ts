@@ -135,7 +135,13 @@ export function saveSubmission(
   if (status !== 'draft' && Object.keys(validateForm(form, values, data.demoDate)).length)
     throw Error('VALIDATION');
   const prior = data.submissions.filter((s) => s.caseId === caseId && s.formId === form.id);
-  const draft = prior.find((s) => s.status === 'draft');
+  const latest = prior.reduce<FormSubmission | undefined>(
+    (candidate, current) =>
+      !candidate || current.version > candidate.version ? current : candidate,
+    undefined,
+  );
+  const draft =
+    latest?.status === 'draft' && latest.authorId === session.professionalId ? latest : undefined;
   const submission: FormSubmission = {
     id: draft?.id ?? uid('document'),
     caseId,

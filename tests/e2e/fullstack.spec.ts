@@ -1,12 +1,87 @@
 import { test, expect } from '@playwright/test';
-import { enterDemo } from './entry-helpers';
+import { enterDemo, reenterDemo } from './entry-helpers';
 async function login(page: import('@playwright/test').Page, profile = 'p3') {
   await enterDemo(page, profile);
 }
+
+test('l’annuaire affiche les collègues sans donner accès à leurs comptes', async ({ page }) => {
+  await login(page, 'p2');
+  await page.goto('/professionals');
+  await expect(page.getByRole('heading', { name: 'Équipe professionnelle' })).toBeVisible({ timeout: 30000 });
+  const directory = page.getByRole('region', { name: 'Annuaire des collègues' });
+  await expect(directory).toContainText('Amina Ayari');
+  await expect(directory).toContainText('Travailleur social');
+  await expect(directory).not.toContainText('amina@example.test');
+  await expect(directory.getByRole('link')).toHaveCount(0);
+  await expect(directory.getByRole('button')).toHaveCount(0);
+  await expect(page.locator('.journey-shell-header select')).toHaveCount(0);
+  await expect(page.locator('.professional-card')).toContainText('nadia@example.test');
+  await reenterDemo(page, 'p3', '/professionals');
+  await expect(directory).toContainText('Nadia Ben Amor');
+  await expect(page.locator('.professional-card')).not.toContainText('nadia@example.test');
+});
+
+test('le thème clair et les préférences de langue restent cohérents', async ({ page }) => {
+  await login(page);
+  await page.getByRole('button', { name: 'Menu professionnel', exact: true }).click();
+  await page.getByRole('button', { name: 'Espaces de travail', exact: true }).click();
+  await expect(page.locator('a[href="/settings"]')).toHaveCount(0);
+  await expect(page.locator('.app-footer button')).toHaveCount(0);
+  await expect(page.locator('.app-footer')).toContainText('Données synthétiques uniquement');
+  await page.goto('/settings');
+  await expect(page).toHaveURL(/\/child-journey$/, { timeout: 30000 });
+  await page.getByRole('button', { name: 'العربية', exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.getByRole('button', { name: 'تبديل المظهر', exact: true })).toHaveCount(0);
+  await expect(page.locator('html')).not.toHaveAttribute('data-theme', 'dark');
+});
+
+test('Espaces de travail regroupe les raccourcis redondants', async ({ page }) => {
+  await login(page);
+  const openWorkspaces = async () => {
+    await page.getByRole('button', { name: 'Menu professionnel', exact: true }).click();
+    await page.getByRole('button', { name: 'Espaces de travail', exact: true }).click();
+  };
+  await openWorkspaces();
+  const dialog = page.getByRole('dialog', { name: 'Espaces de travail' });
+  for (const name of [
+    'Présences et absences',
+    'Parcours de prise en charge',
+    'Entretiens individuels',
+    'Observation et évaluation',
+    'Projets individualisés',
+    'Forum',
+  ]) {
+    await expect(dialog.getByRole('button', { name, exact: true })).toHaveCount(0);
+  }
+  const search = dialog.getByRole('textbox', { name: 'Rechercher un espace de travail' });
+  await search.fill('présences');
+  await expect(dialog.getByRole('button', { name: 'Activités, ateliers et présences' })).toHaveCount(1);
+  await search.press('Enter');
+  await expect(page).toHaveURL(/\/sessions$/);
+
+  await openWorkspaces();
+  await dialog.getByRole('button', { name: 'Formulaires et documents', exact: true }).click();
+  await expect(page).toHaveURL(/\/documents$/);
+  const group = page.getByRole('combobox', { name: 'Type de formulaire' });
+  await group.selectOption('projects');
+  await expect(page.locator('.document-grid')).toContainText('F13');
+  await expect(page.locator('.document-grid')).not.toContainText('F02');
+  await expect(page.getByRole('link', { name: 'Recommandation', exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'العربية', exact: true }).click();
+  await page.getByRole('button', { name: 'القائمة المهنية', exact: true }).click();
+  await page.getByRole('button', { name: 'مساحات العمل', exact: true }).click();
+  await expect(
+    page.getByRole('dialog').getByRole('button', { name: 'الأنشطة والورشات والحضور', exact: true }),
+  ).toHaveCount(1);
+});
+
 test('Assigned Children, dossier et confidentialité des profils', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await login(page);
+  await page.getByRole('link', { name: 'Enfants pris en charge', exact: true }).click();
   await expect(page.locator('.assigned-group-card')).toHaveCount(1);
   await page.locator('.assigned-group-card').click();
   await expect(page.locator('.assigned-roster tbody tr')).toHaveCount(6);
@@ -15,23 +90,17 @@ test('Assigned Children, dossier et confidentialité des profils', async ({ page
     .filter({ hasText: 'CDIS-024' })
     .getByRole('link', { name: 'Ouvrir le dossier' })
     .click();
-  await expect(page.locator('.case-journey')).toBeVisible();
-  await expect(page.locator('.journey-stepper button')).toHaveCount(5);
+  await expect(page.locator('.case-journey-roadmap')).toBeVisible();
+  await expect(page.locator('.journey-map-checkpoint > button')).toHaveCount(5);
   const data = await page.evaluate(async () => await (await fetch('/api/v1/workspace')).json());
   expect(data.cases).toHaveLength(6);
   expect(data.submissions.some((s: { formId: string }) => s.formId === 'F12')).toBe(false);
-  await page
-    .getByRole('combobox', { name: 'Sélection du profil de démonstration' })
-    .selectOption('p6');
-  await expect(
-    page.getByRole('combobox', { name: 'Sélection du profil de démonstration' }),
-  ).toHaveValue('p6');
-  await page.goto('/recommendations?context=workshops&case=CDIS-024');
+  await reenterDemo(page, 'p6', '/recommendations?context=workshops&case=CDIS-024');
   await expect(page.getByText('Aucun contexte disponible pour cette affectation')).toBeVisible();
   await page.goto('/network');
   await expect(page.getByRole('heading', { name: 'Forum', exact: true })).toBeVisible();
   await expect(
-    page.locator('.sidebar').getByRole('link', { name: 'Forum', exact: true }),
+    page.locator('.journey-shell-header').getByRole('link', { name: 'Forum', exact: true }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Messagerie', exact: true }).click();
   await expect(page.getByText('Aucune conversation', { exact: true })).toBeVisible();
@@ -40,7 +109,10 @@ test('Assigned Children, dossier et confidentialité des profils', async ({ page
 
 test('Forum visible, publications persistantes et interface bilingue', async ({ page }) => {
   await login(page);
-  await page.locator('.sidebar').getByRole('link', { name: 'Forum', exact: true }).click();
+  await page
+    .locator('.journey-shell-header')
+    .getByRole('link', { name: 'Forum', exact: true })
+    .click();
   await expect(page.getByRole('heading', { name: 'Forum', exact: true })).toBeVisible();
   const body = `Ressource générale de démonstration Forum ${Date.now()}`;
   await page.getByRole('button', { name: 'Nouvelle publication', exact: true }).click();
@@ -85,7 +157,17 @@ test('Forum visible, publications persistantes et interface bilingue', async ({ 
 });
 test('Recherche instantanée API, autorisations et bascule RTL/LTR', async ({ page }) => {
   await login(page);
-  const input = page.getByRole('searchbox', { name: 'Recherche globale MASAR' });
+  const navbar = page.getByRole('banner');
+  const search = navbar.getByRole('search');
+  const centerSearch = async () => {
+    const navbarBox = (await navbar.boundingBox())!;
+    const searchBox = (await search.boundingBox())!;
+    expect(
+      Math.abs(searchBox.x + searchBox.width / 2 - navbarBox.x - navbarBox.width / 2),
+    ).toBeLessThan(2);
+  };
+  const input = navbar.getByRole('searchbox', { name: 'Recherche globale MASAR' });
+  await centerSearch();
   await input.fill('CDIS-024');
   await expect(page.locator('.instant-search-popover .search-result').first()).toBeVisible();
   await expect(page.locator('.instant-search-popover mark').first()).toBeVisible();
@@ -94,10 +176,25 @@ test('Recherche instantanée API, autorisations et bascule RTL/LTR', async ({ pa
   await expect(page.getByText('0 résultats autorisés')).toBeVisible();
   await page.getByRole('button', { name: 'العربية', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  await page.getByRole('searchbox').fill('التعاون');
+  await centerSearch();
+  await navbar.getByRole('searchbox', { name: 'البحث الشامل في مسار' }).fill('التعاون');
   await expect(page.locator('.instant-search-popover .search-result').first()).toBeVisible();
   await page.getByRole('button', { name: 'Français', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+  for (const width of [1024, 840]) {
+    await page.setViewportSize({ width, height: 844 });
+    await centerSearch();
+    const searchBox = (await search.boundingBox())!;
+    const actionsBox = (await navbar.locator('.journey-header-actions').boundingBox())!;
+    expect(searchBox.x + searchBox.width).toBeLessThanOrEqual(actionsBox.x);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(input).toBeHidden();
+  await navbar.getByRole('button', { name: 'Ouvrir la recherche', exact: true }).click();
+  await expect(input).toBeFocused();
+  await centerSearch();
+  await navbar.getByRole('button', { name: 'Fermer la recherche', exact: true }).click();
+  await expect(input).toBeHidden();
 });
 test('Recommandation CPU locale et avis humain sans planification automatique', async ({
   page,
@@ -127,9 +224,7 @@ test('Recommandation CPU locale et avis humain sans planification automatique', 
     return data.cases.find((c: { id: string }) => c.id === 'CDIS-024').roadmapVersion;
   });
   expect(after).toBe(before);
-  await page
-    .getByRole('combobox', { name: 'Sélection du profil de démonstration' })
-    .selectOption('p6');
+  await reenterDemo(page, 'p6', '/recommendations');
   await expect(page.locator('.proposal-card')).toHaveCount(0);
 });
 test('Browser : calcul relationnel autorisé et réponse locale sourcée', async ({ page }) => {

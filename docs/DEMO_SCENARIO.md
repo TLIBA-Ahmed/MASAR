@@ -1,8 +1,8 @@
 # Démonstration MASAR Full Stack
 
-Lancer PostgreSQL, API, gateway, worker et Vite. Vérifier dans Paramètres le mode local et les trois modèles testés sur CPU. Si un modèle manque, annoncer explicitement le mode déterministe ou l'indisponibilité ; aucune réponse n'est envoyée au cloud.
+Lancer PostgreSQL, API, gateway, worker et Vite. Vérifier le mode actif et les modèles CPU avec `.\.venv\Scripts\python.exe scripts/status-local.py`, en utilisant le même `POSTGRES_PORT` que l’API. Si un modèle manque, préciser le mode ou l’indisponibilité indiqués par l’instance.
 
-1. Ouvrir MASAR en arabe. Choisir Khaled Jebali, éducateur p3, identité fictive. Ne saisir aucun identifiant e-Houwiya réel.
+1. Ouvrir MASAR en arabe. Choisir Siliana, son centre de démonstration, puis Khaled Jebali, éducateur fictif p3. Saisir `1234`, le code partagé des profils de démonstration.
 2. Assigned Children affiche seulement le groupe A, six enfants autorisés. Tester recherche, tableau, ouverture du roster puis CDIS-024.
 3. Montrer l'identité canonique et les cinq étapes. Les étapes ultérieures restent visibles mais leur workflow avancé est reporté. Les quinze formulaires sont conservés ; seules les catégories autorisées sont ouvertes.
 4. L'éducateur ne reçoit ni F12 ni notes psychologiques. Une URL directe `/documents/CDIS-024/F12` n'élargit pas son accès. Le profil p2 dispose d'autres scopes, pas d'une vue globale sans affectation.

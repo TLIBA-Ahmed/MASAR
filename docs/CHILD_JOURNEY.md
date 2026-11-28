@@ -1,6 +1,6 @@
 # Suivi du parcours de l'enfant — متابعة مسار الطفل
 
-Le module est une couche de lecture du dossier central, accessible par `/child-journey` et `/child-journey/:caseId`. Il complète les trois espaces principaux et conserve le kanban historique `/journey`. Aucun nouveau moteur IA, stockage métier parallèle ou service cartographique externe n'est ajouté.
+Le parcours s’ouvre après connexion sous `/child-journey`. Le clic sur un enfant ouvre `/cases/:caseId`, puis un repère ouvre `/cases/:caseId/stages/:stageId`. Les anciennes URL individuelles redirigent sous garde de dossier. Le kanban historique `/journey` reste disponible. [Navigation et routes](JOURNEY_CENTRIC_NAVIGATION.md).
 
 ## Données et contrôles d'accès
 
@@ -15,15 +15,15 @@ Le module est une couche de lecture du dossier central, accessible par `/child-j
 
 Les réponses n'incluent ni adresse, coordonnées de l'enfant, téléphone ni données familiales. Les documents confidentiels exclus n'alimentent ni liste, ni compteur, ni comparaison. Les contrôles d'ouverture sont indépendants des index et caches. Les audits contiennent uniquement action, identifiants et numéro d'étape, sans narration.
 
-Le store reste une projection API. Le hook du module annule les requêtes obsolètes, masque les données d'une ancienne session ou d'un ancien périmètre, se renouvelle après une mutation autorisée et interroge l'API toutes les cinq secondes lorsque l'onglet est visible. La recherche locale ne porte que sur la liste minimale déjà autorisée.
+Le store reste une projection API. Le hook du module annule les requêtes obsolètes, masque les données d'une ancienne session ou d'un ancien périmètre, se renouvelle après une mutation autorisée et interroge l'API toutes les cinq secondes lorsque l'onglet est visible. La recherche utilise un POST différé de 300 ms. Le serveur combine la liste RLS, le groupe actif et le droit nominatif. Le GET d’identité fournit séparément le nom autorisé.
 
-## Carte 3D et alternative 2D
+## Route symbolique 3D et alternative 2D
 
-Trois polygones Natural Earth du domaine public, soit 186 sommets, sont conservés localement avec provenance et empreinte. Three.js crée une véritable géométrie extrudée avec faces, profondeur, éclairage, ombres, chemin, cinq balises et retour 4 → 3 lorsqu'une prolongation est documentée. Le relief est symbolique et ne fournit pas des altitudes mesurées. Les points symboliques sont fixes pour tous les enfants ; seules les informations autorisées du parcours personnalisent leur état.
+Three.js affiche une route horizontale en relief avec cinq repères fixes. La vue Perspective réutilise le tracé d’origine. Le cadre mobile défile horizontalement. Une boucle indique le retour 4 → 3 lorsqu’une prolongation est documentée. Les informations autorisées du parcours déterminent l’état de chaque étape. Les ressources géographiques locales conservent leur provenance et leur licence.
 
 WebGL est chargé à la demande, plafonne le ratio de pixels à 1,5 et ne tourne pas en boucle à l'arrêt. Les transitions de caméra sont bornées et la préférence de réduction des animations est respectée. Géométries, matériaux, contrôles et contexte sont libérés au démontage. L'accélération du navigateur n'affecte pas la politique CPU-only des modèles IA.
 
-Le mode SVG 2D utilise les mêmes frontières et checkpoints, avec zoom, clics, focus clavier, tooltips et panneaux. Il est sélectionnable et s'active automatiquement si WebGL échoue ou si le contexte est perdu. Le repère reste indépendant du RTL : ni silhouette ni points ne sont inversés. Le passage français/arabe conserve dossier, étape, filtres et textes narratifs.
+Le mode SVG 2D reprend le tracé routier et les cinq repères, avec zoom, focus clavier et infobulles. Il est sélectionnable et s’active automatiquement si WebGL échoue ou si le contexte est perdu. La géométrie reste identique en RTL et LTR. Le passage français/arabe conserve dossier, étape, filtres et textes narratifs.
 
 ## Sens des indicateurs
 
@@ -35,7 +35,7 @@ Les étapes 4 et 5 restent identifiées comme futures pour le workflow avancé d
 
 ## Démonstration synthétique
 
-Avec p3, ouvrir **CDIS-024** pour le scénario principal et ses versions F08 autorisées. Le sélecteur donne accès aux autres dossiers affectés et aux états historiques avancés. p2 dispose de catégories différentes ; p6 conserve ses scopes réels de démonstration, dont certaines lectures de roadmap ; p5 reste dans son autre centre.
+Avec p3, ouvrir **CDIS-024** pour le scénario principal et ses versions F08 autorisées. La liste de l’accueil donne accès aux dossiers affectés. p2 dispose de catégories différentes. p6 dispose de droits de lecture limités sur le parcours et p5 travaille dans son autre centre.
 
 **CDIS-014** illustre un deuxième cycle. Le bootstrap ajoute une évaluation historique synthétique, une décision de commission fictive et motivée de retour 4 → 3, puis une deuxième version du plan sans modifier la première. La préparation est idempotente et s'abstient si le plan a déjà été modifié ou prolongé. Elle ne rend pas opérationnel le workflow avancé et ne décide aucune orientation ni clôture.
 

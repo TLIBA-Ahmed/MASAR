@@ -31,10 +31,12 @@ beforeEach(() => {
   data = createSeed();
 });
 describe('Dataset et portée de démonstration', () => {
-  it('contient 40 dossiers, 30 activités, 15 schémas et les cinq étapes', () => {
+  it('contient 40 dossiers, 30 activités, 22 schémas et les cinq étapes', () => {
     expect(data.cases).toHaveLength(40);
     expect(data.activities).toHaveLength(30);
-    expect(forms.map((f) => f.id)).toHaveLength(15);
+    expect(forms.map((f) => f.id)).toEqual(
+      Array.from({ length: 22 }, (_, index) => `F${String(index + 1).padStart(2, '0')}`),
+    );
     expect(new Set(data.cases.map((c) => c.stage)).size).toBe(5);
     expect(data.cases.some((c) => c.id === 'CDIS-024')).toBe(true);
   });

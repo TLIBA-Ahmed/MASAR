@@ -145,11 +145,6 @@
   flex: 1;
   min-width: 200px;
 }
-.backend-status {
-  font-size: 12px;
-  color: #758a96;
-  margin-block: 8px;
-}
 .recommendation-studio {
   display: grid;
   grid-template-columns: 350px 1fr;
@@ -281,11 +276,6 @@
     display: none;
   }
 }
-:root[data-theme='dark'] .studio-context.active,
-:root[data-theme='dark'] .proposal-reasons,
-:root[data-theme='dark'] .roadmap-plan { background:#1d3b37; }
-:root[data-theme='dark'] .group-card-icon,
-:root[data-theme='dark'] .ai-source-list a { background:#24413b; color:#a1d9c4; }
 @media (max-width: 640px) {
   .assigned-hero {
     padding: 22px;

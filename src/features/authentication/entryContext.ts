@@ -24,6 +24,7 @@ export interface WorkplaceSelection {
 const selectionKey = 'masar.entry.workplace';
 const returnKey = 'masar.entry.return';
 const maxAge = 30 * 60 * 1000;
+const journeyHome = '/child-journey';
 
 export function saveWorkplace(value: WorkplaceSelection) {
   try {
@@ -63,7 +64,7 @@ export function safeReturnPath(value: unknown): string | null {
     return null;
   const [path, query = ''] = value.split('?');
   if (
-    !/^\/(?:dashboard|assigned-children|child-journey(?:\/CDIS-\d{3,8})?|cases(?:\/CDIS-\d{3,8})?|documents(?:\/CDIS-\d{3,8}\/F(?:0[1-9]|1[0-5]))?|interviews|assessments|projects|integration|library|recommendations|sessions|attendance|search|network|calendar|tasks|journey|supervision|national|reports|professionals|settings|interventions)$/.test(
+    !/^\/(?:dashboard|assigned-children|child-journey(?:\/CDIS-\d{3,8}|\/stages\/[1-5])?|cases(?:\/CDIS-\d{3,8}(?:\/stages\/[1-5])?)?|documents(?:\/CDIS-\d{3,8}\/F(?:0[1-9]|[1-9]\d))?|interviews|assessments|projects|integration|library|recommendations|sessions|attendance|search|network|calendar|tasks|journey|supervision|national|reports|professionals|administration(?:\/cases\/[A-Za-z0-9-]{1,40})?|access-requests|interventions)$/.test(
       path,
     )
   )
@@ -71,7 +72,7 @@ export function safeReturnPath(value: unknown): string | null {
   const validStage = path.startsWith('/child-journey/') && /^stage=[1-5]$/.test(query);
   const validTab =
     /^\/cases\/CDIS-\d{3,8}$/.test(path) &&
-    /^tab=(overview|identity|family|social|interviews|psychological|educational|multidisciplinary|project|interventions|activities|recommendations|documents|integration|history)$/.test(
+    /^tab=(overview|identity|family|social|interviews|psychological|educational|multidisciplinary|project|interventions|activities|groups|recommendations|documents|integration|history)$/.test(
       query,
     );
   const validForumTab = path === '/network' && /^tab=(feed|messages)$/.test(query);
@@ -93,10 +94,10 @@ export function returnPath() {
       expires?: number;
     } | null;
     return value && (value.expires ?? 0) > Date.now()
-      ? (safeReturnPath(value.path) ?? '/assigned-children')
-      : '/assigned-children';
+      ? (safeReturnPath(value.path) ?? journeyHome)
+      : journeyHome;
   } catch {
-    return '/assigned-children';
+    return journeyHome;
   }
 }
 export function clearReturnPath() {

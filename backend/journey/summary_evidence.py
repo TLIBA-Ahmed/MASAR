@@ -69,7 +69,7 @@ class StageContextBuilder:
                 (section,p.get('note',p.get('reason','')),None),
                 ('progress',p.get('result',''),bi('نتيجة مسجلة','Résultat documenté'))],r.get('version',1))
         for v in sorted(data['documents'],key=lambda v:(instant(v['payload'].get('date',v['created_at'])),v['version']),reverse=True):
-            if v['status']=='draft':continue
+            if v['status']=='draft' or v['form_id'] in ('F18','F19','F20','F21','F22'):continue
             p=v['payload'];form=data['definitions'][v['form_id']]['payload'];when=p.get('date',v['created_at'])
             linked=next((r for r in data['records'] if r['payload'].get('sourceId')==v['id']),None)
             n=p.get('stage',linked['payload'].get('stage') if linked else form['stages'][0])

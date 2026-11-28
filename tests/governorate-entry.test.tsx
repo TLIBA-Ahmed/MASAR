@@ -6,9 +6,13 @@ import i18n from '../src/i18n';
 import { api } from '../src/services/api';
 import { useAppStore } from '../src/stores/app';
 import { ToastProvider } from '../src/components/ui';
+import { Shell } from '../src/components/layout/Shell';
+import { Professionals } from '../src/features/professionals/Professionals';
+import { createSeed } from '../src/data/seed';
+import { createDemoSession } from '../src/services/auth';
 import { GovernorateWelcomePage } from '../src/features/authentication/GovernorateWelcomePage';
 import { Login } from '../src/features/authentication/Login';
-import { RequireSession } from '../src/features/authentication/AuthGuards';
+import { RequireSession, SessionExit } from '../src/features/authentication/AuthGuards';
 import {
   governorates,
   normalizeEntrySearch,
@@ -21,6 +25,7 @@ import {
 
 vi.mock('../src/services/api', () => ({
   api: vi.fn(),
+  bindApiSession: vi.fn(),
   ApiError: class extends Error {
     status = 500;
   },
@@ -127,7 +132,7 @@ describe('Entrée géographique et identité professionnelle', () => {
     ).toBe(true);
     expect(normalizeEntrySearch('أريانة')).toBe(normalizeEntrySearch('اريانة'));
   });
-  it('transmet seulement le profil et le lieu vérifiés au login existant à cinq étapes', async () => {
+  it('requiert le code de démo et conserve le login à cinq étapes', async () => {
     const signIn = vi.fn().mockResolvedValue(undefined);
     useAppStore.setState({ signIn });
     entry();
@@ -143,9 +148,19 @@ describe('Entrée géographique et identité professionnelle', () => {
     expect(screen.queryByRole('searchbox')).toBeNull();
     await waitFor(() => expect(screen.getAllByRole('option').length).toBe(2));
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'p3' } });
-    fireEvent.click(screen.getByRole('button', { name: 'S’identifier avec e-Houwiya' }));
+    const submit = screen.getByRole('button', { name: 'Se connecter à mon compte de démo' });
+    expect((submit as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText('Saisissez 1234 pour vous connecter.')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/Code d’accès de démo/), {
+      target: { value: '1234' },
+    });
+    fireEvent.click(submit);
     await waitFor(() =>
-      expect(signIn).toHaveBeenCalledWith('p3', { governorateId: 'TN-34', centreId: 'siliana' }),
+      expect(signIn).toHaveBeenCalledWith(
+        'p3',
+        { governorateId: 'TN-34', centreId: 'siliana' },
+        '1234',
+      ),
     );
   });
   it('n’accepte aucune destination externe et borne la durée du contexte temporaire', () => {
@@ -154,6 +169,7 @@ describe('Entrée géographique et identité professionnelle', () => {
       '//evil.example',
       '/\\evil',
       '/login',
+      '/settings',
       '/cases/../login',
       '/%2f%2fevil',
       '/child-journey/CDIS-024#secret',
@@ -174,7 +190,7 @@ describe('Entrée géographique et identité professionnelle', () => {
     expect(readWorkplace()?.centreId).toBe('siliana');
     vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 31 * 60 * 1000);
     expect(readWorkplace()).toBeNull();
-    expect(returnPath()).toBe('/assigned-children');
+    expect(returnPath()).toBe('/child-journey');
     vi.restoreAllMocks();
   });
   it('un registre indisponible garde la continuation bloquée et propose de réessayer', async () => {
@@ -214,5 +230,41 @@ describe('Entrée géographique et identité professionnelle', () => {
     });
     expect(await screen.findByText('Accueil public')).toBeTruthy();
     expect(screen.queryByText('Contenu privé')).toBeNull();
+  });
+
+  it('montre les collègues sans action de connexion et oublie la page privée à la déconnexion', async () => {
+    const data = createSeed();
+    useAppStore.setState({ data, session: createDemoSession('p2', data), authenticating: false });
+    saveReturnPath('/professionals');
+    request.mockResolvedValueOnce({});
+    render(
+      <ToastProvider>
+        <MemoryRouter initialEntries={['/professionals']}>
+          <Routes>
+            <Route path="/" element={<p>Accueil public</p>} />
+            <Route element={<RequireSession />}>
+              <Route path="/logout" element={<SessionExit />} />
+              <Route element={<Shell />}>
+                <Route path="/professionals" element={<Professionals />} />
+              </Route>
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </ToastProvider>,
+    );
+    const directory = within(screen.getByRole('region', { name: 'Annuaire des collègues' }));
+    expect(directory.getByText('Amina Ayari')).toBeTruthy();
+    expect(directory.queryByText('amina@example.test')).toBeNull();
+    expect(directory.queryByRole('button')).toBeNull();
+    expect(directory.queryByRole('link')).toBeNull();
+    expect(screen.getByText('nadia@example.test')).toBeTruthy();
+    expect(screen.queryByRole('combobox')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu professionnel' }));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Déconnexion' })));
+    expect(request).toHaveBeenCalledWith('/auth/logout', {});
+    expect(screen.getByText('Accueil public')).toBeTruthy();
+    expect(screen.queryByText('nadia@example.test')).toBeNull();
+    expect(useAppStore.getState().session).toBeNull();
+    expect(returnPath()).toBe('/child-journey');
   });
 });

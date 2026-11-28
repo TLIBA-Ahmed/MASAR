@@ -27,11 +27,11 @@ export function IntelligentJourneyMap({
   hasExtension: boolean;
 }) {
   const { l, lang } = useLocale();
+  const [show, setShow] = useState(false);
   const { data, error, retry } = useJourneyResource<JourneySummaries>(
-    `/cases/${encodeURIComponent(caseId)}/journey/summaries`,
+    show ? `/cases/${encodeURIComponent(caseId)}/journey/summaries` : null,
   );
-  const [show, setShow] = useState(true),
-    [fullscreen, setFullscreen] = useState(false),
+  const [fullscreen, setFullscreen] = useState(false),
     [points, setPoints] = useState<MapPositions>({}),
     [lines, setLines] = useState<{ stage: number; path: string }[]>([]),
     [dialog, setDialog] = useState<{ stage: Stage; kind: 'sources' | 'history' | 'review' } | null>(
@@ -184,6 +184,7 @@ export function IntelligentJourneyMap({
             void leaveFullscreen().then(() => onSelect(s));
           }}
           hasExtension={hasExtension}
+          summaryView={show && Boolean(data)}
           onPositions={setPoints}
         />
         {show && data && (

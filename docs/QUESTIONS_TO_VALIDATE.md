@@ -1,6 +1,18 @@
 # Points à confirmer avec les CDIS
 
+## Administration du parcours
+
+- Confirmer le référentiel RRSSNNNN de démonstration, le centre de référence d’une admission, les motifs admissibles de correction et un éventuel deuxième visa. Le code révèle le gouvernorat et le sexe renseigné. Il s’agit d’une pseudonymisation.
+- Confirmer la liste des scopes administrativement délégables par fonction, les habilitations de partage, la durée maximale de sept jours, les responsabilités de notification et le contexte professionnel distinct pour les comptes mixtes.
+- Confirmer les indicateurs, le traitement des petites cellules, les conventions de périodes et la méthode de complétude documentaire avant diffusion institutionnelle. Les agrégats de démonstration sont réservés aux sessions administratives.
+- Confirmer la lecture des pièces justificatives de présence. Le panneau actuel suit les participations et les corrections des séances déjà enregistrées.
+
 ## Transcription
+
+- Paquet Siliana : faire approuver la grille éducative F17 (axes retenus, niveaux descriptifs, exclusions confidentielles) et vérifier les champs cliniques regroupés ou non repris dans F18 et F22. Confirmer la distinction et les tableaux propres à F20/F21.
+- Confirmer les règles locales du projet de vie F16, notamment les structures de destination. Aucun routage, transfert, objectif ou changement d’étape automatique n’est ajouté.
+- Confirmer les gabarits imprimés pour le registre d’activités, les présences mensuelles, le suivi collectif et les créneaux hebdomadaires ; la réutilisation des vues existantes ne constitue pas une équivalence champ à champ.
+- Confirmer les capacités réelles de lecture, de revue et de partage des pièces psychologiques entre fonctions. F18–F22 restent réservés, pour le PoC, aux psychologues affectés munis des scopes requis.
 
 - F02 : troisième modalité de la grille initiale, lue « هجين » dans le brief ; libellé affiché avec mention « à confirmer » et échelle configurable.
 - F02 : sixième critère « له أخطاء ذهنية (في بعدها المفهومي) » et dixième critère « مستفز » à vérifier sur les originaux avec un professionnel.
@@ -10,6 +22,8 @@
 
 ## Parcours
 
+- Confirmer les pièces obligatoires, les habilitations et les éventuels visas multiples pour la validation et la réouverture d’une étape. Le PoC enregistre une décision documentaire motivée pour l’étape courante des étapes 1 à 3, sous les droits existants de modification du dossier.
+- Confirmer l’affectation aux étapes des échéances de dossier qui ne portent pas de repère explicite. L’interface peut afficher leur échéance en tant qu’action du dossier.
 - Conditions, auteurs habilités et documents requis pour chaque transition.
 - Validations de classification pluridisciplinaire et de feuille de route commune.
 - Périmètre exact de la supervision administrative avant intervention.

@@ -70,10 +70,26 @@ class ChildIdentityService:
         if not one(self.db,'SELECT authz.identity_allowed(:case,:op) AS ok',case=case_id,op=operation)['ok']:self.policy.deny('child_identity')
     def read(self,case_id):
         self.require(case_id)
+        if not one(self.db,"SELECT authz.has_role('social') AS ok")['ok']:
+            self.policy.deny('child_identity')
         r=one(self.db,'SELECT i.*,ch.child_code FROM child_identities i JOIN children ch ON ch.id=i.child_id JOIN cases c ON c.child_id=ch.id WHERE c.id=:id',id=case_id)
         if not r:self.policy.deny('child_identity')
         audit(self.db,self.employee.employee_id,'identity.consult','case',case_id)
         return asdict(ChildIdentityDTO(r['child_id'],r['child_code'],r['first_name'],r['last_name'],r['birth_date'].isoformat() if r['birth_date'] else None,r['personal_information'],r['version']))
+    def display(self,case_id):
+        self.require(case_id)
+        row=one(self.db,"""SELECT i.first_name,i.last_name,i.personal_information->'name' AS name,ch.child_code
+            FROM child_identities i JOIN children ch ON ch.id=i.child_id JOIN cases c ON c.child_id=ch.id
+            WHERE c.id=:id""",id=case_id)
+        if not row:self.policy.deny('child_identity')
+        audit(self.db,self.employee.employee_id,'identity.display','case',case_id)
+        return {'child_code':row['child_code'],'name':self.display_name(row)}
+    @staticmethod
+    def display_name(row):
+        original=row['name'] if isinstance(row['name'],dict) else {}
+        first=row['first_name'] or {}
+        last=row['last_name'] or {}
+        return {lang:' '.join(part for part in (first.get(lang),last.get(lang)) if part) or original.get(lang,'') for lang in ('ar','fr')}
     def update(self,case_id,changes):
         self.require(case_id,'write')
         permitted={'name','birthDate','birthplace','gender','address','phone','father','mother','school','education','preferences','first_name','last_name'}

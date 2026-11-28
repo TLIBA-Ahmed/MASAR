@@ -138,7 +138,7 @@ export function Dashboard() {
               <CalendarDays size={17} />
               {l('رزنامة اليوم', 'Agenda du jour')}
             </Link>
-            <Link className="button primary" to="/cases?new=1">
+            <Link className="button primary" to="/child-journey/stages/1">
               <Plus size={18} />
               {t('newCase')}
             </Link>

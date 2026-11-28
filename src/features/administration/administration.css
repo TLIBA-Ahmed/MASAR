@@ -1,0 +1,122 @@
+.administration {
+  display: grid;
+  gap: 1rem;
+}
+
+.admin-tabs,
+.admin-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+  margin-block-end: 1rem;
+}
+
+.admin-tabs [aria-pressed='true'] {
+  background: #09766e;
+  color: #fff;
+}
+
+.admin-filters label,
+.admin-user-fields > label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.admin-filters :is(input, select),
+.admin-user-fields :is(input:not([type='checkbox']), select),
+.admin-template-editor textarea {
+  min-height: 2.5rem;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid var(--border, #cad9d7);
+  border-radius: 0.5rem;
+  color: inherit;
+  background: var(--surface, #fff);
+  font: inherit;
+}
+
+.admin-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 0.75rem;
+}
+
+.admin-metrics > div,
+.admin-editor {
+  padding: 0.9rem;
+  border: 1px solid var(--border, #cad9d7);
+  border-radius: 0.7rem;
+}
+
+.admin-metrics dt {
+  font-size: 0.9rem;
+}
+
+.admin-metrics dd {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.admin-stage-bars {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-stage-bars li {
+  display: grid;
+  grid-template-columns: minmax(5rem, 1fr) minmax(5rem, 3fr) 2.5rem;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.admin-stage-bars meter {
+  width: 100%;
+}
+
+.admin-table {
+  overflow-x: auto;
+  margin-block: 0.6rem 1.1rem;
+}
+
+.admin-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.admin-table :is(th, td, caption) {
+  padding: 0.6rem;
+  text-align: start;
+  border-block-end: 1px solid var(--border, #cad9d7);
+}
+
+.admin-method {
+  display: flex;
+  gap: 0.55rem;
+  align-items: start;
+}
+
+.admin-method svg {
+  flex-shrink: 0;
+}
+
+.admin-user-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 0.8rem;
+  padding: 0;
+  border: 0;
+}
+
+.admin-user-fields .admin-check,
+.admin-centre-options label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.admin-editor {
+  margin-block: 0.9rem;
+}

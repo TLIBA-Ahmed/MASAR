@@ -62,13 +62,11 @@ describe('Pièces jointes du Forum', () => {
     expect(screen.getByText('الأنواع المقبولة: PDF نصي وWord DOCX وTXT.')).toBeTruthy();
   });
   it('ne télécharge rien si le serveur refuse les droits actuels', async () => {
-    const fetch = vi
-      .fn()
-      .mockResolvedValue({
-        ok: false,
-        status: 404,
-        json: async () => ({ detail: { code: 'RESOURCE_UNAVAILABLE' } }),
-      });
+    const fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 404,
+      json: async () => ({ detail: { code: 'RESOURCE_UNAVAILABLE' } }),
+    });
     vi.stubGlobal('fetch', fetch);
     render(
       <ToastProvider>
@@ -86,6 +84,7 @@ describe('Pièces jointes du Forum', () => {
     expect(fetch).toHaveBeenCalledWith('/api/v1/forum/attachments/FA-test/download', {
       credentials: 'same-origin',
       cache: 'no-store',
+      headers: {},
     });
   });
 });

@@ -1,17 +1,22 @@
-from ..privacy import ChildPrivacyService,ChildJourneyDTO
+from ..privacy import ChildPrivacyService,ChildJourneyDTO,ChildIdentityService
 from dataclasses import asdict
 """Read-only projections of the central case, always under the existing live RLS.
 
 No child coordinates, separate journey database, inferred clinical score or workflow
 mutation is provided. Every count derives from the same authorized rows as its list.
 """
-from datetime import date
+from datetime import date, datetime, timezone
+from json import dumps
+from uuid import uuid4
+from fastapi import HTTPException
+from sqlalchemy import text
 from ..authorization import AuthorizationService
 from ..db import one, rows
+from ..seed import record
 from ..events import audit
 from ..group_management import assigned_groups
 from ..retrieval import normalize
-from .catalogue import STAGES, bi
+from .catalogue import APPOINTMENT_TYPES, STAGES, bi
 
 ASSESSMENT_FORMS = {'F02', 'F08', 'F09', 'F12'}
 COMPLETE = {'completed', 'validated', 'notApplicable'}
@@ -28,7 +33,7 @@ def open_document(c, employee, case_id, version_id):
     return {'path': f"/documents/{case_id}/{row['form_id']}?version={row['id']}" if row['form_id'] else f"/api/v1/document-versions/{row['id']}/original"}
 
 
-def overview(c, employee, query='', group_id=None):
+def overview(c, employee, query='', group_id=None, *, match_names=False):
     policy = AuthorizationService(c, employee)
     policy.require_active_session()
     groups = assigned_groups(c, employee)
@@ -37,24 +42,72 @@ def overview(c, employee, query='', group_id=None):
     memberships = rows(c, '''SELECT m.case_id,m.group_id FROM child_group_memberships m
         WHERE m.membership_status='ACTIVE' AND m.valid_from<=now()
           AND (m.valid_to IS NULL OR m.valid_to>now()) ORDER BY m.group_id''')
+    terms = normalize(query).split()
+    names = {}
+    if match_names and terms:
+        names = {r['id']:ChildIdentityService.display_name(r) for r in rows(c, """SELECT ca.id,
+            i.first_name,i.last_name,i.personal_information->'name' AS name
+            FROM cases ca JOIN child_identities i ON i.child_id=ca.child_id
+            WHERE authz.identity_allowed(ca.id,'read')""")}
     children = []
-    for row in rows(c, """SELECT ca.id,ca.payload,ch.child_code,ch.payload->'name' AS name
-            FROM cases ca JOIN children ch ON ch.id=ca.child_id ORDER BY ca.id"""):
+    seen_codes = set()
+    for row in rows(c, """SELECT ca.id,ca.payload,ch.child_code
+            FROM cases ca JOIN children ch ON ch.id=ca.child_id
+            ORDER BY (ca.payload->>'status'='active') DESC NULLS LAST,ca.created_at DESC,ca.id DESC"""):
         group_ids = [m['group_id'] for m in memberships if m['case_id'] == row['id']]
         if group_id and group_id not in group_ids:
             continue
-        if normalize(query) not in normalize(row['id']+' '+row['name']['ar']+' '+row['name']['fr']):
+        if match_names:
+            if row['child_code'] in seen_codes:
+                continue
+            seen_codes.add(row['child_code'])
+        searchable = normalize(' '.join((row['id'], row['child_code'] or '', *names.get(row['id'], {}).values())))
+        if not all(term in searchable for term in terms):
             continue
         p = row['payload']
-        children.append(dict(id=row['id'],child_code=row['child_code'], name=row['name'], stage=p['stage'], status=p['status'],
+        children.append(dict(id=row['id'],child_code=row['child_code'], name=bi(row['child_code'],row['child_code']), stage=p['stage'], status=p['status'],
                              cycle=p.get('cycle', 1), nextDue=p.get('nextDue'), groupIds=group_ids))
     checkpoints = [dict(id=s['id'], title=s['title'], short=s['short'], description=s['description'],
-                        status='notStarted', current=False, future=s['id'] >= 4,
+                        status='future' if s['id'] >= 4 else 'notStarted', current=False, future=s['id'] >= 4,
                         childCount=sum(ch['stage'] == s['id'] for ch in children),
                         startedAt=None, endedAt=None, completedSubsteps=0, totalSubsteps=0,
                         documentCount=0, pendingCount=0) for s in STAGES]
     audit(c, employee.employee_id, 'journey.overview.read', 'journey')
     return dict(children=children, groups=groups, checkpoints=checkpoints, count=len(children))
+
+
+def _can_review_stage(policy, case, stage_id):
+    return (stage_id <= 3 and case['status'] == 'active' and case['stage'] == stage_id
+            and policy.can_access_case(case['id'], 'general', 'write')
+            and one(policy.db, "SELECT (authz.has_role('educator') OR authz.has_role('social') OR authz.has_role('psychologist')) AND NOT (authz.has_role('regional_admin') OR authz.has_role('national_admin') OR authz.has_role('administration')) AS ok")['ok'])
+
+
+def review_stage(c, employee, case_id, stage_id, action, reason):
+    policy = AuthorizationService(c, employee)
+    policy.require_active_session()
+    policy.require_case(case_id, 'general', 'write')
+    row = one(c, 'SELECT payload FROM cases WHERE id=:id FOR UPDATE', id=case_id)
+    if not row or not _can_review_stage(policy, row['payload'], stage_id):
+        policy.deny('journey_stage')
+    case = row['payload']
+    cycle = case.get('cycle', 1)
+    key = f'{cycle}:{stage_id}'
+    reviews = case.get('stageReviews', {})
+    if (reviews.get(key) == 'validated') == (action == 'validate'):
+        raise HTTPException(409, detail={'code':'JOURNEY_STAGE_ALREADY_REVIEWED'})
+    kind = 'validate_stage' if action == 'validate' else 'reopen_stage'
+    when = datetime.now(timezone.utc)
+    event = dict(kind=kind, date=when.isoformat(), stage=stage_id, cycle=cycle, reason=reason,
+                 title=bi('تمت المصادقة على المرحلة', 'Étape validée') if action == 'validate'
+                 else bi('أعيد فتح المرحلة', 'Étape rouverte'), **{'from':stage_id, 'to':stage_id})
+    record(c, 'case_status_history', 'stage-review-'+uuid4().hex, case_id, event,
+           'general', employee.employee_id, created_at=when)
+    updated = c.execute(text("UPDATE cases SET payload=jsonb_set(payload,'{stageReviews}',CAST(:reviews AS jsonb)) WHERE id=:id"),
+                        {'reviews': dumps({**reviews, key:'validated' if action == 'validate' else 'reopened'}), 'id':case_id})
+    if updated.rowcount != 1:
+        policy.deny('journey_stage')
+    audit(c, employee.employee_id, 'journey.stage.'+action, 'case', case_id, stage=stage_id, cycle=cycle)
+    return {'action':action, 'stage':stage_id, 'cycle':cycle}
 
 
 def _event(key, stage, kind, when, title, note='', author=None, path=None, source=None):
@@ -66,7 +119,7 @@ def _collect(c, employee, case_id):
     policy = AuthorizationService(c, employee)
     policy.require_active_session()
     policy.require_case(case_id)
-    row = one(c, """SELECT ca.id,ca.payload,ch.child_code,ch.payload->'name' AS name FROM cases ca
+    row = one(c, """SELECT ca.id,ca.payload,ch.child_code FROM cases ca
         JOIN children ch ON ch.id=ca.child_id WHERE ca.id=:id""", id=case_id)
     case = row['payload']
     # Fixed table identifiers only. Unauthorized records never enter this projection.
@@ -74,7 +127,7 @@ def _collect(c, employee, case_id):
     for table in ('observations', 'professional_notes', 'initial_assessments', 'intervention_events', 'case_status_history'):
         for record in rows(c, f'SELECT id,category,author_id,source_id,created_at,payload FROM {table} WHERE case_id=:id', id=case_id):
             records.append(dict(record, table=table))
-    definitions = {r['id']: dict(r) for r in rows(c, 'SELECT id,category,payload FROM form_definitions')}
+    definitions = {r['id']: dict(r) for r in rows(c, 'SELECT id,category,payload,active FROM form_definitions')}
     versions = rows(c, '''SELECT v.id,v.form_id,v.version,v.status,v.author_id,v.created_at,v.payload,
         d.title,d.id AS document_id FROM document_versions v JOIN documents d ON d.id=v.document_id
         WHERE v.case_id=:id ORDER BY v.created_at,v.version''', id=case_id)
@@ -109,7 +162,7 @@ def _collect(c, employee, case_id):
             break
         pending = remaining
     records = accepted
-    return dict(policy=policy, case=case,child_code=row['child_code'], name=row['name'], records=records, definitions=definitions,
+    return dict(policy=policy, case=case,child_code=row['child_code'], name=bi(row['child_code'],row['child_code']), records=records, definitions=definitions,
                 documents=form_versions, goals=goals, versions=roadmap_versions, plans=plans,
                 sessions=sessions, groups=memberships, appointments=appointments, tasks=tasks)
 
@@ -128,7 +181,7 @@ def _project(c, employee, case_id, data):
         kind = p.get('type', 'assessment' if r['table'] == 'initial_assessments' else 'observation')
         if r['table'] == 'case_status_history':
             kind = 'supervision' if p.get('kind') == 'supervise' else 'decision'
-            decisions.append({**p, 'id': r['id']})
+            decisions.append({**p, 'id': r['id'], 'professionalId': r['author_id']})
         events.append(_event(r['id'], stage, kind, p.get('date', r['created_at'].isoformat()),
                              p.get('title', bi('مساهمة مهنية', 'Contribution professionnelle')),
                              p.get('note', p.get('reason', '')), r['author_id'], base_path+'?tab=history&event='+r['id'], p.get('sourceId')))
@@ -137,8 +190,8 @@ def _project(c, employee, case_id, data):
     for v in data['documents']:
         definition = data['definitions'][v['form_id']]['payload']
         source_event = next((e for e in events if e['sourceId'] == v['id']), None)
-        stage = source_event['stage'] if source_event else definition['stages'][0]
         p = v['payload']
+        stage = source_event['stage'] if source_event else p.get('stage',definition['stages'][0])
         when = p.get('date', v['created_at'].isoformat())
         path = f"/documents/{case_id}/{v['form_id']}?version={v['id']}"
         documents.append(dict(id=v['id'], documentId=v['document_id'], formId=v['form_id'],
@@ -175,10 +228,12 @@ def _project(c, employee, case_id, data):
         events.append(_event(p['id'], 3, 'intervention', item.get('date', p['created_at'].isoformat()),
                              activities.get(item.get('intervention_id'), {}).get('title', bi('تدخل مبرمج', 'Intervention planifiée')),
                              item.get('reason', ''), p['author_id'], base_path+'?tab=interventions'))
-    for r in rows(c, '''SELECT f.id,f.created_at,f.employee_id,f.reason,rc.id AS candidate_id
+    for r in rows(c, '''SELECT f.id,f.created_at,f.employee_id,f.reason,rc.id AS candidate_id,
+        CASE WHEN run.input_payload->>'stageId' IN ('1','2','3','4','5')
+             THEN (run.input_payload->>'stageId')::integer ELSE 3 END AS stage
         FROM recommendation_feedback f JOIN recommendation_candidates rc ON rc.id=f.candidate_id
         JOIN recommendation_runs run ON run.id=rc.run_id WHERE run.case_id=:id ORDER BY f.created_at''', id=case_id):
-        events.append(_event(str(r['id']), 3, 'recommendation', r['created_at'].isoformat(),
+        events.append(_event(str(r['id']), r['stage'], 'recommendation', r['created_at'].isoformat(),
                              bi('مراجعة اقتراح من قبل المهني', 'Recommandation examinée'), r['reason'],
                              r['employee_id'], base_path+'?tab=recommendations'))
     for a in data['appointments']:
@@ -194,7 +249,10 @@ def _project(c, employee, case_id, data):
     for stage in STAGES:
         n = stage['id']
         stage_events = [e for e in events if e['stage'] == n]
-        stage_documents = [d for d in documents if n in data['definitions'][d['formId']]['payload']['stages']]
+        stage_documents = [d for d in documents if (
+            d['stage'] == n if d['formId'] in ('F16','F17','F18','F19','F20','F21','F22')
+            else n in data['definitions'][d['formId']]['payload']['stages']
+        )]
         substeps = []
         for definition in stage['substeps']:
             allowed = policy.can_access_case(case_id, definition['category'])
@@ -202,7 +260,7 @@ def _project(c, employee, case_id, data):
             if not allowed:
                 status = 'unavailable'
             elif definition['form']:
-                versions = [d for d in documents if d['formId'] == definition['form']]
+                versions = [d for d in stage_documents if d['formId'] == definition['form']]
                 if versions:
                     status = 'completed' if any(d['status'] == 'validated' for d in versions) else 'pending'
             elif definition['legacy']:
@@ -228,32 +286,44 @@ def _project(c, employee, case_id, data):
                     status = 'completed'
             if allowed and definition['key'] == 'supervision' and case.get('supervised'):
                 status = 'validated'
-            substeps.append(dict(key=definition['key'], title=definition['title'], status=status,
-                                 path=base_path+'?tab='+('documents' if definition['form'] else 'project' if definition['category'] == 'roadmap' else 'history')))
+            substep_date = max((d['date'] for d in stage_documents if d['formId'] == definition['form']), default=None) if allowed else None
+            if allowed and definition['evidence'] == 'registration':
+                substep_date = case['openedAt']
+            path = f"/documents/{case_id}/{definition['form']}" if definition['form'] else base_path+'?tab='+('project' if definition['category'] == 'roadmap' else 'history')
+            substeps.append(dict(key=definition['key'], title=definition['title'], status=status, date=substep_date, path=path))
         completed = sum(s['status'] in COMPLETE for s in substeps)
         total = sum(s['status'] != 'unavailable' for s in substeps)
         pending = sum(s['status'] == 'pending' for s in substeps)
         current = case['stage'] == n
         future = n >= 4
-        status = 'completed' if n < case['stage'] else 'current' if current else 'future' if future else 'notStarted'
-        if current and pending:
+        validated = case.get('stageReviews', {}).get(f"{case.get('cycle', 1)}:{n}") == 'validated'
+        status = 'completed' if n < case['stage'] or validated else 'current' if current else 'future' if future else 'notStarted'
+        if status == 'current' and pending:
             status = 'pending'
         # Only dates explicitly recorded for entry/exit are displayed, never inferred from version creation.
         starts = [d['date'] for d in decisions if d.get('to') == n and d.get('kind') in ('advance', 'extend') and d.get('date')]
         ends = [d['date'] for d in decisions if d.get('from') == n and d.get('kind') in ('advance', 'extend') and d.get('date')]
+        start = case['openedAt'] if n == 1 else max(starts, default=None)
+        end = max((value for value in ends if not start or value >= start), default=None)
         checkpoints.append(dict(id=n, title=stage['title'], short=stage['short'], description=stage['description'],
                                 status=status, current=current, future=future,
-                                startedAt=case['openedAt'] if n == 1 else min(starts) if starts else None,
-                                endedAt=max(ends) if ends else None, completedSubsteps=completed, totalSubsteps=total,
+                                startedAt=start, endedAt=end, completedSubsteps=completed, totalSubsteps=total,
                                 pendingCount=pending, documentCount=len({d['documentId'] for d in stage_documents}), substeps=substeps,
                                 events=stage_events, documents=stage_documents))
     achieved_known = any('status' in g for g in data['goals'])
     goals = [dict(id=g['id'], description=g['description'], skill=g['skill'], confirmed=g.get('confirmed', False),
-                  status=g.get('status'), dueDate=g.get('dueDate')) for g in data['goals']]
-    deadlines = [dict(id=a['id'], title=a['title'], date=a['date'], path='/calendar') for a in data['appointments'] if not a.get('completed')]
-    deadlines += [dict(id=t['id'], title=t['title'], date=t['dueDate'], path='/tasks') for t in data['tasks'] if not t.get('completed')]
+                  status=g.get('status'), dueDate=g.get('dueDate'), activities=[
+                      dict(id=plan['id'], title=activities.get(plan['payload'].get('intervention_id'), {}).get('title',
+                           bi('تدخل مبرمج', 'Intervention planifiée')), date=plan['payload']['date'], path=base_path+'?tab=interventions')
+                      for plan in data['plans'] if plan['payload'].get('date') and g['id'] in plan['payload'].get('goal_ids', [])
+                  ]) for g in data['goals']]
+    appointment_stages = {kind: stage for stage, kinds in APPOINTMENT_TYPES.items() for kind in kinds}
+    deadlines = [dict(id=a['id'], title=a['title'], date=a['date'], path='/calendar?appointment='+a['id'],
+                     stage=a.get('stage') or appointment_stages.get(a.get('type')))
+                 for a in data['appointments'] if not a.get('completed')]
+    deadlines += [dict(id=t['id'], title=t['title'], date=t['dueDate'], stage=t.get('stage'), path='/tasks') for t in data['tasks'] if not t.get('completed')]
     deadlines += [dict(id=p['id'], title=bi('تدخل مبرمج', 'Intervention planifiée'), date=p['payload']['date'],
-                       path=base_path+'?tab=interventions') for p in data['plans'] if p['payload'].get('date')]
+                       stage=3, path=base_path+'?tab=interventions') for p in data['plans'] if p['payload'].get('date')]
     deadlines.sort(key=lambda d: d['date'])
     completed_sessions = [s for s in data['sessions'] if s['payload'].get('status') == 'completed']
     metrics = dict(days=max(0, (date.today()-date.fromisoformat(case['openedAt'][:10])).days),
@@ -281,9 +351,13 @@ def read_journey(c, employee, case_id, stage_id=None):
     projection = _project(c, employee, case_id, data)
     audit(c, employee.employee_id, 'journey.stage.read' if stage_id else 'journey.case.read', 'case', case_id, stage=stage_id)
     if stage_id is None:
-        # Stage records are fetched again on opening the details drawer.
+        # Stage records are fetched again on opening the dedicated page.
         projection['checkpoints'] = [{k: v for k, v in s.items() if k not in ('substeps', 'events', 'documents')} for s in projection['checkpoints']]
         projection.update(asdict(ChildJourneyDTO(data['child_code'],case_id,projection['cycle'],projection['checkpoints'])))
+        projection['otherCases'] = [dict(id=r['id'], openedAt=r['payload']['openedAt'],
+            status=r['payload']['status'], cycle=r['payload'].get('cycle', 1)) for r in rows(c, '''SELECT other.id,other.payload
+            FROM cases current_case JOIN cases other ON other.child_id=current_case.child_id
+            WHERE current_case.id=:id AND other.id<>:id ORDER BY other.created_at DESC,other.id''', id=case_id)]
         return ChildPrivacyService(c).project(projection)
     checkpoint = projection['checkpoints'][stage_id-1]
     professional_ids = {e['professionalId'] for e in checkpoint['events'] if e.get('professionalId')}
@@ -291,11 +365,30 @@ def read_journey(c, employee, case_id, stage_id=None):
     professionals = [dict(id=r['id'], name=r['payload']['name'], role=r['payload']['role'])
                      for r in rows(c, 'SELECT id,payload FROM employees WHERE id=ANY(:ids) ORDER BY id', ids=list(professional_ids))]
     forms = []
-    for form_id, definition in data['definitions'].items():
-        if stage_id in definition['payload']['stages'] and data['policy'].can_access_record(
-            dict(id=case_id+'-'+form_id, case_id=case_id, category=definition['category'], sensitivity=3 if definition['category'] == 'psychological' else 1)):
-            forms.append(dict(id=form_id, title=definition['payload']['title'], path=f'/documents/{case_id}/{form_id}'))
+    restricted_forms = []
+    for form_id, definition in sorted(data['definitions'].items()):
+        if stage_id not in definition['payload']['stages']:
+            continue
+        resource = dict(id=case_id+'-'+form_id, case_id=case_id, category=definition['category'],
+                        sensitivity=3 if definition['category'] == 'psychological' else 1)
+        readable = data['policy'].can_access_record(resource)
+        if not readable:
+            if one(c,'SELECT authz.may_request_form_access(:case,:form) AS allowed',
+                   case=case_id,form=form_id)['allowed']:
+                restricted_forms.append(dict(id=form_id, title=definition['payload']['title'], path=f'/documents/{case_id}/{form_id}'))
+            continue
+        versions = [d for d in checkpoint['documents'] if d['formId'] == form_id]
+        latest = max(versions, key=lambda d: d['version'], default=None) if readable else None
+        if not definition['active'] and not latest:
+            continue
+        forms.append(dict(id=form_id, title=definition['payload']['title'], path=f'/documents/{case_id}/{form_id}?fromStage={stage_id}',
+                          canWrite=not checkpoint['future'] and data['case']['status']=='active'
+                            and (definition['active'] or bool(latest and latest['status']=='draft' and latest['professionalId']==employee.employee_id))
+                            and data['policy'].can_access_record(resource,'write'), latest=latest))
     results = [dict(id=r['id'], text=r['payload']['result'], date=r['payload'].get('date', r['created_at'].isoformat()))
                for r in data['records'] if r['payload'].get('stage') == stage_id and isinstance(r['payload'].get('result'), str) and r['payload']['result']]
-    return ChildPrivacyService(c).project(dict(caseId=case_id, checkpoint=checkpoint, professionals=professionals, forms=forms,
-                deadlines=projection['deadlines'], goals=projection['goals'] if stage_id == 3 else [], results=results))
+    return ChildPrivacyService(c).project(dict(caseId=case_id, child_code=data['child_code'], cycle=projection['cycle'],
+                checkpoint=checkpoint, professionals=professionals, forms=forms, restrictedForms=restricted_forms,
+                canReview=_can_review_stage(data['policy'],data['case'],stage_id),
+                deadlines=[d for d in projection['deadlines'] if d['stage'] in (None, stage_id)],
+                goals=projection['goals'] if stage_id >= 3 else [], results=results))

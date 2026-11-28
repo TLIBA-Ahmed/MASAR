@@ -65,9 +65,6 @@
 .journey-story-grid .journey-map-caption {
   font-size: 9px;
 }
-.journey-story-grid .map-sea-label {
-  font-size: 10px;
-}
 .summary-card-rail {
   display: flex;
   flex-direction: column;
@@ -96,7 +93,7 @@
 .journey-summary-card.state-completed {
   border-top-color: #369b80;
 }
-.journey-summary-card.is-current {
+.journey-summary-card.is-current:not(.state-completed) {
   border-top-color: #3679bb;
   background: linear-gradient(160deg, #438bd009, transparent 60%), var(--surface);
 }

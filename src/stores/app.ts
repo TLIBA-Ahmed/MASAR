@@ -1,9 +1,10 @@
 import { create } from 'zustand';
 import type { AppData, SessionContext, Professional, Center, Permission } from '../types';
 import { emptyData } from '../data/empty';
-import { api, ApiError } from '../services/api';
+import { api, ApiError, bindApiSession } from '../services/api';
 import { apiRepository } from '../db/apiRepository';
 import { clearSearchDraft } from '../services/searchDraft';
+import { clearReturnPath } from '../features/authentication/entryContext';
 import type { EntryCentre, WorkplaceSelection } from '../features/authentication/entryContext';
 interface EmployeeView {
   employeeId: string;
@@ -25,9 +26,9 @@ interface AppStore {
   authenticating: boolean;
   centreChoices: EntryCentre[];
   initialize: () => Promise<void>;
-  signIn: (id: string, workplace?: WorkplaceSelection) => Promise<void>;
+  signIn: (id: string, workplace: WorkplaceSelection, accessCode: string) => Promise<void>;
   selectCentre: (workplace: WorkplaceSelection) => Promise<void>;
-  signOut: () => void;
+  signOut: () => Promise<void>;
   refresh: () => Promise<void>;
   mutate: <T>(fn: (data: AppData, session: SessionContext) => T) => Promise<T>;
   reset: () => Promise<void>;
@@ -81,6 +82,8 @@ let initializing: Promise<void> | undefined;
 let queue: Promise<unknown> = Promise.resolve();
 let generation = 0;
 let refreshing: Promise<void> | undefined;
+let endingSession: Promise<unknown> | undefined;
+const signedOut = () => ({ session: null, centreChoices: [], data: emptyData() });
 export const useAppStore = create<AppStore>((set, get) => ({
   data: emptyData(),
   session: null,
@@ -112,9 +115,11 @@ export const useAppStore = create<AppStore>((set, get) => ({
         });
         try {
           const me = await api<EmployeeView>('/me');
+          bindApiSession(me.sessionId);
           const data = await apiRepository.load();
           set({ data, session: sessionView(me, data), centreChoices: me.centres });
         } catch (error) {
+          bindApiSession(null);
           if (!(error instanceof ApiError && error.status === 401)) throw error;
         }
         set({ ready: true, storage: 'saved', error: null });
@@ -124,7 +129,9 @@ export const useAppStore = create<AppStore>((set, get) => ({
     })();
     return initializing;
   },
-  signIn: async (id, workplace) => {
+  signIn: async (id, workplace, accessCode) => {
+    await endingSession;
+    if (get().session || get().authenticating) throw new ApiError(409, 'ACTIVE_SESSION');
     clearSearchDraft();
     const version = ++generation;
     set({
@@ -139,12 +146,14 @@ export const useAppStore = create<AppStore>((set, get) => ({
       revision: get().revision + 1,
     });
     try {
-      await api('/auth/demo/login', {
+      const login = await api<{ sessionId: string }>('/auth/demo/login', {
         employee_id: id,
-        ...(workplace
-          ? { governorate_id: workplace.governorateId, centre_id: workplace.centreId }
-          : {}),
+        access_code: accessCode,
+        governorate_id: workplace.governorateId,
+        centre_id: workplace.centreId,
       });
+      if (version !== generation) return;
+      bindApiSession(login.sessionId);
       const me = await api<EmployeeView>('/me');
       const data = await apiRepository.load();
       if (version === generation)
@@ -157,8 +166,10 @@ export const useAppStore = create<AppStore>((set, get) => ({
           error: null,
         });
     } catch (error) {
-      if (version === generation)
+      if (version === generation) {
+        bindApiSession(null);
         set({ authenticating: false, storage: 'error', error: String(error) });
+      }
       throw error;
     }
   },
@@ -181,19 +192,24 @@ export const useAppStore = create<AppStore>((set, get) => ({
         error: null,
       });
   },
-  signOut: () => {
+  signOut: async () => {
+    if (endingSession) return void (await endingSession);
     clearSearchDraft();
+    clearReturnPath();
     ++generation;
     set({
-      authenticating: false,
-      session: null,
-      centreChoices: [],
-      data: {
-        ...emptyData(),
-      },
+      ...signedOut(),
+      authenticating: true,
       revision: get().revision + 1,
     });
-    void api('/auth/logout').catch(() => undefined);
+    endingSession = api('/auth/logout', {}).catch(() => undefined);
+    bindApiSession(null);
+    try {
+      await endingSession;
+    } finally {
+      endingSession = undefined;
+      set({ authenticating: false });
+    }
   },
   refresh: () => {
     if (refreshing) return refreshing;
@@ -212,8 +228,13 @@ export const useAppStore = create<AppStore>((set, get) => ({
             error: null,
           });
       } catch (error) {
-        if (error instanceof ApiError && error.status === 401) get().signOut();
-        else set({ error: String(error), storage: 'error' });
+        if (version !== generation) return;
+        if (error instanceof ApiError && error.status === 401) {
+          clearSearchDraft();
+          ++generation;
+          bindApiSession(null);
+          set({ ...signedOut(), revision: get().revision + 1 });
+        } else set({ error: String(error), storage: 'error' });
       }
     })().finally(() => {
       refreshing = undefined;

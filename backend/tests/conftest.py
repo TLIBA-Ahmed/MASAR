@@ -40,7 +40,12 @@ def client():
         yield c
 
 def login(client,employee='p3'):
-    response=client.post('/api/v1/auth/demo/login',json={'employee_id':employee})
+    from backend.identity import DEMO_ACCESS_CODE
+    if client.cookies.get('masar_session'):
+        logged_out=client.post('/api/v1/auth/logout')
+        assert logged_out.status_code==200,logged_out.text
+        client.headers['X-Masar-CSRF']=logged_out.json()['csrf_token']
+    response=client.post('/api/v1/auth/demo/login',json={'employee_id':employee,'access_code':DEMO_ACCESS_CODE})
     assert response.status_code==200,response.text
     client.headers['X-Masar-CSRF']=response.json()['csrf_token']
     return client

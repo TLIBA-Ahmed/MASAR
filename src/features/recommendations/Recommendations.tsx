@@ -5,8 +5,12 @@ import { useWorkspace } from '../../hooks/useWorkspace';
 import { useLocale } from '../../i18n';
 import { api } from '../../services/api';
 import { aiMessage } from '../../services/aiMessages';
-import { materialLabels } from '../../config/workflow';
+import { materialLabels, stages } from '../../config/workflow';
 import { centralRecommendationEngine } from '../../services/recommendations';
+import {
+  StageRecommendationCards,
+  useStageRecommendations,
+} from './StageContextualRecommendations';
 import type { AssignedGroup } from '../assigned-children/AssignedChildren';
 import {
   Badge,
@@ -19,7 +23,12 @@ import {
   Panel,
   useToast,
 } from '../../components/ui';
-import type { Recommendation, RecommendationContext, RecommendationConstraints } from '../../types';
+import type {
+  Recommendation,
+  RecommendationContext,
+  RecommendationConstraints,
+  Stage,
+} from '../../types';
 interface Generated {
   status: string;
   recommendations: Recommendation[];
@@ -31,10 +40,19 @@ export function Recommendations() {
   const { l, b, t } = useLocale();
   const [params, setParams] = useSearchParams();
   const [choice, setChoice] = useState(params.get('case') ?? 'CDIS-024');
-  const caseId = data.cases.some((c) => c.id === choice) ? choice : (data.cases[0]?.id ?? '');
-  const contexts = data.backend?.templates[caseId] ?? [];
+  const requestedCase = params.get('case') ?? choice;
+  const caseId = data.cases.some((c) => c.id === requestedCase)
+    ? requestedCase
+    : params.has('case')
+      ? ''
+      : (data.cases[0]?.id ?? '');
+  const stage = stages.find((item) => String(item.id) === params.get('stage'))?.id ?? null;
+  const stageState = useStageRecommendations(caseId, stage);
+  const contexts = (data.backend?.templates[caseId] ?? []).filter(
+    (item) => !stage || stageState.data?.contextIds.includes(item.contextId),
+  );
   const context = contexts.find((c) => c.contextId === params.get('context'));
-  const key = `${session?.sessionId}:${data.backend?.fingerprint}:${caseId}:${data.cases.find((c) => c.id === caseId)?.roadmapVersion}:${context?.contextId ?? ''}:${params.get('activity')}:${params.get('workshop')}`;
+  const key = `${session?.sessionId}:${data.backend?.fingerprint}:${caseId}:${data.cases.find((c) => c.id === caseId)?.roadmapVersion}:${stage}:${context?.contextId ?? ''}:${params.get('activity')}:${params.get('resource')}:${params.get('workshop')}`;
   return (
     <>
       <PageHeading
@@ -52,28 +70,60 @@ export function Recommendations() {
             value={caseId}
             onChange={(e) => {
               setChoice(e.target.value);
-              setParams({ case: e.target.value });
+              setParams({ case: e.target.value, ...(stage ? { stage: String(stage) } : {}) });
             }}
           >
-            {data.cases.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.id} — {b(data.children.find((ch) => ch.id === c.childId)!.name)}
-              </option>
-            ))}
+            {!caseId && <option value="">{l('اختر ملفاً', 'Choisir un dossier')}</option>}
+            {data.cases.map((c) => {
+              const child = data.children.find((item) => item.id === c.childId);
+              return (
+                <option key={c.id} value={c.id}>
+                  {child?.child_code ?? c.id}
+                </option>
+              );
+            })}
           </select>
         </Field>
-        <Link className="button secondary" to={`/cases/${caseId}?tab=project`}>
-          <Target size={16} />
-          {l('مراجعة الأهداف والخطة', 'Revoir les objectifs et le plan')}
-        </Link>
+        {caseId && (
+          <>
+            <Field label={l('المرحلة', 'Étape')}>
+              <select
+                value={stage ?? ''}
+                onChange={(e) =>
+                  setParams({ case: caseId, ...(e.target.value ? { stage: e.target.value } : {}) })
+                }
+              >
+                <option value="">{l('كل السياقات', 'Tous les contextes')}</option>
+                {stages.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {b(item.title)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Link className="button secondary" to={`/cases/${caseId}?tab=project`}>
+              <Target size={16} />
+              {l('مراجعة الأهداف والخطة', 'Revoir les objectifs et le plan')}
+            </Link>
+          </>
+        )}
       </div>
+      {stage && caseId && (
+        <StageRecommendationCards {...stageState} caseId={caseId} stage={stage} compact={false} />
+      )}
       <div className="studio-contexts">
         {contexts.map((c) => (
           <button
             aria-label={l(c.labelAr, c.labelFr)}
             className={`studio-context ${context?.contextId === c.contextId ? 'active' : ''}`}
             key={c.contextId}
-            onClick={() => setParams({ case: caseId, context: c.contextId })}
+            onClick={() =>
+              setParams({
+                case: caseId,
+                context: c.contextId,
+                ...(stage ? { stage: String(stage) } : {}),
+              })
+            }
             aria-pressed={context?.contextId === c.contextId}
           >
             <strong>{l(c.labelAr, c.labelFr)}</strong>
@@ -81,7 +131,7 @@ export function Recommendations() {
           </button>
         ))}
       </div>
-      {!contexts.length ? (
+      {!contexts.length && stage ? null : !contexts.length ? (
         <Empty
           title={l(
             'لا توجد سياقات متاحة لهذا التكليف',
@@ -99,25 +149,31 @@ export function Recommendations() {
           />
         </Panel>
       ) : (
-        <RecommendationStudio key={key} context={context} caseId={caseId} />
+        <RecommendationStudio key={key} context={context} caseId={caseId} stage={stage} />
       )}
     </>
   );
 }
-function RecommendationStudio({
+export function RecommendationStudio({
   context,
   caseId,
+  stage,
+  selectionParams,
 }: {
   context: RecommendationContext;
   caseId: string;
+  stage: Stage | null;
+  selectionParams?: URLSearchParams;
 }) {
   const { data, session, refresh } = useWorkspace();
   const { l, b, t, lang } = useLocale();
   const toast = useToast();
   const c = data.cases.find((c) => c.id === caseId)!;
-  const [params] = useSearchParams();
+  const [routeParams] = useSearchParams();
+  const params = selectionParams ?? routeParams;
   const [groups, setGroups] = useState<AssignedGroup[]>([]),
     [groupId, setGroup] = useState('');
+  const resource = data.resources.find((item) => item.id === params.get('resource'));
   const [activityId, setActivity] = useState(
     data.activities.some((a) => a.id === params.get('activity')) ? params.get('activity')! : '',
   );
@@ -162,6 +218,7 @@ function RecommendationStudio({
     workshop,
     groupId,
     activityId,
+    resource?.id,
     constraints,
     request,
     additional,
@@ -180,12 +237,13 @@ function RecommendationStudio({
       const result = await centralRecommendationEngine.generate({
         caseId,
         contextId: context.contextId,
+        ...(stage ? { stageId: stage } : {}),
         language: lang,
         goalIds,
         ...(project ? { projectId: project } : {}),
         ...(workshop ? { workshopId: workshop } : {}),
         ...(groupId ? { groupId } : {}),
-        ...(activityId ? { activityId } : {}),
+        ...(activityId || resource ? { activityId: activityId || resource?.id } : {}),
         constraints,
         request,
         additionalConstraints: additional,
@@ -306,7 +364,12 @@ function RecommendationStudio({
               </select>
             </Field>
           )}
-          {fields.includes('maxDuration') && (
+          {resource && (
+            <p className="small">
+              {l('المورد', 'Ressource')} · {b(resource.title)}
+            </p>
+          )}
+          {!resource && fields.includes('maxDuration') && (
             <Field label={l('نشاط محدد، اختياري', 'Activité précise, facultative')}>
               <select value={activityId} onChange={(e) => setActivity(e.target.value)}>
                 <option value="">

@@ -3,9 +3,9 @@ import { api } from '../../services/api';
 import { useAppStore } from '../../stores/app';
 
 /** A disposable API projection. A scope/session change immediately hides old data. */
-export function useJourneyResource<T>(path: string | null) {
+export function useJourneyResource<T>(path: string | null, searchBody?: string) {
   const { session, revision, data } = useAppStore();
-  const key = `${session?.sessionId}:${data.backend?.fingerprint}:${path}`;
+  const key = `${session?.sessionId}:${data.backend?.fingerprint}:${path}:${searchBody ?? ''}`;
   const [result, setResult] = useState<{ key: string; data: T | null; error: boolean }>();
   const [retryCount, setRetryCount] = useState(0);
   useEffect(() => {
@@ -18,7 +18,7 @@ export function useJourneyResource<T>(path: string | null) {
       pending = true;
       controller = new AbortController();
       try {
-        const value = await api<T>(path, undefined, { signal: controller.signal });
+        const value = await api<T>(path, searchBody ? JSON.parse(searchBody) : undefined, { signal: controller.signal });
         if (!stopped) setResult({ key, data: value, error: false });
       } catch {
         if (!stopped) setResult({ key, data: null, error: true });
@@ -38,7 +38,7 @@ export function useJourneyResource<T>(path: string | null) {
       window.clearInterval(timer);
       window.removeEventListener('focus', focus);
     };
-  }, [path, key, revision, retryCount, session]);
+  }, [path, key, searchBody, revision, retryCount, session]);
   return {
     data: path && result?.key === key ? result.data : null,
     error: Boolean(path && result?.key === key && result.error),

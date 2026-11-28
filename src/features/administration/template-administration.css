@@ -1,0 +1,36 @@
+.admin-template-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.admin-template-layout {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.admin-template-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  align-items: end;
+  gap: 0.7rem;
+  margin-block-end: 0.5rem;
+}
+
+.admin-template-group {
+  min-inline-size: 0;
+  padding: 0.7rem;
+  border: 1px solid var(--border, #cad9d7);
+  border-radius: 0.55rem;
+}
+
+.admin-template-group > summary {
+  margin-block-end: 0.45rem;
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.admin-template-group .admin-template-layout {
+  margin-block-start: 0.7rem;
+}

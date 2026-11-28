@@ -77,6 +77,18 @@ export function RequireCaseAccess() {
     return <p role="status">{l('التحقق من صلاحية الوصول…', 'Vérification de l’accès…')}</p>;
   return <Outlet />;
 }
+
+export function SessionExit() {
+  const { state } = useLocation();
+  const { t } = useLocale();
+  const navigate = useNavigate();
+  const signOut = useAppStore((store) => store.signOut);
+  const requested = state?.intent === 'sign-out';
+  useEffect(() => {
+    if (requested) void signOut().finally(() => navigate('/', { replace: true }));
+  }, [navigate, requested, signOut]);
+  return requested ? <p role="status">{t('loading')}</p> : <Navigate to="/child-journey" replace />;
+}
 export function SessionCentrePicker() {
   const { l, b, lang } = useLocale();
   const { centreChoices, session, selectCentre, signOut } = useAppStore();
@@ -161,7 +173,7 @@ export function SessionCentrePicker() {
           type="button"
           className="welcome-demo-shortcut"
           onClick={() => {
-            signOut();
+            void signOut();
             navigate('/', { replace: true });
           }}
         >

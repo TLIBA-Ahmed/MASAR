@@ -1,5 +1,91 @@
 # État de la migration Full Stack
 
+## Navigation centrée sur le parcours — 28 novembre 2026
+
+Le dossier central s’ouvre directement depuis la recherche enfant et groupe. Le dossier contient la route 3D horizontale, le mode Perspective existant, le repli SVG et l’historique des autres dossiers et cycles. Les repères ouvrent des pages dédiées. Les pages réunissent les synthèses sourcées, les formulaires, les objectifs, les suggestions, les échéances et le contexte de présence et de groupe. L’étape 1 ouvre le formulaire de création canonique. Le profil ouvre le Tableau de bord, le Calendrier, les Tâches et les modules autorisés.
+
+`TunisiaMap3D`, `TunisiaScene`, les cartes de synthèse, le formulaire d’inscription, le Calendrier et le moteur central de recommandations sont réutilisés. Le panneau d’étape et la page intermédiaire disparaissent du flux principal. La vue Perspective et les anciennes URL sont disponibles. Le thème clair utilise les tokens existants avec un contraste renforcé pour les textes secondaires. Aucun écran d’aide actif ni vidéo d’aide arabe n’a été identifié.
+
+Les routes `/child-journey/stages/:stageId`, `/cases/:caseId/stages/:stageId` et `/administration/cases/:childCode` complètent les vues existantes. PostgreSQL conserve les validations et réouvertures motivées de l’étape courante du cycle. La migration additive `028_admin_journey_cases` a préservé 43 enfants, 43 dossiers et les 97 empreintes de versions documentaires sur la base de démonstration. Les transitions institutionnelles et les exigences de validation restent documentées dans [QUESTIONS_TO_VALIDATE.md](QUESTIONS_TO_VALIDATE.md).
+
+Le lint, les 76 tests frontend et le build passent. Les 142 tests de la suite backend et les 20 tests ciblés de navigation, recommandations, synthèses et demandes d’accès passent sur des bases PostgreSQL isolées. La dernière vérification ciblée de la recherche et de la validation a également passé après ajout du contrôle transactionnel. En mode local, une génération de synthèse par l’API a renvoyé `generation_method=ai` avec 13 références sur un dossier de démonstration. Vite signale deux bundles au-dessus de son seuil indicatif de 500 kB.
+
+Playwright a validé 24 scénarios dans l’exécution complète. Le scénario de sauvegarde du brouillon et de refus du formulaire clinique a réussi en reprise ciblée après un délai de chargement. Le scénario du Browser a réussi avec l’index disponible sur l’aperçu local. Les six scénarios de navigation du parcours ont passé ensemble, avec le repère vert après rechargement et le contrôle des anciennes routes. Le rendu 3D et 2D a été inspecté sur ordinateur, tablette et mobile. La page d’étape a également été inspectée sur l’aperçu local en français et en arabe.
+
+Les documents de conception et d’audit sont récapitulés dans [JOURNEY_CENTRIC_NAVIGATION.md](JOURNEY_CENTRIC_NAVIGATION.md).
+
+## Parcours en perspective
+
+Une route bleu nuit se rétrécit jusqu’à l’horizon et relie les cinq repères dans leur ordre de visite. Le tracé, sa largeur et les positions des étapes sont partagés entre la 3D et la 2D. Le fond neutre s’adapte aux thèmes clair et sombre.
+
+Quatre vérifications Playwright couvrent les vues 3D et 2D, la navigation mobile et clavier, le sens de la progression et la boucle historique. Les 22 tests ciblés du parcours et de la confidentialité passent.
+
+## Première version du parcours en lacets
+
+La route alterne cinq virages à droite et à gauche, avec des voies horizontales superposées. Les versions 3D et 2D partagent le même tracé. Le numéro et le libellé de chaque étape apparaissent à l’intérieur de son virage, dans la palette MASAR. Une texture végétale locale adoucit le fond du parcours dans les thèmes clair et sombre.
+
+Quatre scénarios Playwright vérifient le mode 3D, le repli 2D au clavier sur mobile, le passage français-arabe et la boucle de prolongation historique. Les 22 tests backend ciblés du parcours et de la confidentialité passent.
+
+## Noms dans le parcours professionnel
+
+Dans « Enfants dans votre périmètre », les éducateurs, psychologues et travailleurs sociaux voient le prénom et le nom des enfants dont ils peuvent consulter l’identité. Chaque ligne demande le nom via `GET /cases/{id}/identity?view=display`. Le code s’affiche lorsque le serveur ne fournit pas de nom. La liste et les compteurs continuent d’utiliser la projection pseudonymisée du parcours.
+
+Validation de cet incrément avec le lint, la compilation, 76 tests frontend, 22 tests backend ciblés et cinq scénarios Playwright. Les scénarios contrôlent les trois profils professionnels, la bascule en arabe et l’affichage par code lorsque le profil ne dispose pas du droit sur l’identité.
+
+## Première version de la route symbolique du parcours
+
+Le parcours authentifié présente une route sinueuse sombre, une ligne centrale discontinue et cinq repères numérotés dont la couleur et le pictogramme indiquent l’état de l’étape. Le tracé est horizontal sur les surfaces larges et vertical sur les surfaces étroites. Le mode 3D et le repli SVG 2D partagent la géométrie et les points d’étape. La sélection au clavier ou à la souris ouvre le détail d’une étape ou filtre la liste des dossiers, selon la vue. Une boucle signale les prolongations historiques documentées du cycle 4 → 3.
+
+Le lint, la compilation, 76 tests frontend et 142 tests backend passent. Sept scénarios Playwright en mode démo couvrent notamment la rotation 3D, le repli 2D, les cinq repères sur mobile, le passage français/arabe, les prolongations historiques et les accès aux sources et à l’identité.
+
+## Parcours et administration — 28 novembre 2026
+
+L’accueil authentifié est le parcours interactif. Les cinq étapes sont accessibles en 3D et en 2D. La recherche globale est centrée dans la barre de navigation supérieure et se déplie depuis l’icône sur mobile. Le menu du profil ouvre les espaces existants. Les professionnels habilités peuvent ouvrir l’affichage explicite du nom, inscrire un enfant, consulter les groupes et les présences et accéder au moteur central de recommandations par étape.
+
+Les rôles administratifs régionaux et nationaux ont un registre par code, des comptes et groupes gérables, des modèles versionnés, des agrégats et des rapports PDF. Les codes RRSSNNNN sont attribués par séquences transactionnelles. Les demandes de consultation documentaire non confidentielle sont distinctes des droits d’écriture et d’export. Voir [ADMINISTRATION_MODULE.md](ADMINISTRATION_MODULE.md) et [AUTHORIZATION_POLICY.md](AUTHORIZATION_POLICY.md).
+
+La migration isolée de 021 à 027 a préservé 40 enfants, 40 dossiers et 97 versions de documents. Quarante alias de codes ont été conservés. Le rendu des rapports français et arabes a été inspecté. Les étapes 4 et 5 restent futures pour l’exécution des décisions, avec lecture des éléments historiques autorisés.
+
+Validation finale de l’incrément : lint, **75 tests frontend**, build, **142 tests backend** sur PostgreSQL isolé, puis **13 tests backend ciblés** après le resserrement de l’accès au détail d’identité. **18 scénarios Playwright ciblés** couvrent l’entrée, la 3D et la 2D, les parcours historiques, les profils, l’administration, les PDF dans les deux langues, la recherche et les formulaires F16–F22. L’inférence CPU réelle est à rejouer pour cet incrément. Les contrôles navigateur utilisent le mode démo.
+
+Le placement de la recherche dans la barre supérieure est vérifié en français et en arabe à 1440 px, à 1024 et 840 px sur tablette et à 390 px sur mobile. Les scénarios de recherche professionnelle et administrative passent.
+
+Le menu Espaces de travail regroupe activités, ateliers et présences. Le catalogue Formulaires et documents propose les filtres entretiens, évaluations et projets. Les accès historiques au parcours et les liens du Forum restent disponibles depuis leurs écrans de référence.
+
+L’instance locale a été migrée jusqu’à `027_child_code_correction`. Les 43 enfants, les 43 dossiers existants et les empreintes JSON des 97 versions documentaires retenues ont été vérifiés après migration. La sauvegarde antérieure a été restaurée sur une seconde base isolée avec les mêmes effectifs. Les règles institutionnelles, le choix de contexte pour les comptes mixtes et le circuit des justificatifs de présence sont à valider.
+
+## Incrément local — logo institutionnel transparent (27 novembre 2026)
+
+Le PNG fourni est utilisé sur l’accueil, la sélection du centre, la connexion et la navigation latérale. Le composant cadre les marges transparentes et utilise un fond clair sur les surfaces sombres pour la lisibilité. Les textes alternatifs en arabe et en français accompagnent le logo.
+
+Le lint, les 71 tests frontend, le build et les 18 tests backend de l’entrée géographique passent. Huit vérifications dans le navigateur couvrent l’accueil, la connexion et la navigation sur ordinateur et mobile. Le fichier servi et celui du build ont la même empreinte SHA256 que le PNG source.
+
+## Incrément local — code de démonstration partagé (27 novembre 2026)
+
+Les profils fictifs éligibles utilisent le code `1234` en mode `IDENTITY_MODE=demo`. Le serveur vérifie le compte actif, le centre, le gouvernorat et les affectations avant de créer la session du profil sélectionné. Le changement de profil passe par la déconnexion.
+
+Le lint, les 71 tests frontend, le build, le scénario Playwright de connexion depuis l’accueil et les 126 tests backend sur PostgreSQL isolé passent. Sur l’instance locale, les six profils fictifs ont ouvert une session avec `1234`, et un code incorrect a été refusé.
+
+## Incrément local — confidentialité des comptes (27 novembre 2026)
+
+Équipe professionnelle affiche le compte connecté et un annuaire du centre en lecture seule (noms et rôles). Aucun accès aux coordonnées, disponibilités ou données de compte des collègues par la projection générale. Le sélecteur de la barre supérieure et le bouton de reprise de l’identité d’un collègue sont supprimés. Cet incrément avait introduit un code individuel de démonstration. Le serveur refuse toute nouvelle connexion tant qu’une session est active. La déconnexion révoque cette session. Les anciennes sessions sans code sont écartées. Les limites de la démonstration sont décrites dans `AUTHENTICATION_FLOW.md`. e-Houwiya reste déconnecté.
+
+Validation finale : lint, build, **71 tests frontend** et **126 tests backend** sur PostgreSQL isolé. En Playwright, quatre scénarios sont passés lors du premier passage. Les deux reprises de session sont à rejouer après la correction de la déconnexion : cette correction est couverte par un test d’intégration frontend, mais le moteur Docker/WSL ne répond plus pour relancer les scénarios de bout en bout. Aucun service utilisateur n’a été redémarré.
+
+## Incrément local — retrait de Paramètres (26 novembre 2026)
+
+La page Paramètres et ses entrées de navigation sont retirées. Un ancien lien `/settings` ne mène plus à cette page. Le choix de langue et le thème restent dans la barre supérieure ; le pied de page rappelle que les données sont synthétiques. Le diagnostic des services locaux reste disponible via `scripts/status-local.py`. Aucun réglage serveur, droit d’accès ou export API n’est modifié.
+
+Validation : lint, build, 70 tests frontend, 27 tests backend ciblés et un scénario Playwright sur le retrait de la page et le maintien des commandes de langue et de thème.
+
+## Incrément local — documents CDIS (26 novembre 2026)
+
+Intégration sélective du brouillon PR #1, sans fusion ni déploiement. Les 23 pièces locales sont inventoriées dans `CDIS_NEW_DOCUMENTS_AUDIT.md`. Le catalogue bilingue et le registre PostgreSQL ajoutent F16–F22 sans remplacer F01–F15 ni leurs données. `backend.bootstrap` applique la migration 021 et ajoute les définitions manquantes sur une base de démonstration déjà peuplée.
+
+Le moteur existant fournit la saisie, les tableaux répétables, les brouillons et l’historique. L’ouverture de l’éditeur et de ses versions est recontrôlée côté serveur. F18–F22 requièrent un psychologue avec affectation et scopes actifs et ne sont pas indexés ni transmis aux synthèses de parcours. Le projet de vie ne déclenche aucune action officielle ; les recommandations continuent à utiliser les objectifs confirmés. Les adaptations et validations terrain restantes sont listées dans `QUESTIONS_TO_VALIDATE.md`.
+
+Validation : `npm run lint`, **70 tests frontend**, `npm run build`, **124 tests backend** sur PostgreSQL isolé et **5 tests Playwright ciblés** (deux CDIS, deux parcours historiques, un dossier et confidentialité). Le seed régénéré a été comparé structurellement à la version initiale : seules les sept définitions ont été ajoutées. Compose permet de choisir un autre port PostgreSQL local quand 55432 est indisponible sous Windows. Le build émet un avertissement non bloquant sur la taille de certains fichiers JavaScript.
+
 ## Incrément — dépôt GitHub privé (17 novembre 2026)
 
 Le projet est initialisé sur la branche `main` et relié au dépôt privé `TLIBA-Ahmed/masar-social-care`, à la demande de l'utilisateur. Les sources frontend/backend, migrations, configurations d'exemple, tests, documentation et les 46 références originales sont versionnés. Les exclusions existantes conservent `.env`, les bases et documents privés locaux, caches, dépendances, sorties de build et artefacts de modèles hors du dépôt ; seul le registre des modèles est inclus. Le contrôle des fichiers préparés ne détecte ni valeur secrète de l'environnement local ni jeton ou clé correspondant aux motifs recherchés. Les références sont conservées octet pour octet, avec contrôle SHA256 local. Aucun déploiement externe.

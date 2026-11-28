@@ -1,30 +1,23 @@
-import { useEffect, useState } from 'react';
-import { setSearchDraft } from '../../services/searchDraft';
+import { Fragment, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity,
   Bell,
   BookOpen,
   CalendarDays,
-  CheckCheck,
   ChevronDown,
-  ChevronsLeft,
-  FileCheck2,
   FileStack,
   FolderHeart,
   LayoutDashboard,
   ListTodo,
   LogOut,
-  Menu,
   MessageCircle,
-  Moon,
   Search,
-  Settings2,
   ShieldCheck,
   Sparkles,
-  Sun,
   Users,
   Waypoints,
+  X,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useLocale } from '../../i18n';
@@ -33,59 +26,28 @@ import { Avatar, Button, IconButton, Modal } from '../ui';
 import { brand } from '../../config/brand';
 import { InstitutionalLogo } from './InstitutionalLogo';
 import { GlobalSearch } from '../search/GlobalSearch';
+import { AdministrativeSearch } from '../search/AdministrativeSearch';
 import { accessPolicyService } from '../../services/accessPolicy';
 import { features } from '../../config/features';
-const groups: { label?: [string, string]; items: [string, string, LucideIcon][] }[] = [
-  {
-    label: ['مساحة العمل', 'Espace de travail'],
-    items: [
-      ['assignedChildren', '/assigned-children', Users],
-      ['childJourney', '/child-journey', Waypoints],
-      ['search', '/search', Search],
-      ['recommendations', '/recommendations', Sparkles],
-      ...(features.professionalNetwork
-        ? [['network', '/network', MessageCircle] as [string, string, LucideIcon]]
-        : []),
-    ],
-  },
-  {
-    label: ['الملفات والمتابعة', 'Dossiers et suivi'],
-    items: [
-      ['dashboard', '/dashboard', LayoutDashboard],
-      ['cases', '/cases', FolderHeart],
-      ['journey', '/journey', Waypoints],
-      ['tasks', '/tasks', ListTodo],
-      ['calendar', '/calendar', CalendarDays],
-    ],
-  },
-  {
-    label: ['المرافقة والمتابعة', 'Accompagnement'],
-    items: [
-      ['interviews', '/interviews', MessageCircle],
-      ['assessments', '/assessments', FileCheck2],
-      ['projects', '/projects', FileStack],
-      ['interventions', '/interventions', Activity],
-      ['sessions', '/sessions', Users],
-      ['attendance', '/attendance', CheckCheck],
-    ],
-  },
-  {
-    label: ['القيادة والوثائق', 'Pilotage et documentation'],
-    items: [
-      ['documents', '/documents', FileStack],
-      ['library', '/library', BookOpen],
-      ['supervision', '/supervision', ShieldCheck],
-      ['reports', '/reports', Activity],
-      ['professionals', '/professionals', Users],
-      ['settings', '/settings', Settings2],
-    ],
-  },
-];
-// Retain page titles and quick navigation for modules accessed outside the sidebar.
-const additionalDestinations: [string, string, LucideIcon][] = [
+import { api } from '../../services/api';
+import './journey-shell.css';
+import { WorkspaceBack } from './WorkspaceBack';
+
+const destinations: [string, string, LucideIcon][] = [
+  ['childJourney', '/child-journey', Waypoints],
+  ['assignedChildren', '/assigned-children', Users],
   ['search', '/search', Search],
+  ['recommendations', '/recommendations', Sparkles],
   ['library', '/library', BookOpen],
+  ['cases', '/cases', FolderHeart],
+  ['interventions', '/interventions', Activity],
+  ['sessionsWorkspace', '/sessions', Users],
+  ['documents', '/documents', FileStack],
+  ['supervision', '/supervision', ShieldCheck],
+  ['reports', '/reports', Activity],
+  ['professionals', '/professionals', Users],
 ];
+
 export function LanguageSwitch() {
   const { lang, setLanguage } = useLocale();
   return (
@@ -100,227 +62,252 @@ export function LanguageSwitch() {
     </div>
   );
 }
+
 export function Shell() {
   const { l, t, b } = useLocale();
-  const { session, data, storage, signIn, signOut, retry } = useAppStore();
+  const { session, data, storage, retry } = useAppStore();
   const accessKey = accessPolicyService.contextKey(data, session);
-  const [collapsed, setCollapsed] = useState(false),
-    [mobile, setMobile] = useState(false),
-    [command, setCommand] = useState(false),
-    [query, setQuery] = useState(''),
-    [notifications, setNotifications] = useState(false),
-    [theme, setTheme] = useState(localStorage.getItem('masar.theme') ?? 'light');
-  const [expanded, setExpanded] = useState<Record<number, boolean>>({
-    0: true,
-    1: false,
-    2: false,
-    3: false,
-  });
-  const location = useLocation(),
-    navigate = useNavigate();
-  const p = data.professionals.find((p) => p.id === session?.professionalId)!;
-  const center = data.centers.find((c) => c.id === session?.centerId)!;
-  const items = [...groups.flatMap((g) => g.items), ...additionalDestinations];
-  const active = items.find((item) => location.pathname.startsWith(item[1]))?.[0] ?? 'dashboard';
+  const [mobileSearch, setMobileSearch] = useState(false);
+  const [command, setCommand] = useState(false);
+  const [query, setQuery] = useState('');
+  const [popover, setPopover] = useState<'profile' | 'notifications' | null>(null);
+  const [reviewNotice, setReviewNotice] = useState<{ accessKey: string; count: number }>();
+  const searchContainer = useRef<HTMLDivElement>(null);
+  const controls = useRef<HTMLDivElement>(null);
+  const profile = useRef<HTMLButtonElement>(null);
+  const profileMenu = useRef<HTMLElement>(null);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const professional = data.professionals.find((p) => p.id === session?.professionalId);
+  const formEditor = /^\/documents\/[^/]+\/F\d+$/.test(location.pathname);
+  const outletKey = formEditor ? `${session?.sessionId}:${session?.centerId}:${session?.role}` : accessKey;
+  const centre = data.centers.find((c) => c.id === session?.centerId);
+  const canAdminister = Boolean(session?.capabilities?.includes('platform.admin.read'));
+  const canRequestAccess = Boolean(session?.capabilities?.includes('form.access.request'));
+  const reviews = reviewNotice?.accessKey === accessKey ? reviewNotice.count : 0;
+  const tasks = accessPolicyService
+    .authorizedData(data, session)
+    .tasks.filter((task) => !task.completed && task.professionalId === professional?.id)
+    .slice(0, 4);
+  const name = professional ? b(professional.name) : '';
+  const search = query.trim().toLowerCase();
+  const matchingDestinations = destinations.filter(([key]) => t(key).toLowerCase().includes(search));
+
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    localStorage.setItem('masar.theme', theme);
-  }, [theme]);
+    if (!canRequestAccess) return;
+    const controller = new AbortController();
+    const update = () => {
+      void api<{ pending_review: number }>('/form-access-requests', undefined, { signal: controller.signal }).then(
+        ({ pending_review }) => setReviewNotice({ accessKey, count: pending_review }),
+        () => { if (!controller.signal.aborted) setReviewNotice({ accessKey, count: 0 }); },
+      );
+    };
+    update();
+    const interval = window.setInterval(update, 20_000);
+    return () => { controller.abort(); window.clearInterval(interval); };
+  }, [accessKey, canRequestAccess, location.pathname]);
   useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setCommand((v) => !v);
+    const handler = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        if (profileMenu.current?.contains(document.activeElement)) profile.current?.focus();
+        setPopover(null);
+      }
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return;
+      event.preventDefault();
+      if (event.shiftKey) setCommand((value) => !value);
+      else if (window.innerWidth < 840) {
+        setMobileSearch(true);
+      } else {
+        searchContainer.current?.querySelector('input')?.focus();
       }
     };
+    const outside = (event: PointerEvent) => {
+      if (!controls.current?.contains(event.target as Node)) setPopover(null);
+    };
     window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
+    window.addEventListener('pointerdown', outside);
+    return () => {
+      window.removeEventListener('keydown', handler);
+      window.removeEventListener('pointerdown', outside);
+    };
   }, []);
+  useEffect(() => {
+    if (mobileSearch) searchContainer.current?.querySelector('input')?.focus();
+  }, [mobileSearch]);
+  useEffect(() => {
+    setMobileSearch(false);
+  }, [location.pathname]);
+
   const go = (path: string) => {
     setCommand(false);
     setQuery('');
     navigate(path);
   };
   return (
-    <div className={`app-shell ${collapsed ? 'collapsed' : ''}`}>
-      {mobile && (
-        <button
-          className="mobile-overlay"
-          aria-label={l('إغلاق القائمة', 'Fermer le menu')}
-          onClick={() => setMobile(false)}
-        />
-      )}
-      <aside className={`sidebar ${mobile ? 'mobile-open' : ''}`}>
-        <Link to="/assigned-children" className="brand">
-          <img src={brand.logo} alt="" />
-          <div>
-            <strong>
-              {brand.arabicName}
-              <span>MASAR</span>
-            </strong>
-            <small>{l('مسارات تصنع الأثر', 'Des parcours qui comptent')}</small>
+    <div className="journey-shell">
+      <header className="journey-shell-header">
+        <div className="journey-header-start">
+          <div className="journey-header-brand">
+            <Link to="/child-journey" aria-label={l('مسار — الصفحة الرئيسية', 'MASAR — Accueil')}>
+              <img src={brand.logo} alt="" />
+              <span>
+                <strong>{brand.arabicName}</strong> MASAR
+              </span>
+            </Link>
+            <InstitutionalLogo className="journey-header-institution" />
           </div>
-        </Link>
-        <InstitutionalLogo className="sidebar-institutional-logo" />
-        <div className="center-switch">
-          <span className="center-icon">
-            <FolderHeart size={18} />
-          </span>
-          <div>
-            <strong>{b(center.name)}</strong>
-            <small>{l('مساحة العمل المهنية', 'Espace professionnel')}</small>
-            {(session?.authorizedCentreIds?.length ?? 0) > 1 && <Link className="centre-change-link" to="/select-centre">{l('تغيير المركز', 'Changer de centre')}</Link>}
-          </div>
-          <ChevronDown size={14} />
-        </div>
-        <nav aria-label={l('التنقل الرئيسي', 'Navigation principale')}>
-          {groups.map((group, i) => (
-            <div className="nav-group" key={i}>
-              {group.label && (
-                <button
-                  className="nav-group-title"
-                  onClick={() => setExpanded((prev) => ({ ...prev, [i]: !prev[i] }))}
-                  aria-expanded={expanded[i]}
-                >
-                  {l(...group.label)}
-                  <ChevronDown size={12} className={expanded[i] ? '' : 'rotate'} />
-                </button>
-              )}
-              {(!group.label || expanded[i] || collapsed) &&
-                group.items.map(([key, path, Icon]) => (
-                  <NavLink
-                    title={t(key)}
-                    to={path}
-                    key={key}
-                    onClick={() => setMobile(false)}
-                    className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
-                  >
-                    <Icon size={19} />
-                    <span>{t(key)}</span>
-                    {key === 'recommendations' && <i className="nav-new" />}
-                  </NavLink>
-                ))}
+          {centre && (
+            <div className="journey-work-context">
+              <strong>{b(centre.name)}</strong>
+              <span>{b(centre.region)}</span>
             </div>
-          ))}
-        </nav>
-        <div className="sidebar-bottom">
-          <Link className="profile" to="/professionals">
-            <Avatar name={b(p.name)} color={1} />
-            <div>
-              <strong>{b(p.name)}</strong>
-              <small>{t(p.role)}</small>
-            </div>
-            <Settings2 size={16} />
-          </Link>
-          <div className="sidebar-note">
-            <span className="live-dot" />
-            {l('نموذج تجريبي • بيانات اصطناعية', 'Prototype • Données synthétiques')}
-            <IconButton label={t('signout')} onClick={signOut}>
-              <LogOut size={16} />
-            </IconButton>
-          </div>
+          )}
         </div>
-      </aside>
-      <div className="workspace">
-        <header className="topbar">
-          <div className="topbar-start">
+        <div
+          className={`journey-header-search ${mobileSearch ? 'is-open' : ''}`}
+          ref={searchContainer}
+          id="journey-header-search"
+        >
+          {canAdminister ? <AdministrativeSearch key={accessKey} /> : <GlobalSearch key={accessKey} />}
+        </div>
+        <div className="journey-header-actions" ref={controls}>
+          <IconButton
+            className="icon-button journey-mobile-search"
+            label={
+              mobileSearch
+                ? l('إغلاق البحث', 'Fermer la recherche')
+                : l('فتح البحث', 'Ouvrir la recherche')
+            }
+            aria-expanded={mobileSearch}
+            aria-controls="journey-header-search"
+            onClick={() => setMobileSearch((value) => !value)}
+          >
+            {mobileSearch ? <X size={18} /> : <Search size={18} />}
+          </IconButton>
+          <LanguageSwitch />
+          <div className="notification-wrap">
             <IconButton
-              label={l('إظهار القائمة', 'Afficher le menu')}
-              onClick={() => {
-                if (window.innerWidth < 1000) setMobile((v) => !v);
-                else setCollapsed((v) => !v);
-              }}
+              label={l('الإشعارات', 'Notifications')}
+              aria-expanded={popover === 'notifications'}
+              onClick={() =>
+                setPopover((value) => (value === 'notifications' ? null : 'notifications'))
+              }
             >
-              <Menu size={20} />
+              <Bell size={19} />
+              {tasks.length > 0 && <i className="notification-dot" />}
             </IconButton>
-            <span className="breadcrumb">
-              {l('مساحة العمل', 'Espace de travail')}
-              <span>/</span>
-              <strong>{t(active)}</strong>
-            </span>
-          </div>
-          <div className="topbar-actions">
-            <GlobalSearch key={accessKey} />
-            <label className="demo-profile-selector">
-              <span>{l('ملف تجريبي', 'Profil démo')}</span>
-              <select
-                aria-label={l(
-                  'اختيار الملف المهني التجريبي',
-                  'Sélection du profil de démonstration',
+            {popover === 'notifications' && (
+              <div className="notification-popover">
+                <h3>{l('متابعة اليوم', 'À suivre aujourd’hui')}</h3>
+                {tasks.length ? (
+                  tasks.map((task) => (
+                    <Link key={task.id} to="/tasks" onClick={() => setPopover(null)}>
+                      {b(task.title)}
+                      <small dir="ltr">{task.dueDate}</small>
+                    </Link>
+                  ))
+                ) : (
+                  <p>{l('لا مهام معلقة.', 'Aucune tâche en attente.')}</p>
                 )}
-                value={session?.userId}
-                onChange={(event) => void signIn(event.target.value).catch(() => undefined)}
-              >
-                {data.professionals.map((profile) => (
-                  <option key={profile.id} value={profile.id}>
-                    {b(profile.name)} · {t(profile.role)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <LanguageSwitch />
-            <IconButton
-              label={l('تبديل المظهر', 'Changer le thème')}
-              onClick={() => setTheme((v) => (v === 'light' ? 'dark' : 'light'))}
-            >
-              {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
-            </IconButton>
-            <div className="notification-wrap">
-              <IconButton
-                label={l('الإشعارات', 'Notifications')}
-                onClick={() => setNotifications((v) => !v)}
-              >
-                <Bell size={19} />
-                <i className="notification-dot" />
-              </IconButton>
-              {notifications && (
-                <div className="notification-popover">
-                  <h3>{l('متابعة اليوم', 'À suivre aujourd’hui')}</h3>
-                  {accessPolicyService
-                    .authorizedData(data, session)
-                    .tasks.filter((task) => !task.completed && task.professionalId === p.id)
-                    .slice(0, 4)
-                    .map((task) => (
-                      <button
-                        key={task.id}
-                        onClick={() => {
-                          navigate('/tasks');
-                          setNotifications(false);
-                        }}
-                      >
-                        {b(task.title)}
-                        <small>
-                          {task.caseId} · {task.dueDate}
-                        </small>
-                      </button>
-                    ))}
-                  <Link to="/calendar" onClick={() => setNotifications(false)}>
-                    {t('calendar')}
-                  </Link>
-                </div>
-              )}
-            </div>
-            {features.professionalNetwork && (
-              <Link title={t('network')} className="icon-button" to="/network?tab=messages">
-                <MessageCircle size={19} />
-              </Link>
+                {reviews > 0 && <Link to="/access-requests" onClick={() => setPopover(null)}>
+                  {l('طلبات نفاذ للمراجعة', 'Demandes d’accès à examiner')} <strong>{reviews}</strong>
+                </Link>}
+              </div>
             )}
-            <Avatar name={b(p.name)} size="sm" color={1} />
           </div>
-        </header>
+          {features.professionalNetwork && (
+            <Link
+              title={t('network')}
+              aria-label={t('network')}
+              className="icon-button journey-forum-shortcut"
+              to="/network"
+            >
+              <MessageCircle size={19} />
+            </Link>
+          )}
+          <div className="journey-profile">
+            <button
+              ref={profile}
+              type="button"
+              className="journey-profile-trigger"
+              aria-label={l('القائمة المهنية', 'Menu professionnel')}
+              aria-expanded={popover === 'profile'}
+              aria-controls={popover === 'profile' ? 'workspace-profile-menu' : undefined}
+              onClick={() => setPopover((value) => (value === 'profile' ? null : 'profile'))}
+            >
+              <Avatar name={name} size="sm" color={1} />
+              <span>
+                <strong>{name}</strong>
+                {session && <small>{t(session.role)}</small>}
+              </span>
+              <ChevronDown size={14} />
+            </button>
+            {popover === 'profile' && (
+              <nav className="journey-profile-popover" id="workspace-profile-menu" aria-label={l('القائمة المهنية', 'Menu professionnel')} ref={profileMenu}>
+                <div>
+                  <strong>{name}</strong>
+                  {centre && (
+                    <span>
+                      {b(centre.name)} · {b(centre.region)}
+                    </span>
+                  )}
+                </div>
+                <NavLink to="/dashboard" onClick={() => setPopover(null)}><LayoutDashboard size={16} />{t('dashboard')}</NavLink>
+                <NavLink to="/calendar" onClick={() => setPopover(null)}><CalendarDays size={16} />{l('الرزنامة', 'Calendrier')}</NavLink>
+                <NavLink to="/tasks" onClick={() => setPopover(null)}><ListTodo size={16} />{t('tasks')}</NavLink>
+                {canAdminister && (
+                  <NavLink to="/administration" onClick={() => setPopover(null)}>
+                    <ShieldCheck size={16} />
+                    {l('الإدارة', 'Administration')}
+                  </NavLink>
+                )}
+                {canRequestAccess && (
+                  <Link to="/access-requests" onClick={() => setPopover(null)}>{l('طلبات ترخيص النفاذ', 'Demandes d’accès')}{reviews > 0 && <strong>{reviews}</strong>}</Link>
+                )}
+                {(session?.authorizedCentreIds?.length ?? 0) > 1 && (
+                  <Link to="/select-centre" onClick={() => setPopover(null)}>{l('تغيير المركز', 'Changer de centre')}</Link>
+                )}
+                {features.professionalNetwork && <NavLink to="/network" onClick={() => setPopover(null)}><MessageCircle size={16} />{t('network')}</NavLink>}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPopover(null);
+                    setCommand(true);
+                  }}
+                >
+                  {l('مساحات العمل', 'Espaces de travail')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigate('/logout', { replace: true, state: { intent: 'sign-out' } });
+                  }}
+                >
+                  <LogOut size={16} />
+                  {t('signout')}
+                </button>
+              </nav>
+            )}
+          </div>
+        </div>
+      </header>
+      <div className="workspace">
         {storage === 'error' && (
           <div className="storage-error" role="alert">
             {l(
               'تعذر الاتصال بالخادم. قد تكون المعلومات المعروضة قديمة؛ أعد التحديث.',
-              'Communication avec le backend interrompue. Les informations affichées peuvent être anciennes ; actualisez.',
+              'Communication avec le serveur interrompue. Actualisez pour vérifier les informations.',
             )}
             <Button variant="secondary" onClick={() => void retry()}>
               {l('إعادة المحاولة', 'Réessayer')}
             </Button>
           </div>
         )}
-        <main id="main-content" className="main-content" key={accessKey}>
-          <Outlet />
+        <main id="main-content" className="main-content">
+          <WorkspaceBack />
+          <Suspense fallback={<p role="status">{t('loading')}</p>}>
+            <Fragment key={outletKey}><Outlet /></Fragment>
+          </Suspense>
         </main>
         <footer className="app-footer">
           <span>{t('demo')}</span>
@@ -332,65 +319,38 @@ export function Shell() {
                 ? l('خطأ في التخزين', 'Erreur de stockage')
                 : l('محفوظ في قاعدة مسار المحلية', 'Enregistré dans la base MASAR locale')}
             <span>·</span>
-            <button className="text-link" onClick={() => navigate('/settings')}>
-              {l(
-                'سياسات عرض تجريبي — بيانات اصطناعية فقط',
-                'Politiques de démonstration — données synthétiques uniquement',
-              )}
-            </button>
+            <span>{l('بيانات اصطناعية فقط', 'Données synthétiques uniquement')}</span>
           </span>
         </footer>
       </div>
       <Modal
         open={command}
         onClose={() => setCommand(false)}
-        title={l('إلى أين تريد الانتقال؟', 'Où souhaitez-vous aller ?')}
-        description={l(
-          'ابحث عن مساحة عمل أو ملف أو وثيقة.',
-          'Recherchez un espace, un dossier ou un document.',
-        )}
+        title={l('مساحات العمل', 'Espaces de travail')}
       >
         <div className="command-search">
           <Search size={20} />
           <input
             autoFocus
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={l('ابحث أو اكتب أمراً…', 'Rechercher ou saisir une commande…')}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && query) {
-                setSearchDraft(query);
-                go('/search');
+            aria-label={l('البحث عن مساحة عمل', 'Rechercher un espace de travail')}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={l('ابحث في مساحات العمل…', 'Rechercher un espace…')}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && search && matchingDestinations.length === 1) {
+                go(matchingDestinations[0][1]);
               }
             }}
           />
-          <kbd>↵</kbd>
         </div>
         <div className="command-results">
-          {items
-            .filter(([key]) => !query || t(key).toLowerCase().includes(query.toLowerCase()))
-            .slice(0, 7)
-            .map(([key, path, Icon]) => (
-              <button key={key} onClick={() => go(path)}>
-                <Icon size={18} />
-                <span>{t(key)}</span>
-                <ChevronsLeft size={15} />
-              </button>
-            ))}
-          {query && (
-            <button
-              onClick={() => {
-                setSearchDraft(query);
-                go('/search');
-              }}
-            >
-              <Search size={18} />
-              {l(
-                'البحث في الملفات والوثائق عن',
-                'Rechercher dans les dossiers et documents :',
-              )} « {query} »
+          {matchingDestinations.map(([key, path, Icon]) => (
+            <button type="button" key={key} onClick={() => go(path)}>
+              <Icon size={18} />
+              <span>{t(key)}</span>
             </button>
-          )}
+          ))}
+          {matchingDestinations.length === 0 && <p role="status">{t('noResults')}</p>}
         </div>
       </Modal>
     </div>

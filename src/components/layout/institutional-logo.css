@@ -2,22 +2,23 @@
   position: relative;
   width: 248px;
   max-width: 100%;
-  aspect-ratio: 716 / 280;
+  aspect-ratio: 646 / 252;
   flex-shrink: 0;
   overflow: hidden;
   border-radius: 8px;
-  background: #fff;
 }
 
-/* Frame the supplied image's white margins without altering the original file. */
+/* Crop the transparent margins around the mark. */
 .institutional-logo img {
   position: absolute;
-  top: -18%;
+  top: -17%;
   left: 0;
   display: block;
   width: 100%;
   height: auto;
 }
+
+.sidebar-institutional-logo,
 
 .sidebar-institutional-logo {
   width: calc(100% - 34px);

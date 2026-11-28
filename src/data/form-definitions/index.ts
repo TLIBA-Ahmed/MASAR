@@ -1,4 +1,5 @@
 import { bi } from '../../types';
+import { additionalForms } from './additional';
 import type {
   Bi,
   FieldDefinition as Field,
@@ -1391,5 +1392,6 @@ export const forms: FormDefinition[] = [
       'IMG_1046.JPG',
     ],
   ),
+  ...additionalForms,
 ];
 export const getForm = (id: string) => forms.find((form) => form.id === id);

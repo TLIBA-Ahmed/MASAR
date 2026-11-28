@@ -1,10 +1,12 @@
 import { PersonalInformation } from './PersonalInformation';
+import { ProfessionalChildName } from './ProfessionalChildName';
+import { CaseAttendancePanel } from './CaseAttendancePanel';
+import { CaseGroupsPanel } from './CaseGroupsPanel';
 import { useJourneyResource } from '../child-journey/useJourneyResource';
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
-  ArrowRight,
   CalendarDays,
   FileText,
   History,
@@ -19,7 +21,7 @@ import {
 } from 'lucide-react';
 import { useWorkspace } from '../../hooks/useWorkspace';
 import { useLocale } from '../../i18n';
-import type { Case, Stage, SubStageStatus } from '../../types';
+import type { Case } from '../../types';
 import { bi } from '../../types';
 import { stages, skills } from '../../config/workflow';
 import { forms } from '../../data/form-definitions';
@@ -41,7 +43,9 @@ import {
   SectionHeading,
   useAction,
 } from '../../components/ui';
-import { Stepper } from '../../components/workflow/Stepper';
+import { CaseJourneyRoadmap } from '../child-journey/CaseJourneyRoadmap';
+import { CaseContextActions } from './CaseContextActions';
+import { DraftNavigationGuard } from '../../hooks/useUnsavedChanges';
 import { IntegrationPanel } from '../integration/Integration';
 import { RecommendationLink } from '../../components/recommendations/RecommendationLink';
 import { accessPolicyService } from '../../services/accessPolicy';
@@ -57,6 +61,7 @@ const tabs: [string, string, string][] = [
   ['project', 'المشروع الفردي', 'Projet individualisé'],
   ['interventions', 'التدخلات والمتابعة', 'Interventions'],
   ['activities', 'الأنشطة والحضور', 'Activités et présences'],
+  ['groups', 'المجموعات', 'Groupes'],
   ['recommendations', 'التوصيات', 'Recommandations'],
   ['documents', 'الوثائق', 'Documents'],
   ['integration', 'الإدماج', 'Intégration'],
@@ -367,19 +372,19 @@ export function DecisionModal({
 }
 export function CaseDetail() {
   const { caseId } = useParams();
-  const { data, cases, mutate, session } = useWorkspace();
-  const { l, b, t, date, lang } = useLocale();
+  const { data, cases, mutate, refresh, session } = useWorkspace();
+  const { l, b, t, date } = useLocale();
   const c = cases.find((c) => c.id === caseId);
   const { data: folderAccess, error: folderError } = useJourneyResource<{ allowed: boolean }>(
     data.backend && caseId ? `/cases/${encodeURIComponent(caseId)}/access` : null,
   );
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') ?? 'overview';
-  const [stage, setStage] = useState<Stage>(c?.stage ?? 1),
-    [decision, setDecision] = useState(false),
-    [observation, setObservation] = useState('');
+  const [decision, setDecision] = useState(false),
+    [observation, setObservation] = useState(''),
+    [identityEpoch, setIdentityEpoch] = useState(0);
   const run = useAction();
-  if (!c || folderError)
+  if (folderError || (!c && !data.backend))
     return (
       <Empty
         title={l('الملف غير متاح في نطاقك', 'Dossier indisponible dans votre périmètre')}
@@ -390,7 +395,7 @@ export function CaseDetail() {
         }
       />
     );
-  if (data.backend && !folderAccess)
+  if (!c || (data.backend && !folderAccess))
     return (
       <Panel>
         <p role="status">
@@ -400,21 +405,36 @@ export function CaseDetail() {
     );
   const ch = data.children.find((ch) => ch.id === c.childId)!;
   const professional = data.professionals.find((p) => p.id === c.referentId)!;
+  const currentStage = stages[c.stage - 1];
+  const hasConfirmedObjectives = c.stage === 3 && c.goals.some((goal) => goal.confirmed);
   const docs = data.submissions.filter((s) => s.caseId === c.id);
-  const stageConfig = stages[stage - 1];
+  const formCatalogue = data.backend?.formCatalogue;
+  const publishedForms = formCatalogue
+    ? formCatalogue.filter((item) => item.current).map((item) => item.definition)
+    : forms;
+  const knownForms = new Map(publishedForms.map((form) => [form.id, form]));
+  for (const item of formCatalogue ?? []) {
+    if (
+      !knownForms.has(item.definition.id) &&
+      docs.some((doc) => doc.formId === item.definition.id)
+    ) {
+      knownForms.set(item.definition.id, item.definition);
+    }
+  }
+  const caseForms = Array.from(knownForms.values());
   const setTab = (tab: string) => setParams({ tab });
   const formMap: Record<string, string[]> = {
     interviews: ['F01'],
-    psychological: ['F12'],
-    educational: ['F02'],
+    psychological: ['F12', 'F18', 'F19', 'F20', 'F21', 'F22'],
+    educational: ['F02', 'F17'],
     multidisciplinary: ['F08', 'F09'],
     social: ['F15'],
-    documents: forms.map((f) => f.id),
-    project: ['F13', 'F14'],
+    documents: caseForms.map((f) => f.id),
+    project: ['F13', 'F14', 'F16'],
   };
   const formCards = (ids: string[]) => (
     <div className="case-documents">
-      {forms
+      {caseForms
         .filter(
           (f) =>
             ids.includes(f.id) &&
@@ -450,26 +470,28 @@ export function CaseDetail() {
   );
   return (
     <>
-      <div className="case-back">
-        <Link to="/cases">
-          {lang === 'ar' ? <ArrowRight size={15} /> : <ArrowLeft size={15} />} {t('cases')}
-        </Link>
-        <span>/</span>
-        <span dir="ltr">{c.id}</span>
-        <Badge>{l('بيانات اصطناعية', 'Données synthétiques')}</Badge>
-      </div>
+      <DraftNavigationGuard dirty={Boolean(observation.trim())} />
       <Panel className="case-identity">
         <div className="case-person">
           <Avatar name={b(ch.name)} size="lg" color={1} />
           <div>
             <div className="case-name-line">
-              <h1>{b(ch.name)}</h1>
+              <h1>
+                <ProfessionalChildName
+                  key={`${c.id}:${identityEpoch}`}
+                  caseId={c.id}
+                  fallback={ch.child_code ?? b(ch.name)}
+                />
+              </h1>
               <Badge dot tone={c.status === 'active' ? 'green' : 'neutral'}>
                 {t(c.status)}
               </Badge>
             </div>
             <p>
-              <span dir="ltr">{c.id}</span>
+              <span>
+                {l('رمز الطفل', 'Code enfant')} <bdi>{ch.child_code ?? b(ch.name)}</bdi>
+              </span>
+              {ch.child_code?.startsWith('CH-') && <Badge tone="orange">{l('الرمز الدائم قيد التخصيص', 'Code permanent en attente')}</Badge>}
               <i />
               {l('هوية محمية', 'Identité protégée')}
               <i />
@@ -478,28 +500,16 @@ export function CaseDetail() {
           </div>
         </div>
         <div className="heading-actions">
-          <Link className="button secondary" to={`/child-journey/${c.id}`}>
-            <Waypoints size={16} />
-            {t('childJourney')}
-          </Link>
-          <Button
-            variant="secondary"
-            onClick={() => setTab('identity')}
-            disabled={
-              c.status !== 'active' ||
-              Boolean(data.backend && !data.backend.access[c.id]?.identity?.read)
-            }
-          >
-            <Pencil size={15} />
-            {l('تعديل البيانات', 'Modifier')}
-          </Button>
-          <Button
-            onClick={() => setDecision(true)}
-            disabled={c.status !== 'active' || !features.laterLifecycle}
-          >
-            <Waypoints size={16} />
-            {l('قرار المسار', 'Décision du parcours')}
-          </Button>
+          {c.status === 'active' && (!data.backend || data.backend.access[c.id]?.identity?.write) && (
+            <Button variant="secondary" onClick={() => setTab('identity')}>
+              <Pencil size={15} /> {l('تعديل البيانات', 'Modifier')}
+            </Button>
+          )}
+          {c.status === 'active' && features.laterLifecycle && (
+            <Button onClick={() => setDecision(true)}>
+              <Waypoints size={16} /> {l('قرار المسار', 'Décision du parcours')}
+            </Button>
+          )}
         </div>
         <div className="case-meta">
           <span>
@@ -520,79 +530,10 @@ export function CaseDetail() {
           </span>
         </div>
       </Panel>
-      <Panel className="case-journey">
-        <SectionHeading
-          title={l('مسار التعهد', 'Parcours de prise en charge')}
-          subtitle={l('خمس مراحل متصلة بملف رقمي واحد', 'Cinq étapes reliées à un dossier unique')}
-          actions={<Badge tone="blue">{b(stages[c.stage - 1].short)}</Badge>}
-        />
-        <Stepper current={c.stage} selected={stage} onSelect={setStage} />
-        <div className="substage-panel">
-          <div>
-            <h3>{b(stageConfig.title)}</h3>
-            <p>{b(stageConfig.description)}</p>
-            <span className="small muted">
-              {l(
-                'تقدم إداري فقط — لا يمثل تطور حالة الطفل',
-                'Avancement administratif uniquement, sans mesure de l’état de l’enfant',
-              )}
-            </span>
-          </div>
-          <div className="substage-list">
-            {stageConfig.subStages.map((s, i) => (
-              <label key={`${stage}-${i}`}>
-                <span>{b(s)}</span>
-                <select
-                  disabled={c.status !== 'active' || !features.laterLifecycle}
-                  aria-label={b(s)}
-                  value={c.subStages[`${stage}-${i}`] ?? 'notStarted'}
-                  onChange={(e) =>
-                    run(() =>
-                      mutate((d, session) => {
-                        const target = requireCase(d, session, c.id);
-                        target.subStages[`${stage}-${i}`] = e.target.value as SubStageStatus;
-                        recordEvent(
-                          d,
-                          target,
-                          session,
-                          'observation',
-                          bi('تحديث متابعة مرحلة فرعية', 'Suivi d’une sous-étape actualisé'),
-                          `${s.ar}: ${e.target.value}`,
-                        );
-                      }),
-                    )
-                  }
-                >
-                  {[
-                    'notStarted',
-                    'inProgress',
-                    'completed',
-                    'pending',
-                    'validated',
-                    'notApplicable',
-                  ].map((status) => (
-                    <option value={status} key={status}>
-                      {t(status)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ))}
-          </div>
-        </div>
-        <div className="stage-doc-links">
-          {forms
-            .filter((f) => f.stages.includes(stage))
-            .map((f) => (
-              <Link key={f.id} to={`/documents/${c.id}/${f.id}`}>
-                <FileText size={13} />
-                {f.id}
-              </Link>
-            ))}
-        </div>
-      </Panel>
+      {tab === 'overview' && <CaseJourneyRoadmap key={c.id} caseId={c.id} />}
+      <CaseContextActions caseId={c.id} showAttendance={tab !== 'activities'} />
       <div className="case-tabs" role="tablist">
-        {tabs.map(([key, a, f]) => (
+        {tabs.filter(([key]) => key === tab || ['overview', 'identity', 'family', 'project', 'history'].includes(key)).map(([key, a, f]) => (
           <button
             key={key}
             role="tab"
@@ -609,54 +550,18 @@ export function CaseDetail() {
           <div>
             <Panel>
               <SectionHeading
-                title={l('الخطوة التالية تبدأ من هنا', 'La prochaine étape commence ici')}
-                subtitle={l(
-                  'توصيات تشغيلية مرتبطة بالملف',
-                  'Actions opérationnelles liées au dossier',
-                )}
+                title={l('المرحلة الحالية', 'Étape actuelle')}
               />
               <div className="next-action">
                 <span className="soft-icon">
                   <Sparkles size={23} />
                 </span>
                 <div>
-                  <h3>
-                    {c.goals.some((g) => g.confirmed)
-                      ? l('حوّل الأهداف إلى أنشطة عملية', 'Transformez les objectifs en activités')
-                      : l('أكمل التقييم الأولي للمسار', 'Complétez l’évaluation initiale')}
-                  </h3>
-                  <p>
-                    {c.goals.some((g) => g.confirmed)
-                      ? l(
-                          'راجع اقتراحات المكتبة وبرمج حصة بإشراف مهني.',
-                          'Consultez les ressources et planifiez une séance accompagnée.',
-                        )
-                      : l(
-                          'ابدأ بالمحادثة ثم وثّق تقييم الفريق.',
-                          'Commencez par l’entretien et documentez l’évaluation de l’équipe.',
-                        )}
-                  </p>
-                  {c.goals.some((g) => g.confirmed) ? (
-                    <RecommendationLink
-                      className="text-link"
-                      contexts={[
-                        'workshops',
-                        'social-intervention',
-                        'professional-resources',
-                        'administrative-followup',
-                        'educational-resources',
-                      ]}
-                      caseId={c.id}
-                    >
-                      {l('متابعة الإجراء', 'Poursuivre')}
-                      <ArrowLeft className="direction-arrow" size={15} />
-                    </RecommendationLink>
-                  ) : (
-                    <Link className="text-link" to={`/documents/${c.id}/F08`}>
-                      {l('متابعة الإجراء', 'Poursuivre')}
-                      <ArrowLeft className="direction-arrow" size={15} />
-                    </Link>
-                  )}
+                  <h3>{b(currentStage.title)}</h3>
+                  <Link className="text-link" to={`/cases/${c.id}/stages/${c.stage}${hasConfirmedObjectives ? '#stage-suggestions' : ''}`}>
+                    {hasConfirmedObjectives ? l('توصيات المرحلة', 'Recommandations de l’étape') : l('فتح المرحلة', 'Ouvrir l’étape')}
+                    <ArrowLeft className="direction-arrow" size={15} />
+                  </Link>
                 </div>
               </div>
             </Panel>
@@ -701,7 +606,16 @@ export function CaseDetail() {
           </div>
         </div>
       )}
-      {tab === 'identity' && <PersonalInformation key={c.id} caseId={c.id} />}
+      {tab === 'identity' && (
+        <PersonalInformation
+          key={c.id}
+          caseId={c.id}
+          onUpdated={() => {
+            setIdentityEpoch((value) => value + 1);
+            void refresh();
+          }}
+        />
+      )}
       {tab === 'family' && (
         <Panel className="detail-info">
           <SectionHeading
@@ -754,21 +668,20 @@ export function CaseDetail() {
           {['psychological', 'multidisciplinary', 'educational'].includes(tab) && (
             <AssessmentComparison caseId={c.id} formIds={formMap[tab]} />
           )}
-          {tab === 'project' && <GoalPanel key={c.id} c={c} />}
+          {tab === 'project' && (
+            <>
+              <Info>
+                {l(
+                  'يمكن الاستناد إلى رغبات مشروع الحياة والملاحظات التربوية عند صياغة هدف فردي. لا تستخدم التوصيات إلا الأهداف التي يصادق عليها المهني صراحةً.',
+                  'Le projet de vie et les observations éducatives peuvent éclairer la rédaction d’un objectif. Les recommandations n’utilisent que les objectifs explicitement confirmés par le professionnel.',
+                )}
+              </Info>
+              <GoalPanel key={c.id} c={c} />
+            </>
+          )}
         </>
       )}
-      {tab === 'history' && (
-        <Panel className="detail-info">
-          <SectionHeading
-            title={t('history')}
-            subtitle={l(
-              'ملاحظات وتقييمات وأنشطة وقرارات محفوظة حسب التاريخ.',
-              'Observations, évaluations, activités et décisions conservées chronologiquement.',
-            )}
-          />
-          <Timeline caseId={c.id} />
-        </Panel>
-      )}
+      {tab === 'history' && <CaseJourneyRoadmap key={c.id} caseId={c.id} history />}
       {tab === 'interventions' && (
         <Panel className="detail-info">
           <SectionHeading title={t('interventions')} />
@@ -811,32 +724,8 @@ export function CaseDetail() {
           <Timeline caseId={c.id} />
         </Panel>
       )}
-      {tab === 'activities' && (
-        <Panel className="detail-info">
-          <SectionHeading
-            title={t('sessions')}
-            actions={
-              <RecommendationLink contexts={['workshops', 'support-activities']} caseId={c.id}>
-                {l('برمجة نشاط', 'Programmer une activité')}
-              </RecommendationLink>
-            }
-          />
-          {data.sessions
-            .filter((s) => s.participants.some((p) => p.caseId === c.id))
-            .map((s) => (
-              <Link className="session-row" key={s.id} to={`/sessions?session=${s.id}`}>
-                <span>
-                  <strong>{b(data.activities.find((a) => a.id === s.activityId)!.title)}</strong>
-                  <small>
-                    {date(s.date)} · {s.time}
-                  </small>
-                </span>
-                <Badge tone={s.status === 'completed' ? 'green' : 'blue'}>{t(s.status)}</Badge>
-                <span>{t(s.participants.find((p) => p.caseId === c.id)!.attendance)}</span>
-              </Link>
-            ))}
-        </Panel>
-      )}
+      {tab === 'activities' && <CaseAttendancePanel key={c.id} caseId={c.id} />}
+      {tab === 'groups' && <CaseGroupsPanel key={c.id} caseId={c.id} />}
       {tab === 'recommendations' && (
         <Panel className="detail-info">
           <SectionHeading title={t('recommendations')} />

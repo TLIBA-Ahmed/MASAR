@@ -5,6 +5,7 @@ from .db import engine,one
 from .model_gateway.prompts import GROUNDING_PROMPT_VERSION
 
 CATEGORIES={'F01':'social','F04':'psychological','F12':'psychological','F15':'social','F13':'roadmap','F14':'roadmap','F08':'assessment','F09':'assessment','F03':'administrative','F07':'administrative','F10':'administrative'}
+CATEGORIES.update({'F16':'roadmap','F17':'assessment',**dict.fromkeys(('F18','F19','F20','F21','F22'),'psychological')})
 def form_category(form_id): return CATEGORIES.get(form_id,'educational')
 def j(value): return json.dumps(value,ensure_ascii=False)
 def insert(conn,table,values,ignore_conflicts=True):
@@ -30,6 +31,7 @@ def seed():
     if not source.exists(): raise RuntimeError('Run node scripts/export-seed.mjs first')
     bundle=json.loads(source.read_text(encoding='utf-8')); data=bundle['data']
     with engine('admin').begin() as c:
+        for form in bundle['forms']: insert(c,'form_definitions',{'id':form['id'],'version':form['version'],'category':form_category(form['id']),'payload':form})
         if one(c,'SELECT id FROM centres LIMIT 1'):
             for partner in data['partners']:insert(c,'partner_structures',{'id':partner['id'],'centre_id':partner['access']['cdisId'],'payload':partner})
             preserve_families(c,data)
@@ -46,7 +48,8 @@ def seed():
             permissions=common+[f'{k}.write' for k in all_categories]+['interventions.plan']
             if role=='social': permissions+=['cases.create']
             if role=='administration': permissions=['general.read','administrative.read','administrative.write','knowledge.read','roadmap.read','recommendation.use','groups.read','groups.manage','assignments.manage','audit.read','forum.read','forum.write']
-            if role in ('social','administration'):permissions+=['child.identity.read']
+            if role in ('social','educator','psychologist'):permissions+=['child.identity.read']
+            if role in ('social','educator','psychologist'):permissions+=['form.access.request']
             if role=='social':permissions+=['child.identity.write']
             permissions+=['journey.summary.generate','journey.summary.review']
             for p in permissions: insert(c,'role_permissions',{'role_id':role,'permission':p})
@@ -54,7 +57,6 @@ def seed():
             insert(c,'employees',{'id':employee['id'],'payload':employee,'is_demo_identity':True})
             insert(c,'employee_roles',{'employee_id':employee['id'],'role_id':employee['role']})
             insert(c,'employee_centres',{'employee_id':employee['id'],'centre_id':employee['centerId']})
-        for form in bundle['forms']: insert(c,'form_definitions',{'id':form['id'],'version':form['version'],'category':form_category(form['id']),'payload':form})
         for child in data['children']:
             insert(c,'children',{'id':child['id'],'child_code':next(x['id'] for x in data['cases'] if x['childId']==child['id']),'payload':child})
         for case in data['cases']:
@@ -81,8 +83,10 @@ def seed():
             'limited':['general.read','roadmap.read'],
         }
         assignments=[('p3','group-a','educator','ACTIVE'),('p2','group-a','psychologist','ACTIVE'),('p2','group-b','psychologist','ACTIVE'),('p1','group-c','social','ACTIVE'),('p4','group-a','administration','ACTIVE'),('p4','group-b','administration','ACTIVE'),('p4','group-c','administration','ACTIVE'),('p5','group-d','educator','ACTIVE'),('p6','group-a','limited','ACTIVE'),('p3','group-b','educator','REVOKED'),('p3','group-c','educator','EXPIRED')]
-        scopes['social']+=['child.identity.read','child.identity.write']
-        scopes['administration']+=['child.identity.read']
+        scopes['social']+=['child.identity.read','child.identity.write','form.cross.read','form.access.request','form.access.share']
+        scopes['educator']+=['child.identity.read','form.cross.read','form.access.request','form.access.share']
+        scopes['psychologist']+=['child.identity.read','form.cross.read','form.access.request','form.access.share']
+        scopes['limited']+=['form.access.request']
         for scope in scopes.values():
             if 'roadmap.write' in scope:scope+=['journey.summary.generate','journey.summary.review']
         for emp,gid,scope_name,status in assignments:

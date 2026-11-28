@@ -2,11 +2,14 @@ import * as Dialog from '@radix-ui/react-dialog';
 import {
   ArrowLeft,
   ArrowRight,
+  BookOpen,
+  CalendarDays,
   Check,
   Circle,
   Clock3,
   FileText,
   LockKeyhole,
+  Users,
   X,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -18,6 +21,8 @@ import { statusLabels, eventLabels } from './labels';
 import type { JourneyStageDetails } from './types';
 import type { Stage } from '../../types';
 import { workflowRules } from '../../config/workflow';
+import { useAppStore } from '../../stores/app';
+import { StageContextualRecommendations } from '../recommendations/StageContextualRecommendations';
 
 export function StageDetailsDrawer({
   caseId,
@@ -31,6 +36,10 @@ export function StageDetailsDrawer({
   onSelect: (stage: Stage) => void;
 }) {
   const { l, b, date, t } = useLocale();
+  const canReadLibrary = useAppStore((state) =>
+    state.session?.capabilities?.includes('knowledge.read'),
+  );
+  const caseAccess = useAppStore((state) => state.data.backend?.access[caseId]);
   const { data, error, retry } = useJourneyResource<JourneyStageDetails>(
     stage ? `/cases/${caseId}/journey/stages/${stage}` : null,
   );
@@ -115,6 +124,23 @@ export function StageDetailsDrawer({
                   <span>
                     {s.documentCount} {l('وثائق', 'documents')}
                   </span>
+                </div>
+                <div className="journey-context-actions">
+                  {stage === 3 && canReadLibrary && (
+                    <Link className="button primary" to="/library">
+                      <BookOpen size={16} /> {l('المكتبة التربوية', 'Bibliothèque éducative')}
+                    </Link>
+                  )}
+                  {stage === 2 && (
+                    <Link className="button secondary" to={`/cases/${caseId}?tab=groups`}>
+                      <Users size={16} /> {l('المجموعات', 'Groupes')}
+                    </Link>
+                  )}
+                  {caseAccess?.categories.educational?.read && (
+                    <Link className="button secondary" to={`/cases/${caseId}?tab=activities`}>
+                      <CalendarDays size={16} /> {l('الحضور والغياب', 'Présences et absences')}
+                    </Link>
+                  )}
                 </div>
                 {s.future && (
                   <Info tone="orange">
@@ -320,17 +346,20 @@ export function StageDetailsDrawer({
                 <section>
                   <h3>{l('الفتح في الملف المركزي', 'Ouvrir dans le dossier central')}</h3>
                   <div className="journey-drawer-links">
-                    {rubrics.map((tab) => (
-                      <Link
-                        key={tab}
-                        className="button secondary"
-                        to={`/cases/${caseId}?tab=${tab}`}
-                      >
-                        {l(...rubricLabels[tab])}
-                      </Link>
-                    ))}
+                    {rubrics
+                      .filter((tab) => tab !== 'identity' || caseAccess?.identity?.read)
+                      .map((tab) => (
+                        <Link
+                          key={tab}
+                          className="button secondary"
+                          to={`/cases/${caseId}?tab=${tab}`}
+                        >
+                          {l(...rubricLabels[tab])}
+                        </Link>
+                      ))}
                   </div>
                 </section>
+                {stage != null && <StageContextualRecommendations caseId={caseId} stage={stage} />}
               </>
             )}
           </div>

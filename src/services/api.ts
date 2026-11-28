@@ -1,5 +1,12 @@
 /** Same-origin API only. Identity and authority are resolved by the server. */
 let csrf = '';
+let sessionId: string | null = null;
+export function bindApiSession(id: string | null) {
+  sessionId = id;
+}
+export function apiSessionHeader(): Record<string, string> {
+  return sessionId ? { 'X-Masar-Session': sessionId } : {};
+}
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -14,6 +21,7 @@ export async function api<T>(path: string, body?: unknown, options: RequestInit 
     credentials: 'same-origin',
     method: options.method ?? (body === undefined ? 'GET' : 'POST'),
     headers: {
+      ...apiSessionHeader(),
       ...(body === undefined ? {} : { 'Content-Type': 'application/json', 'X-Masar-CSRF': csrf }),
       ...options.headers,
     },

@@ -8,7 +8,7 @@ Préfixe `/api/v1`. L'API officielle est aussi décrite par `/docs` du backend l
 | GET `/entry/governorates`                          | Catalogue public des 24 références bilingues |
 | GET `/entry/governorates/{id}/centres`              | Centres actifs explicitement fictifs en mode demo ; zéro, un ou plusieurs |
 | GET `/auth/demo/professionals`                     | `governorate_id`, `centre_id` ; DTO minimal synthétique filtré sur les affectations actives ; refus hors demo |
-| POST `/auth/demo/login`                            | `{employee_id,governorate_id?,centre_id?}` ; paire géographique vérifiée, session HttpOnly ; aucun rôle ou scope client |
+| POST `/auth/demo/login`                            | `{employee_id,access_code,governorate_id?,centre_id?}`. Le code `1234` est commun aux profils fictifs éligibles. Le serveur vérifie la paire géographique et retourne `sessionId` avec un cookie de session HttpOnly. |
 | POST `/auth/centre`                                | `{governorate_id,centre_id}` ; choix parmi les centres vérifiés après identification, CSRF et session requis |
 | GET `/me`                                          | Employé, rôles, centres et capacités résolus sur le serveur                                    |
 | POST `/auth/logout`                                | Révocation de session et suppression du cookie                                                 |
@@ -72,3 +72,10 @@ Les mutations exigent `X-Masar-CSRF`, égal au token signé obtenu par bootstrap
 Les pièces jointes du Forum acceptent PDF avec texte, DOCX et TXT UTF-8, au maximum trois fichiers et 8 Mio cumulés par envoi. Le texte `body` est facultatif si des documents sont fournis. Les entrées renvoyées par `/forum` et `/workspace` portent `attachments: [{id,name,mediaType,size}]`, sans chemin privé ni octets. Un format non pris en charge ou un document invalide renvoie 422 ; `FORUM_ATTACHMENT_PRIVACY` refuse un identifiant connu détecté. Le téléchargement renvoie `Content-Disposition: attachment`, `Cache-Control: no-store` et `X-Content-Type-Options: nosniff`. Les routes JSON existantes restent disponibles.
 
 401 indique une session manquante/expirée, 404 une ressource indisponible (sans distinguer existence/interdiction), 409 un conflit ou une opération refusée par la base, 422 une commande invalide. Les demandes sont bornées et limitées en fréquence. Aucun endpoint n'accepte un snapshot complet du store, du SQL ou une autorité choisie par le navigateur.
+## Parcours et administration
+
+- `GET /api/v1/cases/{caseId}/identity?view=display` renvoie le nom bilingue et le code sous finalité d’identité. La création d’un dossier retourne `child_code` et `child_code_pending`.
+- `GET /api/v1/cases/{caseId}/group-memberships` projette l’historique autorisé. `POST /api/v1/cases/{caseId}/group-transfer` effectue le changement sous transaction et conserve les appartenances précédentes.
+- `GET /api/v1/cases/{caseId}/recommendations/stages/{1..5}` fournit un aperçu documentaire, son empreinte et les contextes de ressources autorisés. `POST` sur la même route enregistre un aperçu courant en historique. Le feedback utilise le circuit central. Le champ facultatif `stageId` du moteur limite les contextes de ressources.
+- `/api/v1/admin/scope`, `/users`, `/groups`, `/templates`, `/cases` et `/stats` appliquent la portée régionale ou nationale. La liste administrative des dossiers est paginée et par code. `/reports/statistics.pdf` reprend les filtres et accepte `language=ar|fr`. `POST /api/v1/admin/codes/{code}/correction` requiert une portée nationale, un centre de référence et un motif.
+- `POST /api/v1/cases/{caseId}/forms/{formId}/access-requests` recueille le motif et la durée. `GET /api/v1/form-access-requests` expose les demandes et les décisions dans le périmètre courant. `POST /api/v1/form-access-requests/{requestId}/review` prend une décision explicite.

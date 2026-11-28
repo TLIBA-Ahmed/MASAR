@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { enterDemo } from './entry-helpers';
+import { enterDemo, reenterDemo } from './entry-helpers';
 import { readFileSync } from 'node:fs';
 
 const fixture = JSON.parse(readFileSync('database/seed_data/demo.json', 'utf-8')).data;
@@ -35,9 +35,11 @@ test('cartes sourcées lisibles : vraie 3D, rotation, zoom, expansion, plein éc
   page.on('pageerror', (e) => errors.push(e.message));
   await login(page);
   await page.goto('/child-journey/CDIS-024');
+  await page.getByRole('button', { name: 'Afficher les synthèses', exact: true }).click();
   await expect(page.locator('[data-summary-stage]')).toHaveCount(5, { timeout: 30000 });
-  await expect(page.locator('.journey-child-header h2')).toHaveText('Code enfant : CDIS-024');
-  const content = await page.locator('body').innerText();
+  await expect(page.locator('.case-identity h1')).toHaveText(identity.fr);
+  await expect(page.locator('.case-identity p')).toContainText('Code enfant');
+  const content = await page.locator('.intelligent-journey-map').innerText();
   expect(content).not.toContain(identity.fr);
   expect(content).not.toContain(identity.ar);
   await expect(page.locator('.tunisia-webgl canvas')).toBeVisible();
@@ -84,20 +86,18 @@ test('cartes sourcées lisibles : vraie 3D, rotation, zoom, expansion, plein éc
   expect(errors).toEqual([]);
 });
 
-test('identité uniquement dans la rubrique autorisée, jamais dans le workspace ni les exports', async ({
+test('identité dans le dossier autorisé, sans propagation au workspace ni aux exports', async ({
   page,
 }) => {
   test.setTimeout(120000);
-  await login(page);
+  await login(page, 'p6');
   await page.goto('/cases/CDIS-024?tab=identity');
   await expect(page.locator('.personal-information')).toContainText(
     'Votre périmètre actuel ne permet pas de consulter l’identité.',
   );
-  await page
-    .getByRole('combobox', { name: 'Sélection du profil de démonstration' })
-    .selectOption('p1');
+  await reenterDemo(page, 'p1', '/cases/CDIS-024?tab=identity');
   await expect(page.locator('.personal-information')).toContainText(identity.fr);
-  await expect(page.locator('.case-identity h1')).toHaveText('CDIS-024');
+  await expect(page.locator('.case-identity h1')).toHaveText(identity.fr);
   const projections = await page.evaluate(async () => {
     const result = await fetch('/api/v1/exports/workspace');
     return {
@@ -111,8 +111,10 @@ test('identité uniquement dans la rubrique autorisée, jamais dans le workspace
   expect(projections.text).not.toContain(identity.ar);
   expect(projections.storage).not.toContain(identity.fr);
   await page.goto('/child-journey/CDIS-024');
+  await page.getByRole('button', { name: 'Afficher les synthèses', exact: true }).click();
   await expect(page.locator('[data-summary-stage]')).toHaveCount(5, { timeout: 30000 });
-  expect(await page.locator('body').innerText()).not.toContain(identity.fr);
+  await expect(page.locator('.case-identity h1')).toHaveText(identity.fr);
+  await expect(page.locator('.intelligent-journey-map')).not.toContainText(identity.fr);
 });
 
 test('génération Qwen3 réelle par la passerelle CPU et consultation des sources du brouillon', async ({
@@ -120,8 +122,8 @@ test('génération Qwen3 réelle par la passerelle CPU et consultation des sourc
 }) => {
   test.setTimeout(240000);
   await login(page);
-  await page.goto('/child-journey/CDIS-024');
-  await expect(page.locator('[data-summary-stage]')).toHaveCount(5, { timeout: 30000 });
+  await page.goto('/cases/CDIS-024/stages/3');
+  await expect(page.locator('[data-summary-stage="3"]')).toHaveCount(1, { timeout: 30000 });
   await page.locator('[data-summary-stage="3"] .summary-review-link').click();
   await expect(page.getByRole('dialog')).toContainText('Préparation et revue professionnelle');
   const response = page.waitForResponse(
