@@ -4,6 +4,6 @@
 
 Source : [Natural Earth, Admin 0 Countries, échelle 1:50m](https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_50m_admin_0_countries.geojson). Les [conditions de Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) placent ces données dans le domaine public et autorisent leur adaptation et redistribution. Le fichier JSON conserve les URL et le SHA-256 de la source téléchargée.
 
-Extraction reproductible : `.venv\Scripts\python.exe -X utf8 scripts/prepare-tunisia-geometry.py`. Trois polygones, 186 sommets ; les attributs géographiques nécessaires sont conservés, les coordonnées sont arrondies à cinq décimales. Le navigateur charge cet asset local dans le bundle, sans requête vers un fournisseur cartographique.
+La commande `.venv\Scripts\python.exe -X utf8 scripts/prepare-tunisia-geometry.py` reproduit l’extraction. Elle conserve les attributs géographiques nécessaires, arrondit les coordonnées à cinq décimales et produit trois polygones pour un total de 186 sommets.
 
-Le relief est une extrusion graphique symbolique, sans prétendre représenter une altitude mesurée. Les cinq points sont fixes, définis dans `mapGeometry.ts`, et ne représentent jamais la localisation d'un enfant. La géométrie reste indépendante du sens RTL/LTR de l'interface.
+Cette ressource locale conserve les frontières utilisées par la première version du suivi. Le parcours actuel dessine sa route symbolique à partir de courbes et de cinq repères fixes définis dans `mapGeometry.ts`. La géométrie reste indépendante du sens RTL/LTR de l’interface.

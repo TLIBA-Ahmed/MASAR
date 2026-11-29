@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { Download, FileText, Paperclip, X } from 'lucide-react';
 import { useLocale } from '../../i18n';
 import { useToast } from '../../components/ui';
-import { ApiError } from '../../services/api';
+import { ApiError, apiSessionHeader } from '../../services/api';
 import type { ForumAttachment, Language } from '../../types';
 
 export const forumMaxBytes = 8 * 1024 * 1024;
@@ -144,7 +144,7 @@ export function ForumAttachments({ files = [] }: { files?: ForumAttachment[] }) 
     try {
       const response = await fetch(
         `/api/v1/forum/attachments/${encodeURIComponent(file.id)}/download`,
-        { credentials: 'same-origin', cache: 'no-store' },
+        { credentials: 'same-origin', cache: 'no-store', headers: apiSessionHeader() },
       );
       if (!response.ok) {
         const value = (await response.json()) as { detail?: { code?: string } };

@@ -31,10 +31,12 @@ beforeEach(() => {
   data = createSeed();
 });
 describe('Dataset et portée de démonstration', () => {
-  it('contient 40 dossiers, 30 activités, 15 schémas et les cinq étapes', () => {
+  it('contient 40 dossiers, 30 activités, 22 schémas et les cinq étapes', () => {
     expect(data.cases).toHaveLength(40);
     expect(data.activities).toHaveLength(30);
-    expect(forms.map((f) => f.id)).toHaveLength(15);
+    expect(forms.map((f) => f.id)).toEqual(
+      Array.from({ length: 22 }, (_, index) => `F${String(index + 1).padStart(2, '0')}`),
+    );
     expect(new Set(data.cases.map((c) => c.stage)).size).toBe(5);
     expect(data.cases.some((c) => c.id === 'CDIS-024')).toBe(true);
   });
@@ -77,7 +79,7 @@ describe('Source centrale et documents historiques', () => {
     expect(prefillForm(getForm('F11')!, data, c, 'ar').address).toBe('عنوان اصطناعي');
     expect(data.events.filter((e) => e.caseId === id)).toHaveLength(1);
   });
-  it('réserve l’ouverture au travailleur social et refuse les adultes', () => {
+  it('refuse l’ouverture au rôle national et refuse les adultes', () => {
     const input = {
       name: { ar: 'تجربة', fr: 'Démo' },
       birthDate: '1990-01-01',
@@ -87,7 +89,8 @@ describe('Source centrale et documents historiques', () => {
       mother: '',
       source: '',
     };
-    expect(() => createCase(data, admin, input)).toThrow('SOCIAL_ONLY');
+    expect(() => createCase(data, { ...admin, role: 'national_admin' }, input)).toThrow('REGISTRATION_FORBIDDEN');
+    expect(() => createCase(data, admin, { ...input, birthDate: '2013-06-01' })).not.toThrow();
     expect(() => createCase(data, social, input)).toThrow('VALIDATION');
   });
   it('conserve les versions validées lors d’une modification canonique', () => {

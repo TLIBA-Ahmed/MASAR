@@ -5,8 +5,12 @@ import { useWorkspace } from '../../hooks/useWorkspace';
 import { useLocale } from '../../i18n';
 import { api } from '../../services/api';
 import { aiMessage } from '../../services/aiMessages';
-import { materialLabels } from '../../config/workflow';
-import { centralRecommendationEngine } from '../../services/recommendations';
+import { materialLabels, stages } from '../../config/workflow';
+import { centralRecommendationEngine, type GeneratedRecommendations } from '../../services/recommendations';
+import {
+  StageRecommendationCards,
+  useStageRecommendations,
+} from './StageContextualRecommendations';
 import type { AssignedGroup } from '../assigned-children/AssignedChildren';
 import {
   Badge,
@@ -19,22 +23,30 @@ import {
   Panel,
   useToast,
 } from '../../components/ui';
-import type { Recommendation, RecommendationContext, RecommendationConstraints } from '../../types';
-interface Generated {
-  status: string;
-  recommendations: Recommendation[];
-  limitations: string[];
-  mode?: string;
-}
+import type {
+  Recommendation,
+  RecommendationContext,
+  RecommendationConstraints,
+  Stage,
+} from '../../types';
 export function Recommendations() {
   const { data, session } = useWorkspace();
   const { l, b, t } = useLocale();
   const [params, setParams] = useSearchParams();
   const [choice, setChoice] = useState(params.get('case') ?? 'CDIS-024');
-  const caseId = data.cases.some((c) => c.id === choice) ? choice : (data.cases[0]?.id ?? '');
-  const contexts = data.backend?.templates[caseId] ?? [];
+  const requestedCase = params.get('case') ?? choice;
+  const caseId = data.cases.some((c) => c.id === requestedCase)
+    ? requestedCase
+    : params.has('case')
+      ? ''
+      : (data.cases[0]?.id ?? '');
+  const stage = stages.find((item) => String(item.id) === params.get('stage'))?.id ?? null;
+  const stageState = useStageRecommendations(caseId, stage);
+  const contexts = (data.backend?.templates[caseId] ?? []).filter(
+    (item) => !stage || stageState.data?.contextIds.includes(item.contextId),
+  );
   const context = contexts.find((c) => c.contextId === params.get('context'));
-  const key = `${session?.sessionId}:${data.backend?.fingerprint}:${caseId}:${data.cases.find((c) => c.id === caseId)?.roadmapVersion}:${context?.contextId ?? ''}:${params.get('activity')}:${params.get('workshop')}`;
+  const key = `${session?.sessionId}:${data.backend?.fingerprint}:${caseId}:${data.cases.find((c) => c.id === caseId)?.roadmapVersion}:${stage}:${context?.contextId ?? ''}:${params.get('activity')}:${params.get('resource')}:${params.get('workshop')}`;
   return (
     <>
       <PageHeading
@@ -52,28 +64,60 @@ export function Recommendations() {
             value={caseId}
             onChange={(e) => {
               setChoice(e.target.value);
-              setParams({ case: e.target.value });
+              setParams({ case: e.target.value, ...(stage ? { stage: String(stage) } : {}) });
             }}
           >
-            {data.cases.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.id} — {b(data.children.find((ch) => ch.id === c.childId)!.name)}
-              </option>
-            ))}
+            {!caseId && <option value="">{l('اختر ملفاً', 'Choisir un dossier')}</option>}
+            {data.cases.map((c) => {
+              const child = data.children.find((item) => item.id === c.childId);
+              return (
+                <option key={c.id} value={c.id}>
+                  {child?.child_code ?? c.id}
+                </option>
+              );
+            })}
           </select>
         </Field>
-        <Link className="button secondary" to={`/cases/${caseId}?tab=project`}>
-          <Target size={16} />
-          {l('مراجعة الأهداف والخطة', 'Revoir les objectifs et le plan')}
-        </Link>
+        {caseId && (
+          <>
+            <Field label={l('المرحلة', 'Étape')}>
+              <select
+                value={stage ?? ''}
+                onChange={(e) =>
+                  setParams({ case: caseId, ...(e.target.value ? { stage: e.target.value } : {}) })
+                }
+              >
+                <option value="">{l('كل السياقات', 'Tous les contextes')}</option>
+                {stages.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {b(item.title)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Link className="button secondary" to={`/cases/${caseId}?tab=project`}>
+              <Target size={16} />
+              {l('مراجعة الأهداف والخطة', 'Revoir les objectifs et le plan')}
+            </Link>
+          </>
+        )}
       </div>
+      {stage && caseId && (
+        <StageRecommendationCards {...stageState} caseId={caseId} stage={stage} compact={false} />
+      )}
       <div className="studio-contexts">
         {contexts.map((c) => (
           <button
             aria-label={l(c.labelAr, c.labelFr)}
             className={`studio-context ${context?.contextId === c.contextId ? 'active' : ''}`}
             key={c.contextId}
-            onClick={() => setParams({ case: caseId, context: c.contextId })}
+            onClick={() =>
+              setParams({
+                case: caseId,
+                context: c.contextId,
+                ...(stage ? { stage: String(stage) } : {}),
+              })
+            }
             aria-pressed={context?.contextId === c.contextId}
           >
             <strong>{l(c.labelAr, c.labelFr)}</strong>
@@ -81,7 +125,7 @@ export function Recommendations() {
           </button>
         ))}
       </div>
-      {!contexts.length ? (
+      {!contexts.length && stage ? null : !contexts.length ? (
         <Empty
           title={l(
             'لا توجد سياقات متاحة لهذا التكليف',
@@ -99,29 +143,39 @@ export function Recommendations() {
           />
         </Panel>
       ) : (
-        <RecommendationStudio key={key} context={context} caseId={caseId} />
+        <RecommendationStudio key={key} context={context} caseId={caseId} stage={stage} />
       )}
     </>
   );
 }
-function RecommendationStudio({
+export function RecommendationStudio({
   context,
   caseId,
+  stage,
+  selectionParams,
+  inline = false,
 }: {
   context: RecommendationContext;
   caseId: string;
+  stage: Stage | null;
+  selectionParams?: URLSearchParams;
+  inline?: boolean;
 }) {
   const { data, session, refresh } = useWorkspace();
   const { l, b, t, lang } = useLocale();
   const toast = useToast();
   const c = data.cases.find((c) => c.id === caseId)!;
-  const [params] = useSearchParams();
+  const [routeParams] = useSearchParams();
+  const params = inline ? null : (selectionParams ?? routeParams);
   const [groups, setGroups] = useState<AssignedGroup[]>([]),
     [groupId, setGroup] = useState('');
+  const resource = data.resources.find((item) => item.id === params?.get('resource'));
+  const selectedActivity = params?.get('activity') ?? '';
   const [activityId, setActivity] = useState(
-    data.activities.some((a) => a.id === params.get('activity')) ? params.get('activity')! : '',
+    data.activities.some((a) => a.id === selectedActivity) ? selectedActivity : '',
   );
   useEffect(() => {
+    if (inline) return;
     const abort = new AbortController();
     void api<{ groups: AssignedGroup[] }>('/me/assigned-groups', undefined, {
       signal: abort.signal,
@@ -129,12 +183,12 @@ function RecommendationStudio({
       .then((r) => setGroups(r.groups))
       .catch(() => undefined);
     return () => abort.abort();
-  }, []);
+  }, [inline]);
   const fields = [...context.requiredInputs, ...context.optionalInputs];
   const goals = c.goals.filter((g) => g.confirmed && g.confirmedBy && g.confirmedAt);
   const [goalIds, setGoals] = useState(goals.map((g) => g.id)),
     [project, setProject] = useState(''),
-    [workshop, setWorkshop] = useState(params.get('workshop') ?? '');
+    [workshop, setWorkshop] = useState(params?.get('workshop') ?? '');
   const [constraints, setConstraints] = useState<RecommendationConstraints>({
     maxDuration: 60,
     format: 'any',
@@ -143,7 +197,7 @@ function RecommendationStudio({
   });
   const [request, setRequest] = useState(''),
     [additional, setAdditional] = useState(''),
-    [generated, setGenerated] = useState<Generated | null>(null),
+    [generated, setGenerated] = useState<GeneratedRecommendations | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(false);
   const [review, setReview] = useState<{
@@ -152,6 +206,10 @@ function RecommendationStudio({
     } | null>(null),
     [reason, setReason] = useState('');
   const current = useRef('');
+  const inlineResultsHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (inline && busy) inlineResultsHeading.current?.focus();
+  }, [inline, busy]);
   const formKey = JSON.stringify([
     session?.sessionId,
     data.backend?.fingerprint,
@@ -162,6 +220,7 @@ function RecommendationStudio({
     workshop,
     groupId,
     activityId,
+    resource?.id,
     constraints,
     request,
     additional,
@@ -170,7 +229,7 @@ function RecommendationStudio({
   current.current = formKey;
   const [resultKey, setResultKey] = useState('');
   const visible = generated && resultKey === formKey ? generated : null;
-  const materials = [...new Set(data.activities.flatMap((a) => a.materials))];
+  const materials = inline ? [] : [...new Set(data.activities.flatMap((a) => a.materials))];
   const generate = async () => {
     setBusy(true);
     setGenerated(null);
@@ -180,12 +239,13 @@ function RecommendationStudio({
       const result = await centralRecommendationEngine.generate({
         caseId,
         contextId: context.contextId,
+        ...(stage ? { stageId: stage } : {}),
         language: lang,
         goalIds,
         ...(project ? { projectId: project } : {}),
         ...(workshop ? { workshopId: workshop } : {}),
         ...(groupId ? { groupId } : {}),
-        ...(activityId ? { activityId } : {}),
+        ...(activityId || resource ? { activityId: activityId || resource?.id } : {}),
         constraints,
         request,
         additionalConstraints: additional,
@@ -244,22 +304,8 @@ function RecommendationStudio({
       );
     }
   };
-  return (
-    <div className="recommendation-studio">
-      <div className="studio-generation-actions">
-        <p>
-          {l(
-            'راجع الأهداف والمعايير، ثم اضغط على «توليد التوصيات».',
-            'Vérifiez les objectifs et les paramètres, puis cliquez sur « Générer les recommandations ».',
-          )}
-        </p>
-        <Button onClick={() => void generate()} disabled={busy}>
-          <Sparkles size={17} />
-          {busy
-            ? l('جارٍ إعداد المقترحات…', 'Préparation des propositions…')
-            : l('توليد التوصيات', 'Générer les recommandations')}
-        </Button>
-      </div>
+  const form =
+    !inline && (
       <aside>
         <Panel className="studio-form">
           <h2>{l(context.labelAr, context.labelFr)}</h2>
@@ -306,7 +352,12 @@ function RecommendationStudio({
               </select>
             </Field>
           )}
-          {fields.includes('maxDuration') && (
+          {resource && (
+            <p className="small">
+              {l('المورد', 'Ressource')} · {b(resource.title)}
+            </p>
+          )}
+          {!resource && fields.includes('maxDuration') && (
             <Field label={l('نشاط محدد، اختياري', 'Activité précise, facultative')}>
               <select value={activityId} onChange={(e) => setActivity(e.target.value)}>
                 <option value="">
@@ -440,13 +491,32 @@ function RecommendationStudio({
           )}
         </Panel>
       </aside>
-      <div>
-        <Info>
-          {l(
-            'مقترحات استشارية. القبول أو التكييف يسجل رأيك فقط؛ تُخطط التدخلات بإجراء مستقل داخل الملف.',
-            'Propositions consultatives. Accepter ou adapter enregistre seulement votre avis ; la planification se fait séparément dans le dossier.',
-          )}
-        </Info>
+    );
+  const resultsTitle = l('الأنشطة والموارد المقترحة', 'Activités et ressources proposées');
+  const busyLabel = l('جارٍ إعداد المقترحات…', 'Préparation des propositions…');
+  const proposalCount = visible?.recommendations.length ?? 0;
+  const ProposalTitle = inline ? 'h4' : 'h2';
+  const generateLabel = inline
+    ? l('اقتراح أنشطة ملائمة', 'Recommander des activités')
+    : l('توليد التوصيات', 'Générer les recommandations');
+  const results =
+    (!inline || busy || error || visible) && (
+      <div className="studio-results" role={inline ? 'region' : undefined} aria-label={inline ? resultsTitle : undefined}>
+        {inline && (
+          <div className="inline-recommendations-heading">
+            <h3 ref={inlineResultsHeading} tabIndex={-1}>{resultsTitle}</h3>
+            {visible?.mode === 'local' && <Badge>{l('ذكاء اصطناعي محلي', 'IA locale')}</Badge>}
+            {visible?.mode === 'demo' && <Badge>{l('عرض حتمي', 'Démo déterministe')}</Badge>}
+          </div>
+        )}
+        {(!inline || proposalCount > 0) && (
+          <Info>
+            {l(
+              'مقترحات استشارية. القبول أو التكييف يسجل رأيك فقط؛ تُخطط التدخلات بإجراء مستقل داخل الملف.',
+              'Propositions consultatives. Accepter ou adapter enregistre seulement votre avis ; la planification se fait séparément dans le dossier.',
+            )}
+          </Info>
+        )}
         {error && (
           <div className="api-error" role="alert">
             {l(
@@ -455,11 +525,15 @@ function RecommendationStudio({
             )}
           </div>
         )}
-        {visible?.limitations.map((code) => (
-          <p className="backend-status" key={code}>
-            {aiMessage(code, lang)}
-          </p>
-        ))}
+        {visible && (
+          <div role={inline && !proposalCount ? 'status' : undefined}>
+            {visible.limitations.map((code) => (
+              <p className="backend-status" key={code}>
+                {aiMessage(code, lang)}
+              </p>
+            ))}
+          </div>
+        )}
         {visible?.recommendations.length ? (
           visible.recommendations.map((rec) => (
             <Panel className="proposal-card" key={rec.id}>
@@ -471,7 +545,7 @@ function RecommendationStudio({
                   {rec.score}% · {l('ملاءمة المورد', 'pertinence de la ressource')}
                 </Badge>
               </div>
-              <h2>{b(rec.title!)}</h2>
+              <ProposalTitle>{b(rec.title!)}</ProposalTitle>
               <p>{b(rec.summary!)}</p>
               <div className="proposal-reasons">
                 {rec.reasons.map((r, i) => (
@@ -519,13 +593,19 @@ function RecommendationStudio({
               )}
             </Panel>
           ))
+        ) : inline ? (
+          (busy || (visible && !visible.limitations.length)) && (
+            <p className="backend-status" role="status">
+              {busy ? busyLabel : l('لا توجد مقترحات قابلة للعرض', 'Aucune proposition à afficher')}
+            </p>
+          )
         ) : (
           <Panel className="studio-empty">
             <div role={busy ? 'status' : undefined} aria-live="polite">
               <Empty
                 title={
                   busy
-                    ? l('جارٍ إعداد المقترحات…', 'Préparation des propositions…')
+                    ? busyLabel
                     : visible
                       ? l('لا توجد مقترحات قابلة للعرض', 'Aucune proposition à afficher')
                       : l('ستظهر المقترحات هنا', 'Les propositions apparaîtront ici')
@@ -551,6 +631,31 @@ function RecommendationStudio({
           </Panel>
         )}
       </div>
+    );
+  return (
+    <div className={`recommendation-studio${inline ? ' recommendation-studio-inline' : ''}`}>
+      <div className="studio-generation-actions">
+        {!inline && (
+          <p>
+            {l(
+              'راجع الأهداف والمعايير، ثم اضغط على «توليد التوصيات».',
+              'Vérifiez les objectifs et les paramètres, puis cliquez sur « Générer les recommandations ».',
+            )}
+          </p>
+        )}
+        <Button type="button" onClick={() => void generate()} disabled={busy}>
+          <Sparkles size={17} />
+          {busy ? busyLabel : generateLabel}
+        </Button>
+      </div>
+      {form}
+      {results}
+      {inline && (
+        <Link className="text-link" to={`/recommendations?${new URLSearchParams({ case: caseId, context: context.contextId })}`}>
+          {l('ضبط معايير التوصية', 'Ajuster les critères de recommandation')}
+          <ArrowUpRight size={14} />
+        </Link>
+      )}
       <Modal
         open={Boolean(review)}
         onClose={() => setReview(null)}

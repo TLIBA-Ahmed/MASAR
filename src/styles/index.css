@@ -15,7 +15,7 @@
   --surface: #fff;
   --surface-alt: #f8fafb;
   --text: #263b45;
-  --muted: #7b8993;
+  --muted: #586d7a;
   --border: #e6ebee;
   --radius: 13px;
   --shadow: 0 3px 12px #123e5304;
@@ -25,21 +25,6 @@
 :root[lang='fr'] {
   font-family: Inter, sans-serif;
   --font: Inter, sans-serif;
-}
-:root[data-theme='dark'] {
-  color-scheme: dark;
-  --primary: #83c4bd;
-  --teal: #61b99e;
-  --teal-dark: #8ad7be;
-  --bg: #10212b;
-  --surface: #172c37;
-  --surface-alt: #1c333e;
-  --text: #e0e9ee;
-  --muted: #9fadb7;
-  --border: #29414d;
-  --shadow: 0 3px 12px #0001;
-  color: var(--text);
-  background: var(--bg);
 }
 * {
   box-sizing: border-box;
@@ -248,10 +233,6 @@ small {
   background: #dc2626;
   color: white;
 }
-:root[data-theme='dark'] .button.primary {
-  background: #419e85;
-  color: #09271d;
-}
 .icon-button {
   position: relative;
   display: inline-flex;
@@ -366,16 +347,6 @@ small {
 .badge.red {
   background: #fff0f0;
   color: #c94c4c;
-}
-:root[data-theme='dark'] .badge {
-  background: #ffffff0c;
-  color: #bcc8d0;
-}
-:root[data-theme='dark'] .badge.green {
-  color: #73d7b3;
-}
-:root[data-theme='dark'] .badge.orange {
-  color: #ebc57e;
 }
 .avatar {
   display: inline-flex;
@@ -623,9 +594,6 @@ small {
   display: block;
   margin-top: 3px;
 }
-.profile > svg {
-  color: #7d9eae;
-}
 .sidebar-note {
   font-size: 8px;
   color: #7e9fae;
@@ -802,7 +770,6 @@ small {
 .collapsed .nav-new,
 .collapsed .nav-group-title,
 .collapsed .profile > div,
-.collapsed .profile > svg,
 .collapsed .sidebar-note {
   display: none;
 }
@@ -1695,6 +1662,7 @@ small {
 }
 .document-controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 20px;
   padding: 19px 22px;
@@ -2259,10 +2227,6 @@ small {
 }
 .goal-panel > form:not(.inline-form) {
   padding: 0 20px;
-}
-.goal-panel > .full-width {
-  width: calc(100% - 40px);
-  margin: 20px 20px 0;
 }
 .inline-form {
   display: flex;

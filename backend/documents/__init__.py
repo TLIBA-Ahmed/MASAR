@@ -47,6 +47,7 @@ def approve(c,e,version_id,reason):
     policy=AuthorizationService(c,e)
     version=one(c,'SELECT * FROM document_versions WHERE id=:id',id=version_id)
     if not version or not policy.can_access_document(version['document_id'],'write'):policy.deny('document')
+    if version['form_id']:raise HTTPException(409,detail={'code':'USE_FORM_VALIDATION'})
     if version['status']!='draft':raise HTTPException(409,detail={'code':'IMMUTABLE_VERSION'})
     from sqlalchemy import text
     c.execute(text("UPDATE document_versions SET status='validated',payload=payload||jsonb_build_object('approvalReason',CAST(:reason AS text)) WHERE id=:id"),{'id':version_id,'reason':reason})

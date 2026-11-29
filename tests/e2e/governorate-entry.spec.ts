@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { chooseDemoWorkplace } from './entry-helpers';
+import { chooseDemoWorkplace, demoCode, demoLoginButton } from './entry-helpers';
 
 test('accueil : 24 territoires, clavier, sélection bilingue et login conservé sans GPS', async ({
   page,
@@ -49,10 +49,12 @@ test('accueil : 24 territoires, clavier, sélection bilingue et login conservé 
   await expect(page.locator('.login-content select')).toBeEnabled();
   await expect(page.locator('.login-content select option[value="p5"]')).toHaveCount(0);
   await page.locator('.login-content select').selectOption('p3');
+  await page.getByLabel(/Code d’accès de démo/).fill(demoCode('p3'));
   await page.screenshot({ path: '.tmp/login-governorate-fr.png', fullPage: true });
-  await page.getByRole('button', { name: 'S’identifier avec e-Houwiya', exact: true }).click();
-  await expect(page).toHaveURL(/\/assigned-children$/);
-  await expect(page.locator('.assigned-group-card')).toHaveCount(1);
+  await page.getByRole('button', { name: demoLoginButton, exact: true }).click();
+  await expect(page).toHaveURL(/\/child-journey$/);
+  await expect(page.locator('.journey-child-card')).toHaveCount(7);
+  await expect(page.locator('.journey-child-header')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -62,16 +64,16 @@ test('retour interne : le dossier autorisé et son étape sont conservés après
   await page.goto('/child-journey/CDIS-024?stage=3');
   await expect(page).toHaveURL(/\/$/);
   await chooseDemoWorkplace(page);
-  await page.getByRole('button', { name: 'S’identifier avec e-Houwiya', exact: true }).click();
-  await expect(page).toHaveURL(/\/child-journey\/CDIS-024\?stage=3$/);
-  await expect(page.locator('[data-summary-stage]')).toHaveCount(5);
-  await expect(page.locator('.journey-child-header')).toContainText('CDIS-024');
+  await page.getByRole('button', { name: demoLoginButton, exact: true }).click();
+  await expect(page).toHaveURL(/\/cases\/CDIS-024\/stages\/3$/);
+  await expect(page.locator('[data-summary-stage="3"]')).toHaveCount(1);
+  await expect(page.locator('.stage-case-meta .mono')).toHaveText(/^\d{8}$/);
 });
 
 test('retour interne : un autre centre ne peut pas ouvrir le dossier demandé', async ({ page }) => {
   await page.goto('/child-journey/CDIS-024');
   await chooseDemoWorkplace(page, 'p5');
-  await page.getByRole('button', { name: 'S’identifier avec e-Houwiya', exact: true }).click();
+  await page.getByRole('button', { name: demoLoginButton, exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Accès refusé', exact: true })).toBeVisible();
   await expect(page.locator('[data-summary-stage]')).toHaveCount(0);
   const status = await page.evaluate(
@@ -87,10 +89,14 @@ test('contexte falsifié : le backend refuse le centre et le formulaire permet d
   await chooseDemoWorkplace(page);
   await page.route('**/api/v1/auth/demo/login', async (route) => {
     await route.continue({
-      postData: JSON.stringify({ employee_id: 'p3', governorate_id: 'TN-81', centre_id: 'gabes' }),
+      postData: JSON.stringify({
+        ...route.request().postDataJSON(),
+        governorate_id: 'TN-81',
+        centre_id: 'gabes',
+      }),
     });
   });
-  await page.getByRole('button', { name: 'S’identifier avec e-Houwiya', exact: true }).click();
+  await page.getByRole('button', { name: demoLoginButton, exact: true }).click();
   await expect(page.getByRole('alert')).toContainText(
     'ne correspond pas à vos affectations actives',
   );

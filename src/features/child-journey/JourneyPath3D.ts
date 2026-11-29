@@ -1,64 +1,91 @@
 import * as THREE from 'three';
-import { points } from './mapGeometry';
-import type { JourneyCheckpointData } from './types';
-import type { Stage } from '../../types';
+import { roadOutline, journeyGeometry } from './mapGeometry';
+import type { JourneyMapLayout } from './mapGeometry';
+import type { RoadPoint, RoadSegment } from './mapGeometry';
 
-export function createJourneyPath(checkpoints: JourneyCheckpointData[], hasExtension: boolean) {
-  const group = new THREE.Group();
-  for (let i = 1; i < 5; i++) {
-    const from = points[i as Stage],
-      to = points[(i + 1) as Stage];
-    const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(from[0], 0.48, from[1]),
-      new THREE.Vector3((from[0] + to[0]) / 2 + 0.16, 0.53, (from[1] + to[1]) / 2),
-      new THREE.Vector3(to[0], 0.48, to[1]),
-    ]);
-    if (checkpoints[i - 1]?.status === 'completed') {
-      group.add(
-        new THREE.Mesh(
-          new THREE.TubeGeometry(curve, 24, 0.028, 6, false),
-          new THREE.MeshStandardMaterial({ color: '#278a75', roughness: 0.55 }),
-        ),
-      );
-    } else {
-      const line = new THREE.Line(
-        new THREE.BufferGeometry().setFromPoints(curve.getPoints(36)),
-        new THREE.LineDashedMaterial({
-          color: '#78949e',
-          dashSize: 0.12,
-          gapSize: 0.09,
-          transparent: true,
-          opacity: 0.8,
-        }),
-      );
-      line.computeLineDistances();
-      group.add(line);
+const roadDepth = 0.17;
+const bevel = 0.025;
+export const roadSurfaceHeight = roadDepth + bevel;
+
+function curveFor(segment: RoadSegment) {
+  const [start, first, second, end] = segment.map(([x, z]) => new THREE.Vector3(x, 0, z));
+  return new THREE.CubicBezierCurve3(start, first, second, end);
+}
+
+function footprint(outline: RoadPoint[]) {
+  const footprint = new THREE.Shape(outline.map(([x, z]) => new THREE.Vector2(x, -z)));
+  footprint.closePath();
+  return footprint;
+}
+
+function markings(
+  curve: THREE.Curve<THREE.Vector3>,
+  width: number,
+  color: string,
+  dash: number,
+  gap: number,
+) {
+  const distance = curve.getLength();
+  const shapes: THREE.Shape[] = [];
+  for (let start = gap / 2; start + dash / 2 < distance; start += dash + gap) {
+    const length = Math.min(dash, distance - start - gap / 4);
+    const centres = Array.from({ length: 5 }, (_, i): RoadPoint => {
+      const { x, z } = curve.getPointAt((start + (length * i) / 4) / distance);
+      return [x, z];
+    });
+    shapes.push(footprint(roadOutline(centres, () => width / 2)));
+  }
+  const geometry = new THREE.ShapeGeometry(shapes);
+  geometry.rotateX(-Math.PI / 2);
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color }));
+  mesh.position.y = roadSurfaceHeight + 0.012;
+  return mesh;
+}
+
+export function createJourneyPath(layout: JourneyMapLayout) {
+  const { segments, surface: outline } = journeyGeometry(layout);
+  const curve = new THREE.CurvePath<THREE.Vector3>();
+  segments.forEach((segment) => curve.add(curveFor(segment)));
+  const geometry = new THREE.ExtrudeGeometry(footprint(outline), {
+    depth: roadDepth,
+    bevelEnabled: true,
+    bevelSize: bevel,
+    bevelThickness: bevel,
+    bevelSegments: 1,
+  });
+  geometry.rotateX(-Math.PI / 2);
+  const surface = new THREE.Mesh(geometry, [
+    new THREE.MeshStandardMaterial({ color: '#154061', roughness: 0.87 }),
+    new THREE.MeshStandardMaterial({ color: '#102d42', roughness: 0.91 }),
+  ]);
+  surface.castShadow = true;
+  const path = new THREE.Group();
+  path.add(surface, markings(curve, 0.045, '#e3f3f5', 0.34, 0.23));
+  if (layout === 'horizontal') {
+    const base = new THREE.CylinderGeometry(0.52, 0.6, 0.35, 40);
+    const pedestal = new THREE.MeshStandardMaterial({ color: '#2e7d7c', roughness: 0.46 });
+    for (const [x, z] of Object.values(journeyGeometry(layout).points)) {
+      const marker = new THREE.Mesh(base, pedestal);
+      marker.position.set(x, roadSurfaceHeight, z);
+      marker.castShadow = true;
+      path.add(marker);
     }
   }
-  if (hasExtension) {
-    const a = points[4],
-      b = points[3];
-    const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(a[0], 0.55, a[1]),
-      new THREE.Vector3(a[0] - 0.85, 0.65, (a[1] + b[1]) / 2),
-      new THREE.Vector3(b[0], 0.55, b[1]),
-    ]);
-    const loop = new THREE.Line(
-      new THREE.BufferGeometry().setFromPoints(curve.getPoints(48)),
-      new THREE.LineDashedMaterial({ color: '#d49137', dashSize: 0.11, gapSize: 0.06 }),
-    );
-    loop.computeLineDistances();
-    group.add(loop);
-    const arrow = new THREE.Mesh(
-      new THREE.ConeGeometry(0.08, 0.2, 8),
-      new THREE.MeshBasicMaterial({ color: '#d49137' }),
-    );
-    arrow.position.copy(curve.getPoint(0.9));
-    arrow.quaternion.setFromUnitVectors(
-      new THREE.Vector3(0, 1, 0),
-      curve.getTangent(0.9).normalize(),
-    );
-    group.add(arrow);
-  }
-  return group;
+  return path;
+}
+
+export function createJourneyExtension(layout: JourneyMapLayout) {
+  const outcome = new THREE.Group();
+  const branch = curveFor(journeyGeometry(layout).extension);
+  const trail = markings(branch, 0.058, '#a85f16', 0.12, 0.09);
+  trail.position.y += 0.012;
+  const arrow = new THREE.Mesh(
+    new THREE.ConeGeometry(0.065, 0.18, 8),
+    new THREE.MeshBasicMaterial({ color: '#a85f16' }),
+  );
+  arrow.position.copy(branch.getPointAt(0.83));
+  arrow.position.y = trail.position.y;
+  arrow.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), branch.getTangentAt(0.83));
+  outcome.add(trail, arrow);
+  return outcome;
 }

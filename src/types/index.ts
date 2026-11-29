@@ -2,7 +2,8 @@ export type Language = 'ar' | 'fr';
 export type Bi = { ar: string; fr: string };
 export const bi = (ar: string, fr: string): Bi => ({ ar, fr });
 export type Stage = 1 | 2 | 3 | 4 | 5;
-export type Role = 'social' | 'psychologist' | 'educator' | 'administration';
+export type Role =
+  'social' | 'psychologist' | 'educator' | 'administration' | 'regional_admin' | 'national_admin';
 export type ResourceKind =
   | 'case'
   | 'form'
@@ -69,10 +70,10 @@ export interface Professional {
   id: string;
   name: Bi;
   role: Role;
-  specialty: Bi;
+  specialty?: Bi;
   centerId: string;
-  email: string;
-  availability: string;
+  email?: string;
+  availability?: string;
 }
 export interface CaseAssignment {
   caseId: string;
@@ -168,6 +169,8 @@ export interface FieldDefinition {
   help?: Bi;
   min?: number;
   max?: number;
+  sourceReference?: string;
+  justification?: string;
 }
 export interface FormSection {
   id: string;
@@ -194,6 +197,8 @@ export interface FormSubmission {
   authorId: string;
   version: number;
   definitionVersion: number;
+  stage?: Stage;
+  cycle?: number;
 }
 export interface ActivityTemplate {
   id: string;
@@ -382,10 +387,12 @@ export interface AppData {
       {
         categories: Record<string, { read: boolean; write: boolean }>;
         forms: Record<string, boolean>;
-        identity?: { read: boolean; write: boolean };
+        formWrites?: Record<string, boolean>;
+        identity?: { display?: boolean; read: boolean; write: boolean };
       }
     >;
     templates: Record<string, RecommendationContext[]>;
+    formCatalogue?: { definition: FormDefinition; current: boolean }[];
     documentMetadata: {
       id: string;
       case_id: string;

@@ -84,7 +84,8 @@ export class AccessPolicyService {
   canRead(data: AppData, user: SessionContext | null, resource: AccessResource): boolean {
     if (user?.authority === 'server' && data.backend) {
       const ids = [...(resource.caseIds ?? []), ...(resource.caseId ? [resource.caseId] : [])];
-      if (resource.formId && resource.caseId) return Boolean(data.backend.access[resource.caseId]?.forms[resource.formId]);
+      if (resource.formId && resource.caseId)
+        return Boolean(data.backend.access[resource.caseId]?.forms[resource.formId]);
       return ids.every((id) => data.cases.some((c) => c.id === id));
     }
     if (
@@ -111,9 +112,12 @@ export class AccessPolicyService {
       kind,
       caseId,
       sensitivity: getForm(formId)?.role === 'psychologist' ? 'psychological' : 'team',
-      requiredPermissions: ['F02', 'F08', 'F12'].includes(formId)
+      allowedRoles: ['F18', 'F19', 'F20', 'F21', 'F22'].includes(formId)
+        ? ['psychologist']
+        : undefined,
+      requiredPermissions: ['F02', 'F08', 'F12', 'F17', 'F18', 'F19', 'F22'].includes(formId)
         ? ['evaluation.read']
-        : ['F13', 'F14'].includes(formId)
+        : ['F13', 'F14', 'F16', 'F20', 'F21'].includes(formId)
           ? ['project.read']
           : [],
     };
@@ -180,7 +184,8 @@ export class AccessPolicyService {
     };
   }
   contextKey(data: AppData, user: SessionContext | null): string {
-    if (user?.authority === 'server') return `${user.sessionId}:${data.backend?.fingerprint ?? 'empty'}`;
+    if (user?.authority === 'server')
+      return `${user.sessionId}:${data.backend?.fingerprint ?? 'empty'}`;
     if (!this.isActive(data, user)) return 'anonymous';
     return JSON.stringify([
       accessPolicyVersion,

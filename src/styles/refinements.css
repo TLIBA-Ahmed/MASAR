@@ -214,50 +214,6 @@
 :root[lang='fr'] .journey-stepper strong {
   font-size: 10px;
 }
-:root[data-theme='dark'] .stage-summary h3 {
-  color: #a2b6c0;
-}
-:root[data-theme='dark'] .person-cell strong {
-  color: #d7e6ec;
-}
-:root[data-theme='dark'] .data-table td {
-  color: #afc2cb;
-}
-:root[data-theme='dark'] .overview-strip-title strong {
-  color: #adc1c9;
-}
-:root[data-theme='dark'] .info-box {
-  background: #203b4a;
-  border-color: #2d4b5c;
-  color: #b1cad7;
-}
-:root[data-theme='dark'] .info-box.orange {
-  background: #3b3527;
-  border-color: #514735;
-  color: #d3be96;
-}
-:root[data-theme='dark'] .info-box.green {
-  background: #213c34;
-  border-color: #2b5143;
-  color: #a5d2b9;
-}
-:root[data-theme='dark'] .form-section-nav > button.active,
-:root[data-theme='dark'] .category-chips > button.active {
-  background: #24483b;
-  color: #9bd6b9;
-}
-:root[data-theme='dark'] .message.mine,
-:root[data-theme='dark'] .selected-participant {
-  background: #234639;
-  border-color: #35654b;
-  color: #bddac8;
-}
-:root[data-theme='dark'] .kanban-column {
-  background: #13252e;
-}
-:root[data-theme='dark'] .print-preview-scroll {
-  color: #263238;
-}
 @media (max-width: 1250px) {
   .stage-summary h3 {
     font-size: 11px;

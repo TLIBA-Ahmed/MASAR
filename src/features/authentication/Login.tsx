@@ -26,6 +26,7 @@ export function Login() {
   const { signIn, error, retry, identityMode } = useAppStore();
   const [workplace] = useState(readWorkplace);
   const [profile, setProfile] = useState(''),
+    [accessCode, setAccessCode] = useState(''),
     [loginError, setLoginError] = useState<string | null>(null),
     [busy, setBusy] = useState(false);
   const centres = useEntryResource<EntryCentre[]>(
@@ -38,6 +39,7 @@ export function Login() {
   );
   const governorate = governorates.find((g) => g.id === workplace?.governorateId);
   const centre = centres.data?.find((c) => c.id === workplace?.centreId);
+  const showDemoCode = identityMode === 'demo' && centre?.isDemo;
   const availableProfiles = profiles.data ?? [];
   const selectedProfile = availableProfiles.some((p) => p.id === profile)
     ? profile
@@ -76,10 +78,12 @@ export function Login() {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (!selectedProfile || !centre) return;
+              if (!selectedProfile || !centre || !accessCode.trim() || busy) return;
               setLoginError(null);
               setBusy(true);
-              void signIn(selectedProfile, workplace).catch((err: unknown) => {
+              const code = accessCode.trim();
+              setAccessCode('');
+              void signIn(selectedProfile, workplace, code).catch((err: unknown) => {
                 setLoginError(err instanceof ApiError ? err.code : 'ENTRY_UNAVAILABLE');
                 toast(
                   l('تعذّر فتح الجلسة التجريبية.', 'Impossible d’ouvrir la session de démo.'),
@@ -114,14 +118,16 @@ export function Login() {
                       'Le gouvernorat ou le centre ne correspond pas à vos affectations actives. Changez de gouvernorat ou de centre puis réessayez.',
                     )
                   : loginError === 'INVALID_IDENTITY'
-                    ? l(
-                        'الملف المهني غير متاح أو لم يعد نشطاً.',
-                        'Le profil professionnel n’est pas disponible ou n’est plus actif.',
-                      )
-                    : l(
-                        'تعذر فتح الجلسة. تحقق من توفر الخادم ثم أعد المحاولة.',
-                        'Impossible d’ouvrir la session. Vérifiez la disponibilité du serveur puis réessayez.',
-                      )}
+                    ? l('الحساب أو رمز الدخول غير صالح.', 'Compte ou code d’accès incorrect.')
+                    : loginError === 'ACTIVE_SESSION'
+                      ? l(
+                          'توجد جلسة نشطة. أعد تحميل الصفحة ثم سجّل الخروج أولاً.',
+                          'Une session est déjà ouverte. Actualisez la page, puis déconnectez-vous.',
+                        )
+                      : l(
+                          'تعذر فتح الجلسة. تحقق من توفر الخادم ثم أعد المحاولة.',
+                          'Impossible d’ouvrir la session. Vérifiez la disponibilité du serveur puis réessayez.',
+                        )}
                 <br />
                 <Link to="/">{l('تغيير الولاية', 'Changer de gouvernorat')}</Link>
               </div>
@@ -149,7 +155,10 @@ export function Login() {
               <select
                 value={selectedProfile}
                 disabled={!availableProfiles.length || busy}
-                onChange={(e) => setProfile(e.target.value)}
+                onChange={(e) => {
+                  setProfile(e.target.value);
+                  setAccessCode('');
+                }}
               >
                 {!availableProfiles.length && (
                   <option value="">
@@ -165,12 +174,30 @@ export function Login() {
                 ))}
               </select>
             </Field>
+            <Field required label={l('رمز الدخول التجريبي', 'Code d’accès de démo')}>
+              <input
+                type="password"
+                autoComplete="current-password"
+                inputMode="numeric"
+                aria-describedby={showDemoCode ? 'demo-access-code-hint' : undefined}
+                value={accessCode}
+                onChange={(e) => setAccessCode(e.target.value)}
+                required
+                disabled={busy || !selectedProfile}
+              />
+            </Field>
+            {showDemoCode && (
+              <small className="field-help" id="demo-access-code-hint">
+                {l('استخدم الرمز 1234 لتسجيل الدخول.', 'Saisissez 1234 pour vous connecter.')}
+              </small>
+            )}
             <Button
               type="submit"
               className="login-submit"
               disabled={
                 busy ||
                 !selectedProfile ||
+                !accessCode.trim() ||
                 !centre ||
                 identityMode !== 'demo' ||
                 profiles.error ||
@@ -180,7 +207,7 @@ export function Login() {
               <Fingerprint size={21} />
               {busy
                 ? l('جارٍ فتح مساحة العمل…', 'Ouverture de votre espace…')
-                : l('تسجيل الدخول بواسطة الهوية الرقمية', 'S’identifier avec e-Houwiya')}
+                : l('الدخول إلى حسابي التجريبي', 'Se connecter à mon compte de démo')}
               {lang === 'ar' ? <ArrowLeft size={18} /> : <ArrowRight size={18} />}
             </Button>
           </form>

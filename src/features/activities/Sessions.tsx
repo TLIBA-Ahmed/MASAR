@@ -6,6 +6,7 @@ import type { ActivityParticipation, ActivitySession } from '../../types';
 import { useWorkspace } from '../../hooks/useWorkspace';
 import { useLocale } from '../../i18n';
 import { completeSession } from '../../services/actions';
+import { api } from '../../services/api';
 import {
   Badge,
   Button,
@@ -25,20 +26,32 @@ function SessionRecord({
   onClose: () => void;
 }) {
   const { l, b, t } = useLocale();
-  const { data, mutate } = useWorkspace();
+  const { data, mutate, refresh, session: currentUser } = useWorkspace();
   const run = useAction();
   const [participants, setParticipants] = useState<ActivityParticipation[]>(() =>
       structuredClone(session?.participants ?? []),
     ),
     [adaptations, setAdaptations] = useState(session?.adaptations ?? '');
-  const readonly = session?.status === 'completed';
+  const [correcting, setCorrecting] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const canEdit =
+    session?.educatorId === currentUser?.professionalId &&
+    Boolean(session?.participants.length) &&
+    session?.participants.every(
+      (participant) => data.backend?.access[participant.caseId]?.categories.educational?.write,
+    ) &&
+    !['postponed', 'cancelled'].includes(session?.status ?? '');
+  const completed = session?.status === 'completed';
+  const readonly = !canEdit || (completed && !correcting);
   const update = (caseId: string, key: keyof ActivityParticipation, value: string) =>
     setParticipants((prev) => prev.map((p) => (p.caseId === caseId ? { ...p, [key]: value } : p)));
   return (
     <Modal
       wide
       open={Boolean(session)}
-      onClose={onClose}
+      onClose={() => {
+        if (!saving) onClose();
+      }}
       title={l('سجل الحصة التربوية', 'Compte rendu de séance')}
       description={
         session
@@ -48,27 +61,40 @@ function SessionRecord({
     >
       {session && (
         <form
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
-            const result = run(
-              () => {
-                mutate((d, s) => completeSession(d, s, session.id, participants, adaptations));
-                return true;
-              },
-              l(
-                'حُفظت الحصة وأضيفت ملاحظاتها إلى ملف كل مشارك وF05 وF06.',
-                'La séance et ses observations alimentent chaque dossier, F05 et F06.',
-              ),
-            );
-            if (result) onClose();
+            if (readonly || saving) return;
+            setSaving(true);
+            try {
+              const saved = await run(
+                async () => {
+                  if (completed) {
+                    await api(
+                      `/sessions/${encodeURIComponent(session.id)}`,
+                      { ...session, participants },
+                      { method: 'PUT' },
+                    );
+                    void refresh();
+                  } else {
+                    await mutate((data, user) =>
+                      completeSession(data, user, session.id, participants, adaptations),
+                    );
+                  }
+                  return true;
+                },
+                completed
+                  ? l('حُفظ تصحيح الحضور.', 'La correction de présence a été enregistrée.')
+                  : l('حُفظ سجل الحصة.', 'Le compte rendu de séance a été enregistré.'),
+              );
+              if (saved) onClose();
+            } finally {
+              setSaving(false);
+            }
           }}
         >
           <div className="dialog-body">
             <Info tone="orange">
-              {l(
-                'محاكاة إنجاز لأغراض العرض. المشاركة تصف هذه الحصة فقط، دون تصنيف دائم للطفل.',
-                'Réalisation simulée pour la démonstration. La participation décrit cette séance uniquement, sans étiquette permanente.',
-              )}
+              {l('تصف المشاركة هذه الحصة فقط.', 'La participation décrit uniquement cette séance.')}
             </Info>
             {participants.map((p) => {
               const c = data.cases.find((c) => c.id === p.caseId)!;
@@ -81,7 +107,7 @@ function SessionRecord({
                   <div className="form-grid">
                     <Field label={l('الحضور', 'Présence')}>
                       <select
-                        disabled={readonly}
+                        disabled={readonly || saving}
                         value={p.attendance}
                         onChange={(e) => update(p.caseId, 'attendance', e.target.value)}
                       >
@@ -94,7 +120,7 @@ function SessionRecord({
                     </Field>
                     <Field label={l('المشاركة في هذه الحصة', 'Participation à cette séance')}>
                       <select
-                        disabled={readonly}
+                        disabled={readonly || completed || saving}
                         value={p.engagement}
                         onChange={(e) => update(p.caseId, 'engagement', e.target.value)}
                       >
@@ -108,7 +134,7 @@ function SessionRecord({
                       label={l('الملاحظات المهنية', 'Observations professionnelles')}
                     >
                       <textarea
-                        disabled={readonly}
+                        disabled={readonly || saving}
                         required={p.attendance === 'present'}
                         value={p.observations}
                         onChange={(e) => update(p.caseId, 'observations', e.target.value)}
@@ -116,7 +142,7 @@ function SessionRecord({
                     </Field>
                     <Field label={l('التقدم الملاحظ', 'Progrès observés')}>
                       <textarea
-                        disabled={readonly}
+                        disabled={readonly || completed || saving}
                         value={p.progress}
                         onChange={(e) => update(p.caseId, 'progress', e.target.value)}
                       />
@@ -129,20 +155,29 @@ function SessionRecord({
               label={l('التكييفات والتوصيات للحصة القادمة', 'Adaptations et suites proposées')}
             >
               <textarea
-                disabled={readonly}
+                disabled={readonly || completed || saving}
                 value={adaptations}
                 onChange={(e) => setAdaptations(e.target.value)}
               />
             </Field>
           </div>
           <div className="dialog-footer">
-            <Button variant="secondary" type="button" onClick={onClose}>
+            <Button variant="secondary" type="button" onClick={onClose} disabled={saving}>
               {t('close')}
             </Button>
+            {completed && canEdit && !correcting && (
+              <Button type="button" variant="secondary" onClick={() => setCorrecting(true)}>
+                {l('تصحيح الحضور', 'Corriger la présence')}
+              </Button>
+            )}
             {!readonly && (
-              <Button type="submit">
+              <Button type="submit" disabled={saving}>
                 <CheckCheck size={16} />
-                {l('تسجيل إنجاز تجريبي', 'Enregistrer la réalisation simulée')}
+                {saving
+                  ? t('loading')
+                  : completed
+                    ? l('حفظ التصحيح', 'Enregistrer la correction')
+                    : l('حفظ سجل الحصة', 'Enregistrer la séance')}
               </Button>
             )}
           </div>
@@ -155,8 +190,8 @@ export function Sessions({ attendance = false }: { attendance?: boolean }) {
   const { l, b, t, date } = useLocale();
   const { data, cases } = useWorkspace();
   const [params, setParams] = useSearchParams();
-  const [status, setStatus] = useState(''),
-    [caseId, setCaseId] = useState('');
+  const [status, setStatus] = useState('');
+  const caseId = params.get('caseId') ?? '';
   const ids = new Set(cases.map((c) => c.id));
   const sessions = data.sessions
     .filter(
@@ -202,7 +237,13 @@ export function Sessions({ attendance = false }: { attendance?: boolean }) {
           <select
             value={caseId}
             aria-label={l('ملف الطفل', 'Dossier enfant')}
-            onChange={(e) => setCaseId(e.target.value)}
+            onChange={(event) => {
+              const next = new URLSearchParams(params);
+              next.delete('session');
+              if (event.target.value) next.set('caseId', event.target.value);
+              else next.delete('caseId');
+              setParams(next);
+            }}
           >
             <option value="">{l('جميع الملفات', 'Tous les dossiers')}</option>
             {cases.map((c) => (
@@ -253,7 +294,14 @@ export function Sessions({ attendance = false }: { attendance?: boolean }) {
                       </Badge>
                     </td>
                     <td>
-                      <Button variant="secondary" onClick={() => setParams({ session: s.id })}>
+                      <Button
+                        variant="secondary"
+                        onClick={() => {
+                          const next = new URLSearchParams(params);
+                          next.set('session', s.id);
+                          setParams(next);
+                        }}
+                      >
                         {s.status === 'completed'
                           ? l('عرض السجل', 'Voir le compte rendu')
                           : l('تسجيل الحصة', 'Renseigner la séance')}
@@ -271,7 +319,11 @@ export function Sessions({ attendance = false }: { attendance?: boolean }) {
       <SessionRecord
         key={selected?.id ?? 'none'}
         session={selected}
-        onClose={() => setParams({})}
+        onClose={() => {
+          const next = new URLSearchParams(params);
+          next.delete('session');
+          setParams(next);
+        }}
       />
     </>
   );

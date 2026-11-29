@@ -937,11 +937,24 @@
 }
 .conversation > header > div {
   flex: 1;
+  min-width: 0;
 }
 .conversation > header p {
   font-size: 9px;
   color: var(--muted);
   margin-top: 5px;
+}
+.conversation-participants {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  font-size: 11px;
+}
+.conversation-participants span {
+  color: var(--muted);
 }
 .message-list {
   padding: 25px;
@@ -1452,13 +1465,29 @@
   font-size: 9px;
   color: var(--muted);
 }
-.professional-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px;
-}
 .professional-card {
+  max-width: 640px;
   padding: 25px;
+}
+.colleague-directory {
+  margin-block-start: 26px;
+}
+.colleague-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+  gap: 14px;
+  list-style: none;
+  padding: 0;
+}
+.colleague-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+}
+.colleague-card p {
+  margin-block: 4px 0;
+  color: var(--muted);
 }
 .professional-card h2 {
   font-size: 21px;
@@ -1494,47 +1523,6 @@
 .professional-contribution small {
   font-size: 10px;
   color: var(--muted);
-}
-.professional-actions {
-  display: flex;
-  gap: 10px;
-  margin-top: 22px;
-  flex-wrap: wrap;
-}
-.professional-actions .button {
-  font-size: 11px;
-}
-.profile-navigation {
-  display: flex;
-  gap: 12px;
-  margin: 23px 0;
-}
-.settings-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 24px;
-}
-.settings-card {
-  padding: 25px;
-}
-.settings-card-title {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-bottom: 22px;
-}
-.settings-card-title h2 {
-  font-size: 17px;
-}
-.settings-card-title p {
-  font-size: 11px;
-  color: var(--muted);
-  margin-top: 5px;
-}
-.settings-card > p {
-  font-size: 12px;
-  color: var(--muted);
-  margin: 15px 0 22px;
 }
 .transfer-panel {
   margin-top: 25px;
@@ -1988,29 +1976,14 @@
   .national-table .stage-summary {
     grid-template-columns: repeat(5, minmax(125px, 1fr));
   }
-  .settings-grid {
-    grid-template-columns: 1fr;
-  }
-  .settings-card {
-    padding: 22px;
-  }
-  .settings-card-title h2 {
-    font-size: 16px;
-  }
   .transfer-list > div {
     flex-wrap: wrap;
   }
   .transfer-list > div > span:first-child {
     flex-basis: 100%;
   }
-  .professional-grid {
-    grid-template-columns: 1fr;
-  }
   .professional-card {
     padding: 23px;
-  }
-  .professional-actions .button {
-    font-size: 11px;
   }
   .intervention-item {
     padding: 20px;

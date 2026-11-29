@@ -78,10 +78,10 @@ export function SearchResults({
                   </div>
                   <ArrowUpLeft className="direction-arrow" size={16} />
                 </Link>
-                {!compact && r.caseId && (
+                {!compact && r.caseId && r.path !== `/cases/${encodeURIComponent(r.caseId)}` && (
                   <Link
                     className="search-result-journey text-link"
-                    to={`/child-journey/${encodeURIComponent(r.caseId)}`}
+                    to={`/cases/${encodeURIComponent(r.caseId)}`}
                     onClick={onOpen}
                   >
                     {l('متابعة مسار الطفل', "Suivi du parcours de l'enfant")}

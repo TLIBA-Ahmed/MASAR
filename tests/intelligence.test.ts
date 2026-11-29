@@ -484,7 +484,9 @@ describe('Validation humaine, dossier et persistance', () => {
     expect(migrated.children).toEqual(data.children);
     expect(migrated.resources.length).toBeGreaterThan(0);
     expect(migrated.cases).toHaveLength(40);
-    expect(forms).toHaveLength(15);
+    expect(forms.slice(0, 15).map((form) => form.id)).toEqual(
+      Array.from({ length: 15 }, (_, index) => `F${String(index + 1).padStart(2, '0')}`),
+    );
     expect(new Set(migrated.cases.map((c) => c.stage)).size).toBe(5);
   });
 });

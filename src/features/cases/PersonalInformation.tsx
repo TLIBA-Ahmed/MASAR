@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ShieldCheck, LockKeyhole } from 'lucide-react';
 import { useLocale } from '../../i18n';
 import { useWorkspace } from '../../hooks/useWorkspace';
+import { DraftNavigationGuard, useConfirmDiscard } from '../../hooks/useUnsavedChanges';
 import { api } from '../../services/api';
 import { useJourneyResource } from '../child-journey/useJourneyResource';
 import { Panel, SectionHeading, Info, Button, Field } from '../../components/ui';
@@ -17,7 +18,13 @@ interface ChildIdentityDTO {
 }
 
 /** Deliberately component-local: never stored in the workspace, IndexedDB or exports. */
-export function PersonalInformation({ caseId }: { caseId: string }) {
+export function PersonalInformation({
+  caseId,
+  onUpdated,
+}: {
+  caseId: string;
+  onUpdated?: () => void;
+}) {
   const { l, b, date } = useLocale();
   const { data } = useWorkspace();
   const [visible, setVisible] = useState(!document.hidden);
@@ -91,7 +98,10 @@ export function PersonalInformation({ caseId }: { caseId: string }) {
               key={identity.version}
               identity={identity}
               caseId={caseId}
-              onSaved={retry}
+              onSaved={() => {
+                retry();
+                onUpdated?.();
+              }}
             />
           )}
         </>
@@ -110,17 +120,20 @@ function IdentityEditor({
   onSaved: () => void;
 }) {
   const { l } = useLocale();
+  const confirmDiscard = useConfirmDiscard();
   const [editing, setEditing] = useState(false),
     [pending, setPending] = useState(false),
     [error, setError] = useState(false);
   const existing = identity.personal_information.name;
-  const [draft, setDraft] = useState({
+  const initial = {
     ar: typeof existing === 'object' ? existing.ar : '',
     fr: typeof existing === 'object' ? existing.fr : '',
     birthDate: identity.birth_date ?? '',
     address: String(identity.personal_information.address ?? ''),
     phone: String(identity.personal_information.phone ?? ''),
-  });
+  };
+  const [draft, setDraft] = useState(initial);
+  const dirty = Object.keys(initial).some((key) => initial[key as keyof typeof initial] !== draft[key as keyof typeof draft]);
   if (!editing)
     return (
       <Button variant="secondary" onClick={() => setEditing(true)}>
@@ -154,6 +167,7 @@ function IdentityEditor({
           .finally(() => setPending(false));
       }}
     >
+      <DraftNavigationGuard dirty={dirty} />
       <div className="form-grid">
         {Object.entries(draft).map(([key, value], i) => (
           <Field
@@ -171,6 +185,7 @@ function IdentityEditor({
             <input
               type={key === 'birthDate' ? 'date' : 'text'}
               required={['ar', 'fr', 'birthDate'].includes(key)}
+              disabled={pending}
               value={value}
               onChange={(e) => setDraft((v) => ({ ...v, [key]: e.target.value }))}
             />
@@ -188,7 +203,12 @@ function IdentityEditor({
       <Button disabled={pending} type="submit">
         {l('حفظ', 'Enregistrer')}
       </Button>{' '}
-      <Button type="button" variant="secondary" onClick={() => setEditing(false)}>
+      <Button type="button" variant="secondary" disabled={pending} onClick={() => {
+        if (dirty && !confirmDiscard()) return;
+        setDraft(initial);
+        setError(false);
+        setEditing(false);
+      }}>
         {l('إلغاء', 'Annuler')}
       </Button>
     </form>

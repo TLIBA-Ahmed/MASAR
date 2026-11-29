@@ -1,5 +1,6 @@
 """Local synthetic API measurements; no feedback, planning or protected text in reports."""
 import json,sys,time
+from getpass import getpass
 from pathlib import Path
 import httpx
 ROOT=Path(__file__).resolve().parents[1]
@@ -7,7 +8,7 @@ def main():
     measurements=[]
     with httpx.Client(base_url='http://127.0.0.1:8000/api/v1',timeout=150,trust_env=False) as client:
         client.headers['X-Masar-CSRF']=client.get('/bootstrap').json()['csrf_token']
-        login=client.post('/auth/demo/login',json={'employee_id':'p3'});login.raise_for_status()
+        login=client.post('/auth/demo/login',json={'employee_id':'p3','access_code':getpass('Code de démonstration p3 : ')});login.raise_for_status()
         client.headers['X-Masar-CSRF']=login.json()['csrf_token']
         status=client.get('/ai/status').json()
         if status['mode']!='local':raise RuntimeError('LOCAL_MODE_REQUIRED')

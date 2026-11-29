@@ -8,8 +8,8 @@ export function InstitutionalLogo({ className = '' }: { className?: string }) {
     <div className={`institutional-logo ${className}`} dir="ltr">
       <img
         src={brand.institutionalLogo}
-        width={716}
-        height={428}
+        width={646}
+        height={386}
         alt={l(
           'الجمهورية التونسية — وزارة الشؤون الاجتماعية',
           'République tunisienne — Ministère des Affaires sociales',

@@ -18,7 +18,11 @@ export function prefillForm(
   language: Language,
 ): FormValues {
   const child = data.children.find((ch) => ch.id === c.childId)!;
-  const values: FormValues = { date: data.demoDate };
+  const values: FormValues = form.sections.some((section) =>
+    section.fields.some((field) => field.key === 'date'),
+  )
+    ? { date: data.demoDate }
+    : {};
   const shared: Record<string, string> = {
     caseId: c.id,
     openedAt: c.openedAt,

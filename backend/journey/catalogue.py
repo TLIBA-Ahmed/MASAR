@@ -1,4 +1,8 @@
 """Presentation catalogue; existing workflow keys and official records stay intact."""
+
+APPOINTMENT_TYPES = {1: ('interview',), 2: ('evaluation', 'meeting'), 3: ('followUp',)}
+
+
 def bi(ar, fr):
     return {'ar': ar, 'fr': fr}
 

@@ -28,7 +28,7 @@ export function JourneySummaryCard({
   data: StageSummaryCardData;
   checkpoint: JourneyCheckpointData;
   selected: boolean;
-  onDetails: (stage: Stage) => void;
+  onDetails?: (stage: Stage) => void;
   onSources: () => void;
   onHistory: () => void;
   onReview: () => void;
@@ -102,10 +102,10 @@ export function JourneySummaryCard({
         {data.update_available && <span>{l('توجد معلومات أحدث', 'Données plus récentes')}</span>}
       </div>
       <div className="summary-card-actions">
-        <button type="button" onClick={() => onDetails(data.stage_id)}>
+        {onDetails && <button type="button" onClick={() => onDetails(data.stage_id)}>
           <ArrowUpRight size={13} />
           {l('التفاصيل', 'Détails')}
-        </button>
+        </button>}
         <button type="button" onClick={onSources}>
           <FileSearch size={13} />
           {l('المصادر', 'Sources')} <span>{summary.source_references.length}</span>

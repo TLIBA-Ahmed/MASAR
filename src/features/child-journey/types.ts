@@ -21,6 +21,7 @@ export interface JourneyDocument {
   status: string;
   date: string;
   stage: Stage;
+  cycle: number;
   professionalId: string;
   path: string;
 }
@@ -63,12 +64,14 @@ export interface JourneyGoal {
   confirmed: boolean;
   status: string | null;
   dueDate: string | null;
+  activities?: JourneyDeadline[];
 }
 export interface JourneyDeadline {
   id: string;
   title: Bi;
   date: string;
   path: string;
+  stage?: Stage | null;
 }
 export interface JourneyComparison {
   id: string;
@@ -129,17 +132,22 @@ export interface ChildJourney {
   cycles: { number: number; decisions: JourneyDecision[] }[];
   events: JourneyEvent[];
   groups: { id: string; name: Bi; status: string }[];
+  otherCases: { id: string; openedAt: string; status: string; cycle: number }[];
 }
 export interface JourneyStageDetails {
   results: { id: string; text: string; date: string }[];
   caseId: string;
+  child_code: string;
+  cycle: number;
+  canReview: boolean;
   checkpoint: JourneyCheckpointData & {
-    substeps: { key: string; title: Bi; status: string; path: string }[];
+    substeps: { key: string; title: Bi; status: string; path: string; date?: string | null; dueDate?: string | null }[];
     events: JourneyEvent[];
     documents: JourneyDocument[];
   };
   professionals: { id: string; name: Bi; role: string }[];
-  forms: { id: string; title: Bi; path: string }[];
+  forms: { id: string; title: Bi; path: string; canWrite: boolean; latest: JourneyDocument | null }[];
+  restrictedForms: { id: string; title: Bi; path: string; canRequest: boolean }[];
   deadlines: JourneyDeadline[];
   goals: JourneyGoal[];
 }

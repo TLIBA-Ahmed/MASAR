@@ -15,15 +15,16 @@ def plain(value):
     return str(value) if value is not None else ''
 def bilingual(value):return value if isinstance(value,dict) and 'ar' in value else {'ar':str(value),'fr':str(value)}
 def document(key,kind,title,content,path,**extra):return {'id':key,'type':kind,'title':bilingual(title),'excerpt':bilingual(content),'path':path,**extra}
+def case_result(case_id,child_code):
+    return document(case_id,'case',child_code,case_id,f'/cases/{case_id}',caseId=case_id,child_code=child_code)
 
 class AuthorizedRetrievalService:
     def __init__(self,c,e):self.db=c;self.employee=e;self.policy=AuthorizationService(c,e)
     def corpus(self):
         scope=self.policy.get_authorized_retrieval_scope(Purpose.BROWSER)
         result=[]
-        for case in rows(self.db,'SELECT c.id,c.payload,ch.payload AS child FROM cases c JOIN children ch ON ch.id=c.child_id ORDER BY c.id'):
-            title={k:case['id']+' — '+case['child']['name'][k] for k in ['ar','fr']}
-            result.append(document(case['id'],'case',title,case['id'],f"/cases/{case['id']}",caseId=case['id']))
+        for case in rows(self.db,'SELECT c.id,ch.child_code FROM cases c JOIN children ch ON ch.id=c.child_id ORDER BY c.id'):
+            result.append(case_result(case['id'],case['child_code']))
             for form in rows(self.db,'SELECT id,category,payload FROM form_definitions ORDER BY id'):
                 did=case['id']+'-'+form['id']
                 if one(self.db,"SELECT authz.record_allowed(:id,:cat,:s,:did,'read') AS ok",id=case['id'],cat=form['category'],s=3 if form['category']=='psychological' else 1,did=did)['ok']:
@@ -41,6 +42,12 @@ class AuthorizedRetrievalService:
             p=row['payload'];result.append(document(row['id'],'partner',p['name'],p['description'],'/search?resource='+row['id']))
         return ChildPrivacyService(self.db).project(result)
     def text_search(self,query,category='all'):
+        if re.fullmatch('[0-9]{8}',query.strip()):
+            visible=rows(self.db,"""SELECT c.id,ch.child_code FROM cases c JOIN children ch ON ch.id=c.child_id
+                WHERE ch.child_code=:code ORDER BY (c.payload->>'status'='active') DESC,c.created_at DESC,c.id""",
+                code=query.strip()) if category in ('all','case') else []
+            found=[case_result(case['id'],case['child_code']) for case in visible]
+            return {'intent':None,'results':found,'counts':{'case':len(found)} if found else {}}
         if ChildPrivacyService(self.db).text(query)!=query:return {'intent':None,'results':[],'counts':{}}
         terms=normalize(query).split()
         if not terms:return {'intent':None,'results':[],'counts':{}}

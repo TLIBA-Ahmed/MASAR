@@ -10,6 +10,6 @@ export const brand = {
     fr: 'Moins de paperasse, plus de temps pour l’humain.',
   },
   logo: '/masar.svg',
-  institutionalLogo: '/branding/ministere-affaires-sociales.jpeg',
+  institutionalLogo: '/branding/ministere-affaires-sociales.png',
   demoDate: '2026-11-15',
 };

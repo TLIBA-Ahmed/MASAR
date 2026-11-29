@@ -4,7 +4,7 @@
 
 1. **`/`** : accueil institutionnel bilingue, carte des 24 gouvernorats, recherche et liste synchronisées, confirmation, centres configurés et continuation.
 2. **`/login`** : login existant à deux colonnes, slogans et cinq cartes conservés. Affichage du gouvernorat et du centre, retour au choix et sélection directe dans la liste des seuls profils fictifs associés, sans champ de recherche nom/fonction.
-3. **Bouton e-Houwiya** : utilise exclusivement `DemoIdentityProvider`. Le formulaire annonce la simulation locale ; aucun PIN, OTP ou identifiant national n'est demandé.
+3. **Connexion de démonstration** avec le code partagé `1234` pour le profil fictif choisi.
 4. **Validation serveur** : profil synthétique connu et actif, centre actif et lié au gouvernorat, appartenance active au centre, rôle avec lecture générale et affectation de groupe/dossier datée avec scope actif. Un contexte contradictoire renvoie `WORKPLACE_MISMATCH`, sans créer de session ni ajouter de droits.
 5. **Multi-centres** : après identification, `/select-centre` présente uniquement les centres autorisés renvoyés par `/me`. La sélection est revérifiée par `POST /auth/centre`. Une action « Changer de centre » reste disponible dans la sidebar pour ces professionnels.
 6. **Espace autorisé** : retour interne conservé ou Assigned Children. Les routes `/dashboard`, `/assigned-children`, `/child-journey/:caseId` et les autres modules conservent leurs services et permissions.
@@ -28,7 +28,7 @@ Toutes les routes sont sous `/api/v1`, via le proxy de même origine.
 | `GET /entry/governorates` | 24 références bilingues `id/name`, sans professionnel ni dossier. |
 | `GET /entry/governorates/{id}/centres` | Centres actifs explicitement de démonstration en mode demo ; aucun employé. État vide pour un territoire non configuré. |
 | `GET /auth/demo/professionals?governorate_id=…&centre_id=…` | DTO minimal fictif `id/name/role/specialty/centerId`, filtré par appartenance et affectation actives ; aucun email ni détail d'affectation. Refus hors mode demo. |
-| `POST /auth/demo/login` | `employee_id`, `governorate_id`, `centre_id` ; le frontend transmet toujours les trois. Pour compatibilité avec le sélecteur de profils déjà authentifié et les clients demo historiques, l'absence des deux champs géographiques résout un centre effectivement autorisé. Fournir un seul des deux champs est refusé. |
+| `POST /auth/demo/login` | `employee_id`, `access_code` et la paire `governorate_id` / `centre_id` ; le frontend transmet les quatre. Les clients de démonstration sans paire géographique restent soumis à la vérification d'un centre autorisé. Une session active doit être révoquée par déconnexion avant toute nouvelle connexion dans le navigateur. |
 | `GET /me` | Identité résolue, rôles/capacités et liste des centres autorisés avec gouvernorat, centre courant. Session requise. |
 | `POST /auth/centre` | `governorate_id`, `centre_id` ; session, CSRF et affectation actuels requis, ressource choisie auditée. |
 
@@ -40,7 +40,11 @@ Une ouverture non authentifiée d'une route métier redirige vers `/` en conserv
 
 La destination n'accorde aucun droit. Une garde appelle `GET /cases/{id}/access` avant de monter un dossier ou une roadmap ; les services métier contrôlent ensuite leurs propres ressources. Un retour vers un dossier interdit affiche **Accès refusé / الوصول مرفوض**, sans carte ni contenu privé. La langue peut changer sans effacer le choix, le dossier ou l'étape demandés.
 
-Le changement de profil fictif déjà proposé dans l'espace ERP conserve la route et ses paramètres pendant l'identification. L'ancien contenu privé est démonté ; un écran de vérification s'affiche jusqu'au retour des nouvelles projections autorisées. Une identification échouée retourne au parcours public. Le bouton de reprise de l'accueil recharge également le bootstrap et le token CSRF si le backend était initialement indisponible.
+L'espace professionnel ne propose aucun changement de compte. **Équipe professionnelle** affiche les noms et rôles des collègues du centre en lecture seule ; **Mon compte** affiche les coordonnées et affectations du compte courant. Les projections générales ne détaillent pas les coordonnées ni les disponibilités des autres comptes. L'identité des auteurs demeure disponible pour l'attribution dans les modules autorisés.
+
+La déconnexion efface l'espace de travail et révoque la session côté serveur. Les requêtes de la SPA liées à une session transmettent son identifiant attendu ; celui-ci n'accorde aucun droit, mais une session différente dans le cookie provoque un refus. Les sessions créées avant l'obligation du code ne sont plus acceptées après redémarrage de l'API.
+
+Le code `1234` est réservé aux profils fictifs de la démonstration locale avec `IDENTITY_MODE=demo`. Chaque session est créée pour le profil sélectionné et ses accès sont contrôlés par le serveur.
 
 ## Carte et accessibilité
 

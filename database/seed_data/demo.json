@@ -18927,6 +18927,1592 @@
         "IMG_1045.JPG",
         "IMG_1046.JPG"
       ]
+    },
+    {
+      "id": "F16",
+      "title": {
+        "ar": "التفكير في مشروع حياة",
+        "fr": "Réflexion sur un projet de vie"
+      },
+      "stages": [
+        3,
+        5
+      ],
+      "role": "educator",
+      "sections": [
+        {
+          "id": "context",
+          "title": {
+            "ar": "معلومات عامة",
+            "fr": "Informations générales"
+          },
+          "fields": [
+            {
+              "key": "childCode",
+              "label": {
+                "ar": "رمز الطفل",
+                "fr": "Code enfant"
+              },
+              "type": "text",
+              "shared": "name"
+            },
+            {
+              "key": "ageAtInterview",
+              "label": {
+                "ar": "السن عند المقابلة",
+                "fr": "Âge lors de l’entretien"
+              },
+              "type": "number",
+              "min": 0
+            },
+            {
+              "key": "schoolLevel",
+              "label": {
+                "ar": "المستوى التعليمي",
+                "fr": "Niveau scolaire"
+              },
+              "type": "text",
+              "shared": "education"
+            },
+            {
+              "key": "schoolDropout",
+              "label": {
+                "ar": "تاريخ الانقطاع",
+                "fr": "Date de sortie de l’école"
+              },
+              "type": "date"
+            },
+            {
+              "key": "admissionDate",
+              "label": {
+                "ar": "تاريخ الالتحاق بالمركز",
+                "fr": "Date d’admission"
+              },
+              "type": "date"
+            }
+          ]
+        },
+        {
+          "id": "self",
+          "title": {
+            "ar": "التقييم الذاتي",
+            "fr": "Auto-évaluation et expression du jeune"
+          },
+          "fields": [
+            {
+              "key": "positiveBehaviors",
+              "label": {
+                "ar": "السلوكات الإيجابية حسب رأي الطفل",
+                "fr": "Comportements positifs selon le jeune"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "difficulties",
+              "label": {
+                "ar": "السلوكات السلبية حسب رأي الطفل",
+                "fr": "Difficultés décrites par le jeune"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "hobbies",
+              "label": {
+                "ar": "الهوايات",
+                "fr": "Centres d’intérêt"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "achievements",
+              "label": {
+                "ar": "المكتسبات خلال الدورات والورشات بالمركز",
+                "fr": "Acquis des cycles et ateliers"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "vocationalSkills",
+              "label": {
+                "ar": "المهارات والقدرات المهنية والتجارب السابقة",
+                "fr": "Compétences et expériences professionnelles"
+              },
+              "type": "textarea"
+            }
+          ]
+        },
+        {
+          "id": "future",
+          "title": {
+            "ar": "الميولات والاختيارات المستقبلية",
+            "fr": "Choix exprimés pour l’avenir"
+          },
+          "fields": [
+            {
+              "key": "preferences",
+              "label": {
+                "ar": "الميولات والخيارات المستقبلية",
+                "fr": "Orientations envisagées"
+              },
+              "type": "multi",
+              "options": [
+                {
+                  "value": "0",
+                  "label": {
+                    "ar": "تدريب مهني",
+                    "fr": "Stage professionnel"
+                  }
+                },
+                {
+                  "value": "1",
+                  "label": {
+                    "ar": "تكوين مهني",
+                    "fr": "Formation professionnelle"
+                  }
+                },
+                {
+                  "value": "2",
+                  "label": {
+                    "ar": "تشغيل",
+                    "fr": "Emploi"
+                  }
+                },
+                {
+                  "value": "3",
+                  "label": {
+                    "ar": "العودة إلى مقاعد الدراسة",
+                    "fr": "Retour à l’école"
+                  }
+                },
+                {
+                  "value": "4",
+                  "label": {
+                    "ar": "مواصلة التأهيل بمركز الدفاع والإدماج الاجتماعي",
+                    "fr": "Poursuite de la réhabilitation en CDIS"
+                  }
+                }
+              ]
+            },
+            {
+              "key": "preferredSpecialty",
+              "label": {
+                "ar": "الاختصاص أو مجال الاهتمام",
+                "fr": "Spécialité ou domaine souhaité"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "familySupport",
+              "label": {
+                "ar": "مساعدة العائلة والهيكل على الإدماج",
+                "fr": "Accompagnement familial et institutionnel"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "teamOpinion",
+              "label": {
+                "ar": "رأي الفريق متعدد الاختصاصات",
+                "fr": "Avis documenté de l’équipe pluridisciplinaire"
+              },
+              "type": "textarea"
+            }
+          ]
+        }
+      ],
+      "version": 1,
+      "reference": [
+        "12_التفكير في مشروع حياة.pdf"
+      ]
+    },
+    {
+      "id": "F17",
+      "title": {
+        "ar": "جدول ملاحظة",
+        "fr": "Grille d’observation longitudinale"
+      },
+      "stages": [
+        2,
+        3,
+        4
+      ],
+      "role": "educator",
+      "sections": [
+        {
+          "id": "context",
+          "title": {
+            "ar": "بيانات الملاحظة",
+            "fr": "Contexte de l’observation"
+          },
+          "fields": [
+            {
+              "key": "childCode",
+              "label": {
+                "ar": "رمز الطفل",
+                "fr": "Code enfant"
+              },
+              "type": "text",
+              "shared": "name"
+            },
+            {
+              "key": "cycle",
+              "label": {
+                "ar": "الدورة التأهيلية",
+                "fr": "Cycle de réhabilitation"
+              },
+              "type": "text"
+            },
+            {
+              "key": "observationDate",
+              "label": {
+                "ar": "تاريخ الملاحظة",
+                "fr": "Date de l’observation"
+              },
+              "type": "date"
+            },
+            {
+              "key": "observer",
+              "label": {
+                "ar": "المختص المكلف",
+                "fr": "Professionnel observateur"
+              },
+              "type": "text",
+              "shared": "referent"
+            }
+          ]
+        },
+        {
+          "id": "measure",
+          "title": {
+            "ar": "مستوى المكتسبات",
+            "fr": "Observation descriptive des acquis"
+          },
+          "fields": [
+            {
+              "key": "observationLines",
+              "label": {
+                "ar": "جدول المجالات والقدرات",
+                "fr": "Domaines et compétences observées"
+              },
+              "type": "table",
+              "columns": [
+                {
+                  "key": "domain",
+                  "label": {
+                    "ar": "المجال",
+                    "fr": "Domaine"
+                  }
+                },
+                {
+                  "key": "skill",
+                  "label": {
+                    "ar": "القدرة أو المؤشر",
+                    "fr": "Compétence ou indicateur"
+                  }
+                },
+                {
+                  "key": "previous",
+                  "label": {
+                    "ar": "المستوى السابق",
+                    "fr": "Niveau précédent"
+                  }
+                },
+                {
+                  "key": "current",
+                  "label": {
+                    "ar": "المستوى الحالي",
+                    "fr": "Niveau actuel"
+                  }
+                },
+                {
+                  "key": "examples",
+                  "label": {
+                    "ar": "أمثلة وملاحظات",
+                    "fr": "Exemples et observations"
+                  }
+                }
+              ]
+            },
+            {
+              "key": "summary",
+              "label": {
+                "ar": "الملاحظات العامة",
+                "fr": "Observations générales du professionnel"
+              },
+              "type": "textarea"
+            }
+          ],
+          "note": {
+            "ar": "ملاحظة تربوية فقط، دون معلومات نفسية أو عائلية حساسة. المستويات الوصفية: غير متحقق، جزئيا، إلى حد كبير، متحقق. لا تُحتسب أي درجة إجمالية.",
+            "fr": "Observations éducatives uniquement, sans données psychologiques ou familiales sensibles. Niveaux descriptifs : Non atteint, Partiellement atteint, Largement atteint, Atteint. Aucun score global."
+          }
+        }
+      ],
+      "version": 1,
+      "reference": [
+        "16_جدول ملاحظة.pdf"
+      ]
+    },
+    {
+      "id": "F18",
+      "title": {
+        "ar": "الملف النفسي",
+        "fr": "Dossier psychologique détaillé"
+      },
+      "stages": [
+        2,
+        3,
+        4
+      ],
+      "role": "psychologist",
+      "sections": [
+        {
+          "id": "context",
+          "title": {
+            "ar": "البيانات العامة",
+            "fr": "Identification protégée et contexte clinique"
+          },
+          "fields": [
+            {
+              "key": "childCode",
+              "label": {
+                "ar": "رمز الطفل",
+                "fr": "Code enfant"
+              },
+              "type": "text",
+              "shared": "name"
+            },
+            {
+              "key": "interviewDate",
+              "label": {
+                "ar": "تاريخ المقابلة",
+                "fr": "Date de l’entretien"
+              },
+              "type": "date",
+              "required": true
+            },
+            {
+              "key": "psychologist",
+              "label": {
+                "ar": "اسم الأخصائي النفساني",
+                "fr": "Psychologue"
+              },
+              "type": "text"
+            },
+            {
+              "key": "caseType",
+              "label": {
+                "ar": "تصنيف الحالة المدوّن من المختص",
+                "fr": "Catégorie déjà documentée par le professionnel"
+              },
+              "type": "select",
+              "options": [
+                {
+                  "value": "0",
+                  "label": {
+                    "ar": "طفل مهدد",
+                    "fr": "Enfant en danger"
+                  }
+                },
+                {
+                  "value": "1",
+                  "label": {
+                    "ar": "طفل جانح",
+                    "fr": "Enfant en conflit avec la loi"
+                  }
+                },
+                {
+                  "value": "2",
+                  "label": {
+                    "ar": "غير متكيف",
+                    "fr": "Difficultés d’adaptation"
+                  }
+                }
+              ]
+            },
+            {
+              "key": "referralSource",
+              "label": {
+                "ar": "مصدر الإحالة",
+                "fr": "Organisme ou origine de l’orientation"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "referralReason",
+              "label": {
+                "ar": "سبب الإحالة",
+                "fr": "Motif de l’orientation"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "accompanied",
+              "label": {
+                "ar": "هل للطفل مرافق؟",
+                "fr": "L’enfant est-il accompagné ?"
+              },
+              "type": "select",
+              "options": [
+                {
+                  "value": "0",
+                  "label": {
+                    "ar": "لا",
+                    "fr": "Non"
+                  }
+                },
+                {
+                  "value": "1",
+                  "label": {
+                    "ar": "نعم",
+                    "fr": "Oui"
+                  }
+                }
+              ]
+            },
+            {
+              "key": "accompaniment",
+              "label": {
+                "ar": "صفة المرافق دون ذكر اسمه",
+                "fr": "Lien avec l’accompagnant, sans son nom"
+              },
+              "type": "text",
+              "condition": {
+                "field": "accompanied",
+                "value": "1"
+              }
+            },
+            {
+              "key": "admissionDate",
+              "label": {
+                "ar": "تاريخ القبول بالمؤسسة",
+                "fr": "Date d’admission"
+              },
+              "type": "date"
+            },
+            {
+              "key": "request",
+              "label": {
+                "ar": "دافع وطلب المقابلة",
+                "fr": "Motif et demande de consultation"
+              },
+              "type": "textarea"
+            }
+          ]
+        },
+        {
+          "id": "family",
+          "title": {
+            "ar": "التاريخ العائلي والصحي",
+            "fr": "Histoire familiale et santé"
+          },
+          "fields": [
+            {
+              "key": "familyComposition",
+              "label": {
+                "ar": "تركيبة العائلة",
+                "fr": "Composition familiale"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "familyHistory",
+              "label": {
+                "ar": "الأحداث الهامة في التاريخ العائلي",
+                "fr": "Événements familiaux significatifs"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "careArrangement",
+              "label": {
+                "ar": "التكفل بالطفل وظروف العيش",
+                "fr": "Modalités de prise en charge et cadre de vie"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "healthHistory",
+              "label": {
+                "ar": "التاريخ الصحي",
+                "fr": "Antécédents de santé"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "otherProfessionals",
+              "label": {
+                "ar": "معاينات أطراف أخرى",
+                "fr": "Constats d’autres intervenants"
+              },
+              "type": "textarea"
+            }
+          ]
+        },
+        {
+          "id": "development",
+          "title": {
+            "ar": "التاريخ الشخصي والنمو",
+            "fr": "Anamnèse et développement"
+          },
+          "fields": [
+            {
+              "key": "pregnancyHistory",
+              "label": {
+                "ar": "فترة الحمل والولادة",
+                "fr": "Grossesse et naissance"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "psychomotor",
+              "label": {
+                "ar": "النمو النفسي الحركي",
+                "fr": "Développement psychomoteur"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "language",
+              "label": {
+                "ar": "النمو اللغوي",
+                "fr": "Développement du langage"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "functionalAutonomy",
+              "label": {
+                "ar": "الاستقلالية الوظيفية",
+                "fr": "Autonomie fonctionnelle"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "affectiveDevelopment",
+              "label": {
+                "ar": "النمو النفسي العاطفي",
+                "fr": "Développement affectif"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "transitionObject",
+              "label": {
+                "ar": "الموضوع الانتقالي",
+                "fr": "Objet transitionnel"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "schoolHistory",
+              "label": {
+                "ar": "المسار الدراسي",
+                "fr": "Parcours scolaire"
+              },
+              "type": "textarea"
+            }
+          ]
+        },
+        {
+          "id": "observations",
+          "title": {
+            "ar": "الملاحظات الإكلينيكية",
+            "fr": "Observations cliniques du spécialiste"
+          },
+          "fields": [
+            {
+              "key": "cognitive",
+              "label": {
+                "ar": "السمات الذهنية والمعرفية",
+                "fr": "Fonctions cognitives observées"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "emotional",
+              "label": {
+                "ar": "السمات الوجدانية والانفعالية",
+                "fr": "Expression affective et émotionnelle"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "social",
+              "label": {
+                "ar": "العلاقات الأسرية والاجتماعية",
+                "fr": "Relations familiales et sociales"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "dailyLife",
+              "label": {
+                "ar": "النوم والأكل واللعب والاستقلالية",
+                "fr": "Vie quotidienne, sommeil, repas, jeu"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "interviews",
+              "label": {
+                "ar": "الحضور والمشاركة أثناء المقابلات",
+                "fr": "Observation en entretien"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "assessments",
+              "label": {
+                "ar": "الاختبارات والروائز",
+                "fr": "Épreuves renseignées par le spécialiste"
+              },
+              "type": "table",
+              "columns": [
+                {
+                  "key": "type",
+                  "label": {
+                    "ar": "نوع الاختبار",
+                    "fr": "Type : cognitif, personnalité ou fonctionnel"
+                  }
+                },
+                {
+                  "key": "date",
+                  "label": {
+                    "ar": "التاريخ",
+                    "fr": "Date"
+                  }
+                },
+                {
+                  "key": "tool",
+                  "label": {
+                    "ar": "الاختبار",
+                    "fr": "Outil"
+                  }
+                },
+                {
+                  "key": "findings",
+                  "label": {
+                    "ar": "ملاحظات الأخصائي",
+                    "fr": "Constats du psychologue"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "professional",
+          "title": {
+            "ar": "التقييم والتدخل المهني",
+            "fr": "Conclusion et plan du professionnel"
+          },
+          "fields": [
+            {
+              "key": "issues",
+              "label": {
+                "ar": "الإشكالية",
+                "fr": "Problématique documentée"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "clinicalInterpretation",
+              "label": {
+                "ar": "التقييم المهني",
+                "fr": "Appréciation du spécialiste"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "interventionProposal",
+              "label": {
+                "ar": "التوصيات وبرنامج التدخل",
+                "fr": "Recommandations et programme"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "completedAt",
+              "label": {
+                "ar": "التاريخ",
+                "fr": "Date"
+              },
+              "type": "date"
+            },
+            {
+              "key": "professionalVisa",
+              "label": {
+                "ar": "إمضاء المختص (محاكاة)",
+                "fr": "Visa du spécialiste (simulation)"
+              },
+              "type": "text"
+            }
+          ]
+        }
+      ],
+      "version": 1,
+      "reference": [
+        "18_الملف النفسي.docx"
+      ]
+    },
+    {
+      "id": "F19",
+      "title": {
+        "ar": "الوضع النفسي",
+        "fr": "État psychologique — observations"
+      },
+      "stages": [
+        2,
+        3,
+        4
+      ],
+      "role": "psychologist",
+      "sections": [
+        {
+          "id": "context",
+          "title": {
+            "ar": "بيانات التقييم",
+            "fr": "Référence de l’évaluation"
+          },
+          "fields": [
+            {
+              "key": "childCode",
+              "label": {
+                "ar": "رمز الطفل",
+                "fr": "Code enfant"
+              },
+              "type": "text",
+              "shared": "name"
+            },
+            {
+              "key": "cycle",
+              "label": {
+                "ar": "الدورة التأهيلية",
+                "fr": "Cycle"
+              },
+              "type": "text"
+            },
+            {
+              "key": "psychologist",
+              "label": {
+                "ar": "الأخصائي النفساني",
+                "fr": "Psychologue"
+              },
+              "type": "text"
+            },
+            {
+              "key": "assessmentDate",
+              "label": {
+                "ar": "التاريخ",
+                "fr": "Date"
+              },
+              "type": "date"
+            }
+          ]
+        },
+        {
+          "id": "findings",
+          "title": {
+            "ar": "المستويات الملاحظة",
+            "fr": "Dimensions observées"
+          },
+          "fields": [
+            {
+              "key": "personalHistory",
+              "label": {
+                "ar": "لمحة حول التاريخ الشخصي للوضعية",
+                "fr": "Repères personnels : psychologie, santé, scolarité et famille"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "familyEvents",
+              "label": {
+                "ar": "الأحداث الهامة في تاريخ العائلة",
+                "fr": "Événements familiaux significatifs"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "behavioral",
+              "label": {
+                "ar": "المستوى السلوكي",
+                "fr": "Dimension comportementale"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "affective",
+              "label": {
+                "ar": "المستوى العاطفي الوجداني",
+                "fr": "Dimension affective et émotionnelle"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "relational",
+              "label": {
+                "ar": "المستوى العلائقي",
+                "fr": "Dimension relationnelle"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "initialIssues",
+              "label": {
+                "ar": "الإشكاليات الأولية",
+                "fr": "Difficultés initialement relevées"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "interventions",
+              "label": {
+                "ar": "التدخلات",
+                "fr": "Interventions réalisées"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "proposals",
+              "label": {
+                "ar": "الاقتراحات",
+                "fr": "Propositions du professionnel"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "visa",
+              "label": {
+                "ar": "الإمضاء والختم (محاكاة)",
+                "fr": "Visa et cachet (simulation)"
+              },
+              "type": "text"
+            }
+          ]
+        }
+      ],
+      "version": 1,
+      "reference": [
+        "19_الوضع النفسي.docx"
+      ]
+    },
+    {
+      "id": "F20",
+      "title": {
+        "ar": "المشروع الإفرادي النفسي",
+        "fr": "Projet individuel psychologique"
+      },
+      "stages": [
+        3,
+        4
+      ],
+      "role": "psychologist",
+      "sections": [
+        {
+          "id": "issues",
+          "title": {
+            "ar": "الإشكاليات",
+            "fr": "Difficultés documentées"
+          },
+          "fields": [
+            {
+              "key": "childCode",
+              "label": {
+                "ar": "رمز الطفل",
+                "fr": "Code enfant"
+              },
+              "type": "text",
+              "shared": "name"
+            },
+            {
+              "key": "principal",
+              "label": {
+                "ar": "الإشكاليات الرئيسية",
+                "fr": "Problématiques principales"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "secondary",
+              "label": {
+                "ar": "الإشكاليات الفرعية",
+                "fr": "Problématiques secondaires"
+              },
+              "type": "textarea"
+            }
+          ]
+        },
+        {
+          "id": "program",
+          "title": {
+            "ar": "أهداف التدخل ومنهجيته",
+            "fr": "Objectifs et méthodologie"
+          },
+          "fields": [
+            {
+              "key": "plan",
+              "label": {
+                "ar": "المشروع الإفرادي النفسي",
+                "fr": "Objectifs du projet"
+              },
+              "type": "table",
+              "columns": [
+                {
+                  "key": "date",
+                  "label": {
+                    "ar": "التاريخ",
+                    "fr": "Date"
+                  }
+                },
+                {
+                  "key": "goal",
+                  "label": {
+                    "ar": "أهداف التدخل",
+                    "fr": "Objectifs"
+                  }
+                },
+                {
+                  "key": "method",
+                  "label": {
+                    "ar": "منهجية التدخل",
+                    "fr": "Méthodologie"
+                  }
+                },
+                {
+                  "key": "resources",
+                  "label": {
+                    "ar": "وسائل التدخل",
+                    "fr": "Moyens"
+                  }
+                },
+                {
+                  "key": "duration",
+                  "label": {
+                    "ar": "مدة التدخل",
+                    "fr": "Durée"
+                  }
+                },
+                {
+                  "key": "difficulties",
+                  "label": {
+                    "ar": "الصعوبات المعترضة",
+                    "fr": "Difficultés rencontrées"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "version": 1,
+      "reference": [
+        "20_المشروع الإفرادي النفسي.docx"
+      ]
+    },
+    {
+      "id": "F21",
+      "title": {
+        "ar": "البرنامج الإفرادي النفسي",
+        "fr": "Programme individuel psychologique"
+      },
+      "stages": [
+        3,
+        4
+      ],
+      "role": "psychologist",
+      "sections": [
+        {
+          "id": "issues",
+          "title": {
+            "ar": "الإشكاليات",
+            "fr": "Problématiques professionnelles"
+          },
+          "fields": [
+            {
+              "key": "childCode",
+              "label": {
+                "ar": "رمز الطفل",
+                "fr": "Code enfant"
+              },
+              "type": "text",
+              "shared": "name"
+            },
+            {
+              "key": "principal",
+              "label": {
+                "ar": "الإشكاليات الرئيسية",
+                "fr": "Problématiques principales"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "secondary",
+              "label": {
+                "ar": "الإشكاليات الفرعية",
+                "fr": "Problématiques secondaires"
+              },
+              "type": "textarea"
+            }
+          ]
+        },
+        {
+          "id": "activities",
+          "title": {
+            "ar": "برنامج التدخل",
+            "fr": "Programme des interventions"
+          },
+          "fields": [
+            {
+              "key": "interventionSchedule",
+              "label": {
+                "ar": "البرنامج الإفرادي النفسي",
+                "fr": "Plan des séances"
+              },
+              "type": "table",
+              "columns": [
+                {
+                  "key": "date",
+                  "label": {
+                    "ar": "التاريخ",
+                    "fr": "Date"
+                  }
+                },
+                {
+                  "key": "goal",
+                  "label": {
+                    "ar": "أهداف التدخل",
+                    "fr": "Objectif"
+                  }
+                },
+                {
+                  "key": "means",
+                  "label": {
+                    "ar": "وسائل التدخل",
+                    "fr": "Moyens"
+                  }
+                },
+                {
+                  "key": "duration",
+                  "label": {
+                    "ar": "مدة التدخل",
+                    "fr": "Durée"
+                  }
+                },
+                {
+                  "key": "obstacles",
+                  "label": {
+                    "ar": "الصعوبات المعترضة",
+                    "fr": "Obstacles relevés"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "version": 1,
+      "reference": [
+        "21_البرنامج الإفرادي النفسي.docx"
+      ]
+    },
+    {
+      "id": "F22",
+      "title": {
+        "ar": "خطة التعهد النفسي وتعديل السلوك",
+        "fr": "Plan d’accompagnement psychologique et comportemental"
+      },
+      "stages": [
+        2,
+        3,
+        4
+      ],
+      "role": "psychologist",
+      "sections": [
+        {
+          "id": "identification",
+          "title": {
+            "ar": "البيانات الشخصية المحمية",
+            "fr": "Identification protégée"
+          },
+          "fields": [
+            {
+              "key": "childCode",
+              "label": {
+                "ar": "رمز الطفل",
+                "fr": "Code enfant"
+              },
+              "type": "text",
+              "shared": "name"
+            },
+            {
+              "key": "educationLevel",
+              "label": {
+                "ar": "المستوى التعليمي",
+                "fr": "Niveau scolaire"
+              },
+              "type": "text",
+              "shared": "education"
+            },
+            {
+              "key": "familyContext",
+              "label": {
+                "ar": "الوضعية العائلية",
+                "fr": "Situation familiale"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "admissionDate",
+              "label": {
+                "ar": "تاريخ الالتحاق بالمركز",
+                "fr": "Date d’admission"
+              },
+              "type": "date"
+            },
+            {
+              "key": "psychologist",
+              "label": {
+                "ar": "اسم الأخصائي النفساني",
+                "fr": "Psychologue"
+              },
+              "type": "text"
+            },
+            {
+              "key": "interviewDate",
+              "label": {
+                "ar": "تاريخ إجراء المقابلة",
+                "fr": "Date de l’entretien"
+              },
+              "type": "date"
+            }
+          ]
+        },
+        {
+          "id": "context",
+          "title": {
+            "ar": "المعطيات النفسية والاجتماعية",
+            "fr": "Contexte documenté par le spécialiste"
+          },
+          "fields": [
+            {
+              "key": "familySituation",
+              "label": {
+                "ar": "الوضعية الأسرية",
+                "fr": "Situation familiale"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "socialRelationships",
+              "label": {
+                "ar": "العلاقات الاجتماعية",
+                "fr": "Relations sociales"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "emotionalState",
+              "label": {
+                "ar": "الحالة النفسية والانفعالية",
+                "fr": "État émotionnel observé"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "behaviorInventory",
+              "label": {
+                "ar": "السلوكات الملاحظة",
+                "fr": "Relevé descriptif par le psychologue"
+              },
+              "type": "table",
+              "columns": [
+                {
+                  "key": "behavior",
+                  "label": {
+                    "ar": "السلوك",
+                    "fr": "Comportement"
+                  }
+                },
+                {
+                  "key": "presence",
+                  "label": {
+                    "ar": "وجود السلوك",
+                    "fr": "Présence observée"
+                  }
+                },
+                {
+                  "key": "intensity",
+                  "label": {
+                    "ar": "الشدة الملاحظة",
+                    "fr": "Intensité renseignée manuellement"
+                  }
+                },
+                {
+                  "key": "notes",
+                  "label": {
+                    "ar": "الوقائع",
+                    "fr": "Faits observés"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "abc",
+          "title": {
+            "ar": "التحليل الوظيفي للسلوك ABC",
+            "fr": "Analyse fonctionnelle ABC — saisie humaine"
+          },
+          "fields": [
+            {
+              "key": "abcEvents",
+              "label": {
+                "ar": "السوابق والسلوك والنتائج",
+                "fr": "Événements ABC"
+              },
+              "type": "table",
+              "columns": [
+                {
+                  "key": "date",
+                  "label": {
+                    "ar": "التاريخ",
+                    "fr": "Date"
+                  }
+                },
+                {
+                  "key": "antecedent",
+                  "label": {
+                    "ar": "A - السوابق",
+                    "fr": "A — Antécédents"
+                  }
+                },
+                {
+                  "key": "behavior",
+                  "label": {
+                    "ar": "B - السلوك",
+                    "fr": "B — Comportement observé"
+                  }
+                },
+                {
+                  "key": "consequence",
+                  "label": {
+                    "ar": "C - النتائج",
+                    "fr": "C — Conséquences observées"
+                  }
+                },
+                {
+                  "key": "notes",
+                  "label": {
+                    "ar": "ملاحظات",
+                    "fr": "Notes du professionnel"
+                  }
+                }
+              ]
+            },
+            {
+              "key": "priorities",
+              "label": {
+                "ar": "السلوكات المستهدفة والأولويات",
+                "fr": "Priorités définies par le psychologue"
+              },
+              "type": "textarea"
+            }
+          ]
+        },
+        {
+          "id": "plan",
+          "title": {
+            "ar": "خطة التدخل",
+            "fr": "Plan d’intervention"
+          },
+          "fields": [
+            {
+              "key": "interventions",
+              "label": {
+                "ar": "التدخلات المبرمجة",
+                "fr": "Interventions planifiées"
+              },
+              "type": "table",
+              "columns": [
+                {
+                  "key": "behavior",
+                  "label": {
+                    "ar": "السلوك المستهدف",
+                    "fr": "Comportement ciblé"
+                  }
+                },
+                {
+                  "key": "alternative",
+                  "label": {
+                    "ar": "الهدف السلوكي البديل",
+                    "fr": "Objectif alternatif"
+                  }
+                },
+                {
+                  "key": "technique",
+                  "label": {
+                    "ar": "أسلوب وتقنية التدخل",
+                    "fr": "Approche professionnelle"
+                  }
+                },
+                {
+                  "key": "indicator",
+                  "label": {
+                    "ar": "المؤشر القابل للقياس",
+                    "fr": "Indicateur suivi"
+                  }
+                },
+                {
+                  "key": "duration",
+                  "label": {
+                    "ar": "المدة الزمنية",
+                    "fr": "Durée"
+                  }
+                }
+              ]
+            },
+            {
+              "key": "sessions",
+              "label": {
+                "ar": "البرنامج الزمني للحصص",
+                "fr": "Séances planifiées"
+              },
+              "type": "table",
+              "columns": [
+                {
+                  "key": "date",
+                  "label": {
+                    "ar": "التاريخ",
+                    "fr": "Date"
+                  }
+                },
+                {
+                  "key": "session",
+                  "label": {
+                    "ar": "الجلسة",
+                    "fr": "Séance"
+                  }
+                },
+                {
+                  "key": "notes",
+                  "label": {
+                    "ar": "ملاحظات",
+                    "fr": "Observations"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "monthly",
+          "title": {
+            "ar": "بطاقة المتابعة الشهرية",
+            "fr": "Suivi mensuel longitudinal"
+          },
+          "fields": [
+            {
+              "key": "indicators",
+              "label": {
+                "ar": "المؤشرات الكمية للتطور السلوكي",
+                "fr": "Indicateurs suivis par le professionnel"
+              },
+              "type": "table",
+              "columns": [
+                {
+                  "key": "period",
+                  "label": {
+                    "ar": "شهر المتابعة",
+                    "fr": "Mois de suivi"
+                  }
+                },
+                {
+                  "key": "indicator",
+                  "label": {
+                    "ar": "المؤشر السلوكي",
+                    "fr": "Indicateur"
+                  }
+                },
+                {
+                  "key": "baseline",
+                  "label": {
+                    "ar": "بداية المتابعة",
+                    "fr": "Situation initiale"
+                  }
+                },
+                {
+                  "key": "middle",
+                  "label": {
+                    "ar": "خلال الشهر",
+                    "fr": "Mesure intermédiaire"
+                  }
+                },
+                {
+                  "key": "final",
+                  "label": {
+                    "ar": "نهاية الشهر",
+                    "fr": "Mesure finale"
+                  }
+                },
+                {
+                  "key": "target",
+                  "label": {
+                    "ar": "الهدف المتحقق",
+                    "fr": "Objectif documenté"
+                  }
+                }
+              ]
+            },
+            {
+              "key": "observations",
+              "label": {
+                "ar": "سجل الملاحظات",
+                "fr": "Journal des observations"
+              },
+              "type": "table",
+              "columns": [
+                {
+                  "key": "date",
+                  "label": {
+                    "ar": "التاريخ",
+                    "fr": "Date"
+                  }
+                },
+                {
+                  "key": "behavior",
+                  "label": {
+                    "ar": "السلوك الملاحظ",
+                    "fr": "Observation factuelle"
+                  }
+                },
+                {
+                  "key": "environment",
+                  "label": {
+                    "ar": "الظروف والأماكن",
+                    "fr": "Contexte"
+                  }
+                },
+                {
+                  "key": "action",
+                  "label": {
+                    "ar": "التدخل الفوري",
+                    "fr": "Action professionnelle"
+                  }
+                },
+                {
+                  "key": "outcome",
+                  "label": {
+                    "ar": "النتائج والتطور",
+                    "fr": "Résultats observés"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "final",
+          "title": {
+            "ar": "شبكة التقييم النهائي",
+            "fr": "Évaluation finale par le professionnel"
+          },
+          "fields": [
+            {
+              "key": "goals",
+              "label": {
+                "ar": "مدى تحقق الأهداف",
+                "fr": "État des objectifs"
+              },
+              "type": "table",
+              "columns": [
+                {
+                  "key": "goal",
+                  "label": {
+                    "ar": "الهدف السلوكي أو المهارة",
+                    "fr": "Objectif ou compétence"
+                  }
+                },
+                {
+                  "key": "level",
+                  "label": {
+                    "ar": "تقييم المختص",
+                    "fr": "Appréciation du professionnel"
+                  }
+                },
+                {
+                  "key": "evidence",
+                  "label": {
+                    "ar": "أدلة وملاحظات",
+                    "fr": "Éléments observés"
+                  }
+                }
+              ]
+            },
+            {
+              "key": "conclusion",
+              "label": {
+                "ar": "القرار النهائي للأخصائي",
+                "fr": "Conclusion du spécialiste"
+              },
+              "type": "select",
+              "options": [
+                {
+                  "value": "0",
+                  "label": {
+                    "ar": "تحسن إيجابي واضح مع متابعة دورية",
+                    "fr": "Amélioration observée et suivi"
+                  }
+                },
+                {
+                  "value": "1",
+                  "label": {
+                    "ar": "تحسن نسبي مع تعديل الخطة",
+                    "fr": "Amélioration partielle, adaptation du plan"
+                  }
+                },
+                {
+                  "value": "2",
+                  "label": {
+                    "ar": "لا تغيير ملحوظ أو تراجع مع إعادة التقييم",
+                    "fr": "Stabilité ou recul, réévaluation"
+                  }
+                }
+              ]
+            },
+            {
+              "key": "recommendations",
+              "label": {
+                "ar": "توصيات الأخصائي النفساني",
+                "fr": "Recommandations du spécialiste"
+              },
+              "type": "textarea"
+            },
+            {
+              "key": "finalDate",
+              "label": {
+                "ar": "تاريخ التقييم النهائي",
+                "fr": "Date de l’évaluation finale"
+              },
+              "type": "date"
+            },
+            {
+              "key": "visa",
+              "label": {
+                "ar": "اسم وإمضاء الأخصائي (محاكاة)",
+                "fr": "Identité et visa du psychologue (simulation)"
+              },
+              "type": "text"
+            }
+          ]
+        }
+      ],
+      "version": 1,
+      "reference": [
+        "22_خطة التعهد النفسي وتعديل السلوك.docx"
+      ]
     }
   ],
   "contexts": [

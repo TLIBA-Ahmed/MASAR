@@ -8,7 +8,7 @@ Préfixe `/api/v1`. L'API officielle est aussi décrite par `/docs` du backend l
 | GET `/entry/governorates`                          | Catalogue public des 24 références bilingues |
 | GET `/entry/governorates/{id}/centres`              | Centres actifs explicitement fictifs en mode demo ; zéro, un ou plusieurs |
 | GET `/auth/demo/professionals`                     | `governorate_id`, `centre_id` ; DTO minimal synthétique filtré sur les affectations actives ; refus hors demo |
-| POST `/auth/demo/login`                            | `{employee_id,governorate_id?,centre_id?}` ; paire géographique vérifiée, session HttpOnly ; aucun rôle ou scope client |
+| POST `/auth/demo/login`                            | `{employee_id,access_code,governorate_id?,centre_id?}`. Le code `1234` est commun aux profils fictifs éligibles. Le serveur vérifie la paire géographique et retourne `sessionId` avec un cookie de session HttpOnly. |
 | POST `/auth/centre`                                | `{governorate_id,centre_id}` ; choix parmi les centres vérifiés après identification, CSRF et session requis |
 | GET `/me`                                          | Employé, rôles, centres et capacités résolus sur le serveur                                    |
 | POST `/auth/logout`                                | Révocation de session et suppression du cookie                                                 |
@@ -45,14 +45,14 @@ Préfixe `/api/v1`. L'API officielle est aussi décrite par `/docs` du backend l
 | POST `/groups/{id}/children/{case}/end`            | Fin d'appartenance motivée                                                                     |
 | GET `/groups/{id}/assignments`                     | Métadonnées de gestion accessibles au gestionnaire habilité                                    |
 | POST `/group-assignments/{id}/revoke`              | Révocation motivée immédiate                                                                   |
-| POST `/cases`                                      | Création canonique par professionnel habilité ; identifiant alloué en base                     |
+| POST `/cases`                                      | Enregistrement canonique au centre de session vérifié. Crée l’enfant et son dossier pour les rôles actifs habilités. Un rôle national actif exclut cette commande. |
 | GET `/cases/{id}`                                  | Dossier limité aux informations autorisées                                                     |
 | PATCH `/cases/{id}/identity`                       | Champs canoniques explicitement autorisés ; pas de modification d'identifiants/centre          |
 | POST `/cases/{id}/observations`                    | Catégorie contrôlée, auteur et date imposés par le backend                                     |
-| POST `/forms`                                      | Valeurs F01–F15, brouillon/complet/validé, version allouée sous verrou                         |
+| POST `/forms`                                      | Valeurs F01–F22 et modèles publiés, brouillon/complet/validé, version allouée sous verrou. L’étape et le cycle passés en contexte sont validés côté serveur. |
 | PUT `/cases/{id}/roadmap`                          | Objectifs, notes et `expected_version` ; conflit 409 si obsolète                               |
 | POST `/documents/upload`                           | Multipart PDF texte/UTF-8 synthétique, 8 Mo maximum                                            |
-| POST `/document-versions/{id}/approve`             | Revue motivée explicite d'un brouillon                                                         |
+| POST `/document-versions/{id}/approve`             | Revue motivée explicite d’un fichier téléversé. Les formulaires utilisent `POST /forms` pour la validation. |
 | GET `/document-versions/{id}/original`             | Vue textuelle pseudonymisée après recontrôle ; les octets originaux restent privés             |
 | GET `/search?q=&category=`                         | Autocomplétion textuelle, 300 caractères maximum, aucun appel au SLM                           |
 | GET `/browser/suggestions?q=&category=`            | Alias blueprint du même service de recherche textuelle autorisée                               |
@@ -72,3 +72,13 @@ Les mutations exigent `X-Masar-CSRF`, égal au token signé obtenu par bootstrap
 Les pièces jointes du Forum acceptent PDF avec texte, DOCX et TXT UTF-8, au maximum trois fichiers et 8 Mio cumulés par envoi. Le texte `body` est facultatif si des documents sont fournis. Les entrées renvoyées par `/forum` et `/workspace` portent `attachments: [{id,name,mediaType,size}]`, sans chemin privé ni octets. Un format non pris en charge ou un document invalide renvoie 422 ; `FORUM_ATTACHMENT_PRIVACY` refuse un identifiant connu détecté. Le téléchargement renvoie `Content-Disposition: attachment`, `Cache-Control: no-store` et `X-Content-Type-Options: nosniff`. Les routes JSON existantes restent disponibles.
 
 401 indique une session manquante/expirée, 404 une ressource indisponible (sans distinguer existence/interdiction), 409 un conflit ou une opération refusée par la base, 422 une commande invalide. Les demandes sont bornées et limitées en fréquence. Aucun endpoint n'accepte un snapshot complet du store, du SQL ou une autorité choisie par le navigateur.
+## Parcours et administration
+
+- `GET /api/v1/cases/{caseId}/identity?view=display` renvoie le nom bilingue et le code sous finalité d’identité. La création d’un dossier retourne `child_code` et `child_code_pending`.
+- `POST /api/v1/cases` ouvre la même procédure d’inscription au travailleur social, au psychologue, à l’éducateur, à l’administration de centre et à l’administrateur régional. Ce dernier consulte le dossier par code dans sa projection administrative. Le dossier successif reste soumis aux droits sociaux et d’identité existants.
+- `GET /api/v1/cases/{caseId}/group-memberships` projette l’historique autorisé. `POST /api/v1/cases/{caseId}/group-transfer` effectue le changement sous transaction et conserve les appartenances précédentes.
+- `GET /api/v1/cases/{caseId}/recommendations/stages/{1..5}` fournit un aperçu documentaire, son empreinte et les contextes de ressources autorisés. `POST` sur la même route enregistre un aperçu courant en historique. Le feedback utilise le circuit central. Le champ facultatif `stageId` du moteur limite les contextes de ressources.
+- `/api/v1/admin/scope`, `/users`, `/groups`, `/templates`, `/cases` et `/stats` appliquent la portée régionale ou nationale. La liste administrative des dossiers est paginée et par code. `/reports/statistics.pdf` reprend les filtres et accepte `language=ar|fr`. `POST /api/v1/admin/codes/{code}/correction` requiert une portée nationale, un centre de référence et un motif.
+- `POST /api/v1/cases/{caseId}/forms/{formId}/access-requests` recueille le motif et la durée. `GET /api/v1/form-access-requests` expose les demandes et les décisions dans le périmètre courant. `POST /api/v1/form-access-requests/{requestId}/review` prend une décision explicite.
+- `GET /api/v1/cases/{caseId}/journey/stages/{stageId}` fournit `restrictedForms` avec les libellés de catalogue et `canRequest`. Les versions et auteurs sont exposés selon les droits de lecture. L’ouverture d’une version du parcours retourne un chemin de consultation avec `view=1` pour les formulaires.
+- `POST /api/v1/forms` accepte `stage` et `cycle` facultatifs. Le cycle doit correspondre au dossier actif et l’étape doit appartenir au modèle. Un conflit de contexte renvoie `FORM_CONTEXT_CONFLICT`. Les étapes 4 et 5 renvoient `FORM_STAGE_READ_ONLY`. Le compteur des versions est partagé par dossier et modèle. La reprise d’un brouillon est limitée à l’étape et au cycle concernés.

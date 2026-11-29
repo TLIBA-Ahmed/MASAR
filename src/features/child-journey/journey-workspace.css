@@ -1,0 +1,348 @@
+.journey-home > .page-heading,
+.case-stage-page > .page-heading {
+  margin-block-end: 18px;
+}
+
+.journey-work-search {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 10px;
+  margin-block-end: 14px;
+}
+.journey-work-search > :is(label, select) {
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+}
+.journey-work-search select {
+  padding-inline: 12px;
+}
+.journey-work-search input {
+  min-width: 0;
+}
+.journey-home .journey-roster {
+  margin-block-start: 22px;
+}
+.journey-home .journey-roster:has(+ .tunisia-map-card) {
+  margin-block: 0 14px;
+}
+.journey-roster .journey-child-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+  max-height: none;
+}
+.journey-assigned-link {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  margin-block-start: 16px;
+}
+
+.journey-map-scroll[data-layout='horizontal'] {
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-color: #668d90 #e6eeef;
+}
+.tunisia-map-card .tunisia-map-viewport[data-layout='horizontal'] {
+  min-width: 720px;
+  height: clamp(310px, 53dvh, 570px);
+  background:
+    radial-gradient(ellipse at 50% 43%, #f8fbfb 2%, transparent 68%),
+    linear-gradient(150deg, #e9f0f2, #d6e4e8);
+}
+.tunisia-map-viewport[data-layout='horizontal']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(#5b838c30 1px, transparent 1px);
+  background-size: 24px 24px;
+  mask-image: radial-gradient(ellipse, #000, transparent 74%);
+}
+.tunisia-map-card .tunisia-map-viewport[data-layout='perspective'] {
+  height: clamp(480px, 67dvh, 690px);
+}
+.journey-map-checkpoint.state-notStarted {
+  --checkpoint-color: #647481;
+}
+.tunisia-map-viewport[data-layout='horizontal'] .journey-map-checkpoint {
+  --checkpoint-pin-scale: 1.15;
+  --checkpoint-label-width: clamp(112px, 14cqw, 184px);
+}
+.tunisia-map-viewport[data-layout='horizontal'] .checkpoint-label {
+  left: 50%;
+  top: calc(100% + 20px);
+  min-height: 64px;
+  transform: translateX(-50%);
+  text-align: center;
+  border-radius: 10px;
+  border-block-start: 3px solid var(--checkpoint-color);
+  gap: 4px;
+}
+.tunisia-map-viewport[data-layout='horizontal'] [data-label-placement='above'] .checkpoint-label {
+  top: auto;
+  bottom: calc(100% + 10px);
+  border-block-start: 1px solid var(--border);
+  border-block-end: 3px solid var(--checkpoint-color);
+}
+.tunisia-map-viewport[data-layout='horizontal'] .checkpoint-label strong {
+  font-size: clamp(11px, 1.25cqw, 17px);
+  font-weight: 700;
+}
+.tunisia-map-viewport[data-layout='horizontal'] .checkpoint-label small {
+  color: var(--checkpoint-color);
+  font-weight: 650;
+}
+.tunisia-map-viewport[data-layout='horizontal'] .checkpoint-pin {
+  transition:
+    filter 0.25s,
+    transform 0.25s;
+}
+.journey-swipe-hint {
+  display: none;
+  margin: 0;
+  padding: 8px 12px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.tunisia-map-viewport[data-layout='horizontal'] button:hover .checkpoint-pin,
+.tunisia-map-viewport[data-layout='horizontal'] button:focus-visible .checkpoint-pin {
+  transform: translate(-50%, -4px) scale(var(--checkpoint-pin-scale));
+}
+.case-journey-roadmap,
+.case-journey-history,
+.stage-content {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.case-journey-roadmap .journey-story-grid.map-only > .tunisia-map-card {
+  width: 100%;
+}
+.case-journey-metrics > summary,
+.stage-document-history > summary {
+  color: var(--primary);
+  cursor: pointer;
+  font-weight: 650;
+  padding-block: 12px;
+}
+
+.stage-case-meta,
+.stage-sections,
+.stage-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+.stage-case-meta {
+  margin-block: 0 18px;
+  color: var(--muted);
+}
+.stage-case-meta strong {
+  color: var(--text);
+}
+.stage-library {
+  margin-block-end: 16px;
+}
+.stage-sections {
+  border-block: 1px solid var(--border);
+  margin-block: 0 18px;
+  padding-block: 6px;
+}
+.stage-sections a {
+  flex: 0 0 auto;
+  color: var(--primary);
+  font-weight: 650;
+  font-size: 0.86rem;
+  padding: 9px 7px;
+}
+.stage-work-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(210px, 264px);
+  gap: 18px;
+  align-items: start;
+}
+.stage-content > section {
+  scroll-margin-block-start: 85px;
+}
+.stage-content > .panel,
+.stage-context > .panel {
+  padding: clamp(15px, 2vw, 24px);
+}
+
+#stage-summary .journey-summary-card {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: none;
+  animation: none;
+}
+#stage-summary .summary-card-heading {
+  display: none;
+}
+#stage-summary .summary-card-narrative {
+  font-size: 0.96rem;
+  line-height: 1.75;
+}
+#stage-summary :is(.summary-card-facts dd, .summary-expand, .summary-review-link) {
+  font-size: 0.875rem;
+}
+#stage-summary :is(.summary-card-period, .summary-card-facts dt, .summary-provenance) {
+  font-size: 0.76rem;
+}
+.stage-content h2 {
+  font-size: 1.12rem;
+  margin-block: 0 10px;
+}
+.stage-substeps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 12px;
+  list-style: none;
+  padding: 0;
+  margin: 14px 0 24px;
+}
+.stage-substep-card {
+  --substep-accent: var(--muted);
+  min-width: 0;
+}
+.stage-substep-card[data-tone='green'] {
+  --substep-accent: var(--teal-dark);
+}
+.stage-substep-card[data-tone='blue'] {
+  --substep-accent: #276bb1;
+}
+.stage-substep-card[data-tone='orange'] {
+  --substep-accent: #995b1b;
+}
+.stage-substep-block {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding: 14px;
+  gap: 10px;
+  border-radius: inherit;
+  color: var(--text);
+}
+a.stage-substep-block:hover {
+  background: var(--surface-alt);
+}
+a.stage-substep-block:focus-visible {
+  outline: 2px solid var(--teal-dark);
+  outline-offset: 2px;
+}
+.stage-substep-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.stage-substep-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  border-radius: 11px;
+  color: var(--substep-accent);
+  background: color-mix(in srgb, var(--substep-accent) 12%, var(--surface));
+}
+.stage-substep-top .badge {
+  white-space: normal;
+  text-align: start;
+}
+.stage-substep-block h3 {
+  margin: 0;
+  font-size: 0.94rem;
+  overflow-wrap: anywhere;
+}
+.stage-substep-dates {
+  display: grid;
+  gap: 3px;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.stage-substep-action {
+  margin-block-start: auto;
+  padding-block-start: 4px;
+  align-self: start;
+}
+[dir='rtl'] .stage-substep-action svg {
+  transform: scaleX(-1);
+}
+.stage-records {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.stage-records li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-block: 12px;
+  border-block-end: 1px solid var(--border);
+}
+.stage-records li > svg {
+  flex: 0 0 auto;
+  color: var(--teal-dark);
+}
+.stage-records li > div {
+  flex: 1;
+  min-width: 0;
+}
+.stage-records small {
+  display: block;
+  margin-block-start: 3px;
+  color: var(--muted);
+}
+.stage-records li a {
+  flex: 0 0 auto;
+}
+.stage-next {
+  justify-content: space-between;
+  margin-block-start: 20px;
+}
+.stage-review-form {
+  padding: 18px;
+}
+.stage-context {
+  display: grid;
+  gap: 10px;
+}
+
+@media (max-width: 900px) {
+  .tunisia-map-card .tunisia-map-viewport[data-layout='horizontal'] {
+    height: clamp(310px, 48dvh, 420px);
+  }
+  .tunisia-map-viewport[data-layout='horizontal'] .journey-map-controls {
+    left: 12px;
+    right: auto;
+  }
+  .stage-work-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stage-context {
+    grid-row: 2;
+  }
+}
+@media (max-width: 760px) {
+  .journey-work-search {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+  .journey-swipe-hint {
+    display: block;
+  }
+  .tunisia-map-viewport[data-layout='horizontal'] .tunisia-webgl canvas {
+    touch-action: auto !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tunisia-map-viewport .checkpoint-pin,
+  .tunisia-map-viewport .checkpoint-label {
+    transition: none;
+  }
+}

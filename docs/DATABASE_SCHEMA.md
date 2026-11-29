@@ -5,13 +5,13 @@ PostgreSQL 18 avec extensions `vector` et `unaccent`. Les migrations Alembic son
 | Domaine | Tables principales |
 | --- | --- |
 | Organisation | centres, employees, roles, employee_roles, employee_centres, role_permissions, sessions |
-| Identité et dossiers | children (child_code UNIQUE immuable), child_identities, child_identity_aliases, cases, case_profiles, families, case_family_links, case_status_history, case_transfers |
+| Identité et dossiers | children (child_code UNIQUE), child_identities, child_identity_aliases, privacy.child_code_regions, privacy.child_code_sequences, privacy.child_code_aliases, cases, case_profiles, families, case_family_links, case_status_history, case_transfers |
 | Groupes | child_groups, child_group_memberships, group_assignments, group_assignment_scopes |
-| Affectations individuelles | case_assignments, assignment_scopes, record_grants |
+| Affectations individuelles et délégations | case_assignments, assignment_scopes, record_grants, administrative_group_scopes, form_access_requests |
 | Contributions | observations, initial_assessments, assessment_items, professional_notes |
 | Plan | roadmaps, roadmap_versions, roadmap_objectives, planned_interventions, intervention_events |
 | Synthèses dérivées | journey_stage_summaries (dossier/étape/cycle/version UNIQUE, sources, modes, revue et périodes) |
-| Formulaires et fichiers | form_definitions, documents, document_versions, protected_originals |
+| Formulaires et fichiers | form_definitions, form_definition_versions, documents, document_versions, protected_originals |
 | Connaissances | institutional_sources, knowledge_items, document_chunks, interventions, partner_structures |
 | Activités | activity_sessions, session_participants, appointments, tasks |
 | Recommandation | recommendation_templates, template_roles, recommendation_runs, recommendation_candidates, recommendation_feedback |
@@ -21,7 +21,9 @@ L'enfant possède une identité canonique, distincte du dossier opérationnel. L
 
 Les familles et liens explicites de l'ancien dataset sont conservés, y compris leurs récits. Un lien familial n'accorde pas les dossiers des autres membres. Le partage de la fiche familiale exige l'accès social à tous les dossiers qui y sont explicitement reliés ; sinon ses détails restent masqués.
 
-Les quinze définitions F01–F15 et les identifiants historiques sont importés depuis l'existant par `scripts/export-seed.mjs`. Les 40 dossiers ne sont pas renumérotés. Les créations ultérieures utilisent une séquence PostgreSQL. Le seed est additif et ne réinitialise pas une base existante.
+Les définitions F01–F22 et les identifiants historiques sont importés depuis l’existant. Les identifiants de dossier `CDIS-…` et les relations sont conservés. Le code enfant est attribué par séquence PostgreSQL sous verrou, pour chaque paire gouvernorat/sexe. Les codes préexistants deviennent des alias privés lorsque la nouvelle attribution peut être déterminée. La correction nationale conserve également l’alias et déclenche un audit.
+
+Les migrations 022 à 027 se succèdent après 021. Elles introduisent la portée administrative et la publication des modèles, le format de code et ses scopes d’identité, les recommandations par étape, les droits temporaires, les délégations de groupe et la correction auditée. En cas de retour, restaurer une sauvegarde préalable et utiliser la version d’application correspondante pour préserver la cohérence des alias, versions et décisions.
 
 Clés étrangères, dates d'effet, statuts, versions, auteurs, sources, catégories et niveaux de confidentialité structurent les relations. Des triggers empêchent l'écriture/suppression d'une version validée et vérifient la cohérence document/version/chunk et le centre des appartenances. Les changements du plan créent de nouvelles versions ; les évaluations successives restent distinctes.
 

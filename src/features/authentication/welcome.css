@@ -721,6 +721,15 @@
 .centre-picker .button {
   width: 100%;
 }
+.centre-picker-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.centre-picker-header .button {
+  width: auto;
+}
 .entry-access-denied {
   max-width: 620px;
   margin: 60px auto;

@@ -1,6 +1,12 @@
 import { Component, lazy, Suspense, useEffect } from 'react';
 import type { ErrorInfo, ReactNode } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import {
+  createBrowserRouter,
+  createRoutesFromElements,
+  Navigate,
+  Route,
+  RouterProvider,
+} from 'react-router-dom';
 import { useAppStore } from '../stores/app';
 import { useLocale } from '../i18n';
 import { ToastProvider } from '../components/ui';
@@ -11,6 +17,7 @@ import {
   EntryLanding,
   RequireCaseAccess,
   RequireSession,
+  SessionExit,
   SessionCentrePicker,
 } from '../features/authentication/AuthGuards';
 import { features } from '../config/features';
@@ -27,6 +34,17 @@ const Deferred = () => (
 const ChildJourneyPage = lazy(() =>
   import('../features/child-journey/ChildJourneyPage').then((m) => ({
     default: m.ChildJourneyPage,
+  })),
+);
+const JourneyStagePage = lazy(() => import('../features/child-journey/JourneyStagePage'));
+const LegacyChildJourney = lazy(() =>
+  import('../features/child-journey/ChildJourneyPage').then((m) => ({
+    default: m.LegacyChildJourney,
+  })),
+);
+const AdministrativeChildPage = lazy(() =>
+  import('../features/child-journey/AdministrationJourneyOverview').then((m) => ({
+    default: m.AdministrativeChildPage,
   })),
 );
 const Dashboard = lazy(() =>
@@ -84,9 +102,8 @@ const NationalDashboard = lazy(() =>
 const Professionals = lazy(() =>
   import('../features/professionals/Professionals').then((m) => ({ default: m.Professionals })),
 );
-const Settings = lazy(() =>
-  import('../features/settings/Settings').then((m) => ({ default: m.Settings })),
-);
+const Administration = lazy(() => import('../features/administration/Administration'));
+const AccessRequests = lazy(() => import('../features/access-requests/AccessRequests'));
 const Interventions = lazy(() =>
   import('../features/interventions/Interventions').then((m) => ({ default: m.Interventions })),
 );
@@ -113,6 +130,70 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: boolean 
     );
   }
 }
+function PublicEntry({ login = false }: { login?: boolean }) {
+  const session = useAppStore((state) => state.session);
+  if (session) return <EntryLanding afterLogin={login} />;
+  return login ? <Login /> : <GovernorateWelcomePage />;
+}
+
+const router = createBrowserRouter(
+  createRoutesFromElements(
+    <>
+      <Route path="/" element={<PublicEntry />} />
+      <Route path="/login" element={<PublicEntry login />} />
+      <Route element={<RequireSession />}>
+        <Route path="/select-centre" element={<SessionCentrePicker />} />
+        <Route path="/logout" element={<SessionExit />} />
+        <Route element={<Shell />}>
+          <Route path="assigned-children" element={<AssignedChildren />} />
+          <Route path="child-journey" element={<ChildJourneyPage />} />
+          <Route path="child-journey/stages/:stageId" element={<JourneyStagePage />} />
+          <Route path="administration/cases/:childCode" element={<AdministrativeChildPage />} />
+          <Route element={<RequireCaseAccess />}>
+            <Route path="child-journey/:caseId" element={<LegacyChildJourney />} />
+            <Route path="cases/:caseId" element={<CaseDetail />} />
+            <Route path="cases/:caseId/stages/:stageId" element={<JourneyStagePage />} />
+            <Route path="documents/:caseId/:formId" element={<FormPage />} />
+          </Route>
+          <Route path="dashboard" element={<Dashboard />} />
+          <Route path="cases" element={<CaseList />} />
+          <Route path="documents" element={<Documents />} />
+          <Route path="interviews" element={<Documents filter="interviews" />} />
+          <Route path="assessments" element={<Documents filter="assessments" />} />
+          <Route path="projects" element={<Documents filter="projects" />} />
+          <Route
+            path="integration"
+            element={features.laterLifecycle ? <Integration /> : <Deferred />}
+          />
+          <Route path="library" element={<Library />} />
+          <Route path="recommendations" element={<Recommendations />} />
+          <Route path="sessions" element={<Sessions />} />
+          <Route path="attendance" element={<Sessions attendance />} />
+          <Route path="search" element={<IntelligentSearch />} />
+          <Route
+            path="network"
+            element={features.professionalNetwork ? <ProfessionalNetwork /> : <Deferred />}
+          />
+          <Route path="calendar" element={<Calendar />} />
+          <Route path="tasks" element={<Tasks />} />
+          <Route path="journey" element={<Journey />} />
+          <Route path="supervision" element={<Supervision />} />
+          <Route
+            path="national"
+            element={features.laterLifecycle ? <NationalDashboard /> : <Deferred />}
+          />
+          <Route path="reports" element={<NationalDashboard local />} />
+          <Route path="professionals" element={<Professionals />} />
+          <Route path="administration" element={<Administration />} />
+          <Route path="access-requests" element={<AccessRequests />} />
+          <Route path="interventions" element={<Interventions />} />
+          <Route path="*" element={<Navigate to="/child-journey" replace />} />
+        </Route>
+      </Route>
+    </>,
+  ),
+);
+
 export function App() {
   const { initialize, ready, session, refresh } = useAppStore();
   const { t } = useLocale();
@@ -121,10 +202,10 @@ export function App() {
   }, [initialize]);
   useEffect(() => {
     if (!session) return;
-    const timer = window.setInterval(() => {
-      if (!document.hidden) void refresh();
-    }, 5000);
     const focus = () => void refresh();
+    const timer = window.setInterval(() => {
+      if (!document.hidden) focus();
+    }, 5000);
     window.addEventListener('focus', focus);
     return () => {
       window.clearInterval(timer);
@@ -141,64 +222,7 @@ export function App() {
   return (
     <ErrorBoundary>
       <ToastProvider>
-        {!ready ? (
-          loader
-        ) : (
-          <BrowserRouter>
-            <Suspense fallback={loader}>
-              <Routes>
-                <Route path="/" element={session ? <EntryLanding /> : <GovernorateWelcomePage />} />
-                <Route path="/login" element={session ? <EntryLanding afterLogin /> : <Login />} />
-                <Route element={<RequireSession />}>
-                  <Route path="/select-centre" element={<SessionCentrePicker />} />
-                  <Route element={<Shell />}>
-                    <Route path="assigned-children" element={<AssignedChildren />} />
-                    <Route path="child-journey" element={<ChildJourneyPage />} />
-                    <Route element={<RequireCaseAccess />}>
-                      <Route path="child-journey/:caseId" element={<ChildJourneyPage />} />
-                      <Route path="cases/:caseId" element={<CaseDetail />} />
-                      <Route path="documents/:caseId/:formId" element={<FormPage />} />
-                    </Route>
-                    <Route path="dashboard" element={<Dashboard />} />
-                    <Route path="cases" element={<CaseList />} />
-                    <Route path="documents" element={<Documents />} />
-                    <Route path="interviews" element={<Documents filter="interviews" />} />
-                    <Route path="assessments" element={<Documents filter="assessments" />} />
-                    <Route path="projects" element={<Documents filter="projects" />} />
-                    <Route
-                      path="integration"
-                      element={features.laterLifecycle ? <Integration /> : <Deferred />}
-                    />
-                    <Route path="library" element={<Library />} />
-                    <Route path="recommendations" element={<Recommendations />} />
-                    <Route path="sessions" element={<Sessions />} />
-                    <Route path="attendance" element={<Sessions attendance />} />
-                    <Route path="search" element={<IntelligentSearch />} />
-                    <Route
-                      path="network"
-                      element={
-                        features.professionalNetwork ? <ProfessionalNetwork /> : <Deferred />
-                      }
-                    />
-                    <Route path="calendar" element={<Calendar />} />
-                    <Route path="tasks" element={<Tasks />} />
-                    <Route path="journey" element={<Journey />} />
-                    <Route path="supervision" element={<Supervision />} />
-                    <Route
-                      path="national"
-                      element={features.laterLifecycle ? <NationalDashboard /> : <Deferred />}
-                    />
-                    <Route path="reports" element={<NationalDashboard local />} />
-                    <Route path="professionals" element={<Professionals />} />
-                    <Route path="settings" element={<Settings />} />
-                    <Route path="interventions" element={<Interventions />} />
-                    <Route path="*" element={<Navigate to="/dashboard" replace />} />
-                  </Route>
-                </Route>
-              </Routes>
-            </Suspense>
-          </BrowserRouter>
-        )}
+        <Suspense fallback={loader}>{ready ? <RouterProvider router={router} /> : loader}</Suspense>
       </ToastProvider>
     </ErrorBoundary>
   );

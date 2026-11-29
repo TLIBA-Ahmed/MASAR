@@ -1,9 +1,12 @@
 import { test, expect, type Page } from '@playwright/test';
-import { enterDemo } from './entry-helpers';
+import { enterDemo, reenterDemo } from './entry-helpers';
 
 async function login(page: Page) {
   await enterDemo(page);
-  await page.locator('.sidebar').getByRole('link', { name: 'Forum', exact: true }).click();
+  await page
+    .locator('.journey-shell-header')
+    .getByRole('link', { name: 'Forum', exact: true })
+    .click();
 }
 
 test('Forum : documents joints aux publications, commentaires et messages, téléchargement autorisé', async ({
@@ -42,13 +45,11 @@ test('Forum : documents joints aux publications, commentaires et messages, tél�
   await expect(post.getByText('atelier-forum.txt', { exact: true })).toBeVisible({
     timeout: 30000,
   });
-  await post
-    .getByLabel('Joindre au commentaire')
-    .setInputFiles({
-      name: 'notes-atelier.txt',
-      mimeType: 'text/plain',
-      buffer: Buffer.from('Notes generales pour les ateliers collectifs.'),
-    });
+  await post.getByLabel('Joindre au commentaire').setInputFiles({
+    name: 'notes-atelier.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('Notes generales pour les ateliers collectifs.'),
+  });
   await post.getByRole('button', { name: 'Enregistrer le commentaire' }).click();
   await expect(post.getByRole('button', { name: 'Télécharger notes-atelier.txt' })).toBeVisible({
     timeout: 30000,
@@ -60,20 +61,16 @@ test('Forum : documents joints aux publications, commentaires et messages, tél�
   await page.getByRole('button', { name: 'Messagerie', exact: true }).click();
   await expect(page.locator('.conversation')).toBeVisible();
   const messageFile = `ressource-equipe-${Date.now()}.txt`;
-  await page
-    .getByLabel('Joindre au message')
-    .setInputFiles({
-      name: messageFile,
-      mimeType: 'text/plain',
-      buffer: Buffer.from('Ressource generale pour une reunion equipe.'),
-    });
+  await page.getByLabel('Joindre au message').setInputFiles({
+    name: messageFile,
+    mimeType: 'text/plain',
+    buffer: Buffer.from('Ressource generale pour une reunion equipe.'),
+  });
   await page.getByRole('button', { name: 'Enregistrer localement', exact: true }).click();
   await expect(
     page.locator('.message-list').getByRole('button', { name: `Télécharger ${messageFile}` }),
   ).toBeVisible({ timeout: 30000 });
-  await page
-    .getByRole('combobox', { name: 'Sélection du profil de démonstration' })
-    .selectOption('p6');
+  await reenterDemo(page, 'p6', '/network?tab=messages');
   await expect(page.getByText('Aucune conversation', { exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });

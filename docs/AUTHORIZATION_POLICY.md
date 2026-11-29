@@ -21,7 +21,21 @@ Les pièces jointes du Forum héritent du périmètre de leur publication ou con
 
 ## Identité et synthèses du parcours
 
-L'accès au dossier n'accorde pas l'identité. Les finalités `child.identity.read` et `child.identity.write` sont fixées par les seules routes dédiées. Elles exigent `general.read`, le centre et l'affectation actifs, plus la capacité **et** le scope `child.identity.read/write`. La politique de démonstration accorde la lecture à social/administration dans leurs seuls dossiers affectés, et l'écriture au social. Éducateur, psychologue et profil limité n'ont pas de droit implicite d'identité. Ces choix restent configurables et à valider institutionnellement.
+L’accès au dossier et l’accès à l’identité sont contrôlés séparément. La route dédiée exige une session active, un rôle professionnel, le centre et l’affectation actifs, `general.read`, une capacité et un scope d’identité. Social, éducation et psychologie peuvent recevoir le scope de lecture. Le profil éducateur limité conserve ses scopes restreints. Les administrateurs utilisent les projections par code. Une combinaison de rôles professionnels et administratifs reste sans accès nominatif tant qu’un sélecteur de contexte professionnel distinct n’est pas validé.
+
+Le mode `view=display` renvoie le nom bilingue et le code au composant professionnel courant. Les informations personnelles détaillées exigent en plus le rôle social actif. Les exports généraux, la carte, la recherche et le contexte de recommandation utilisent des projections pseudonymisées.
+
+## Administration et formulaires
+
+| Acteur | Lecture | Écriture et décisions |
+| --- | --- | --- |
+| Administrateur régional | Centres de son périmètre, agrégats, codes, comptes délégables et versions de modèles | Comptes professionnels et centres autorisés, groupes, délégations bornées et brouillons. |
+| Administrateur national | Agrégats et codes nationaux, comparaison des centres et historique des comptes et modèles | Gestion des administrateurs régionaux, publication ou archivage des modèles et correction exceptionnelle d’un code. |
+| Psychologue affecté | Consultation des types de formulaires autorisés, partage non confidentiel avec `form.cross.read`. Les documents psychologiques exigent un scope clinique. | Les accès d’écriture, de validation et d’export dépendent toujours du document et de la portée métier. |
+| Assistant social / éducateur affectés | Partage en lecture des formulaires éducatifs ou sociaux non confidentiels avec `form.cross.read`. | Une lecture croisée ne donne ni écriture ni export. |
+| Demandeur et approbateur | Demande sur un formulaire existant non confidentiel, avec affectation et scope de demande. | L’approbateur distinct doit disposer du scope de partage et des droits d’écriture et de lecture sur la catégorie du dossier. La décision, la durée et l’expiration sont contrôlées en base. |
+
+La délégation administrative de groupe utilise la liste `administrative_group_scopes`. Les scopes d’identité, cliniques et de partage ne figurent pas dans cette liste. Le droit temporaire vise la consultation du formulaire sur les routes de lecture métier. La recherche, l’IA et l’export appliquent leurs propres finalités. Les demandes en attente, refusées, révoquées ou expirées n’ouvrent pas la ressource.
 
 La lecture des synthèses exige le dossier et **toutes** les preuves autorisées, avec la confidentialité et les sources amont. Aucune lecture ou génération ne récupère de catégorie privée non permise. `journey.summary.generate` et `journey.summary.review` exigent chacun finalité, capacité et scope explicites. Les affectations ayant `roadmap.write` reçoivent ces scopes dans la migration initiale ; le profil limité conserve sa consultation sans génération/revue. Le bootstrap ne recrée pas les scopes révoqués.
 

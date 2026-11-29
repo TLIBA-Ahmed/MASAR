@@ -6,84 +6,36 @@
 .child-journey-page .page-heading h1 {
   letter-spacing: -0.8px;
 }
-.journey-module-mark {
+.journey-context-actions {
   display: flex;
-  align-items: center;
-  gap: 9px;
-  font-size: 12px;
-  color: var(--muted);
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 10px 16px;
 }
-.journey-overview-intro {
-  display: flex;
-  align-items: center;
-  gap: 36px;
-  padding: 30px 34px;
-  margin-bottom: 22px;
-  border-radius: 16px;
-  color: #fff;
-  background:
-    radial-gradient(ellipse at 70% 15%, #2c746e88, transparent 65%),
-    linear-gradient(110deg, #153e51, #194c5b);
-  position: relative;
-  overflow: hidden;
+.admin-journey-list .journey-child-card {
+  width: 100%;
+  text-align: start;
 }
-.journey-overview-intro::after {
-  content: '';
-  position: absolute;
-  width: 310px;
-  height: 310px;
-  border: 1px solid #b6ded422;
-  border-radius: 50%;
-  inset-inline-end: 15%;
-  top: -180px;
-  box-shadow:
-    0 0 0 35px #c5e9e607,
-    0 0 0 70px #c5e9e605;
-  pointer-events: none;
+.admin-journey-list .journey-child-card[aria-pressed='true'] {
+  border-color: var(--teal);
 }
-.journey-overview-intro > div:first-child {
-  flex: 1;
-  z-index: 1;
+.admin-journey-selection {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
 }
-.journey-overview-intro .eyebrow {
-  color: #a2cbbf;
-}
-.journey-overview-intro h2 {
-  font-size: clamp(20px, 2vw, 28px);
-  font-weight: 500;
-  letter-spacing: -0.7px;
-  margin: 12px 0;
-  max-width: 610px;
-  line-height: 1.4;
-}
-.journey-overview-intro p {
-  color: #b6cdd2;
-  font-size: 13px;
+.admin-journey-selection dl {
   margin-bottom: 0;
 }
-.journey-overview-intro > svg {
-  color: #8abbb0;
-  flex-shrink: 0;
-}
-.journey-overview-total {
-  padding-inline-start: 32px;
-  border-inline-start: 1px solid #c3d8d42b;
-  min-width: 150px;
+.admin-journey-selection dl > div {
   display: flex;
-  flex-direction: column;
+  gap: 10px;
+  justify-content: space-between;
+  padding-block: 3px;
 }
-.journey-overview-total strong {
-  font-size: 47px;
-  line-height: 1.1;
-  font-weight: 500;
-  letter-spacing: -2px;
-}
-.journey-overview-total span {
-  color: #b6cdd2;
-  font-size: 11px;
-  max-width: 120px;
-  line-height: 1.6;
-  margin-top: 8px;
+.admin-journey-selection dd {
+  margin: 0;
 }
 .journey-overview-filters {
   display: grid;
@@ -115,53 +67,17 @@
   min-width: 0;
   box-shadow: 0 8px 35px #143e5305;
 }
-.journey-map-topline {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  align-items: center;
-  padding: 17px 20px;
-  border-bottom: 1px solid var(--border);
-}
-.journey-map-topline > span {
-  font-size: 12px;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-}
-.journey-map-topline > span svg {
-  color: var(--teal);
-}
-.journey-view-toggle {
-  display: flex;
-  border-radius: 7px;
-  padding: 3px;
-  background: var(--surface-alt);
-  border: 1px solid var(--border);
-  direction: ltr;
-  flex-shrink: 0;
-}
-.journey-view-toggle button {
-  border: 0;
-  background: none;
-  color: var(--muted);
-  font-size: 11px;
-  padding: 5px 11px;
-  border-radius: 5px;
-}
-.journey-view-toggle button[aria-pressed='true'] {
-  background: var(--surface);
-  color: var(--primary);
-  box-shadow: 0 1px 5px #123e5310;
-  font-weight: 600;
-}
 .tunisia-map-viewport {
+  --roadmap-paper: #edf3f6;
+  --roadmap-highlight: #fcfdfd;
+  --roadmap-hint: #345767;
+  --roadmap-shadow: #14394715;
   height: 625px;
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  background: radial-gradient(ellipse at 38% 45%, #f2faf5 0, #edf4f5 48%, #e4eef2 100%);
+  container-type: inline-size;
+  background: radial-gradient(ellipse at 50% 40%, var(--roadmap-highlight), var(--roadmap-paper));
 }
 .tunisia-webgl,
 .tunisia-svg {
@@ -180,154 +96,195 @@
   inset: 0;
   display: grid;
   place-items: center;
-  color: #657f85;
+  color: var(--roadmap-hint);
   font-size: 12px;
 }
-.map-compass {
-  position: absolute;
-  left: 24px;
-  top: 26px;
-  z-index: 1;
-  color: #65848c;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  font-size: 9px;
-  pointer-events: none;
-}
-.map-sea-label {
-  position: absolute;
-  right: 25px;
-  top: 35%;
-  z-index: 0;
-  writing-mode: vertical-rl;
-  font-size: 9px;
-  letter-spacing: 3px;
-  color: #91aeb8;
-  pointer-events: none;
-}
 .journey-map-checkpoint {
+  --checkpoint-color: #32826b;
+  --checkpoint-label-width: clamp(118px, 40cqw, 164px);
+  --checkpoint-label-gap: 7px;
+  --checkpoint-pin-scale: 1;
+  --checkpoint-tooltip-width: min(235px, calc(100cqw - 16px));
+  --checkpoint-hit-half: 22px;
   position: absolute;
-  transform: translate(-16px, -16px);
   z-index: 3;
-  transition: opacity 0.15s;
-  color: #163e51;
+}
+.journey-map-checkpoint.checkpoint-1 {
+  --checkpoint-pin-scale: 1.16;
+  --checkpoint-label-gap: clamp(11px, 2.1cqw, 25px);
+}
+.journey-map-checkpoint.checkpoint-3 {
+  --checkpoint-pin-scale: 0.9;
+}
+.journey-map-checkpoint.checkpoint-4 {
+  --checkpoint-pin-scale: 0.83;
+}
+.journey-map-checkpoint.checkpoint-5 {
+  --checkpoint-pin-scale: 0.74;
+}
+.journey-map-checkpoint.is-selected {
+  z-index: 4;
+}
+.journey-map-checkpoint.state-current,
+.journey-map-checkpoint.is-current {
+  --checkpoint-color: #276bb1;
+}
+.journey-map-checkpoint.state-completed {
+  --checkpoint-color: #23835e;
+}
+.journey-map-checkpoint.state-pending {
+  --checkpoint-color: #b46916;
+}
+.journey-map-checkpoint.state-future {
+  --checkpoint-color: #596f80;
 }
 .journey-map-checkpoint:has(button:hover),
 .journey-map-checkpoint:focus-within {
   z-index: 8;
 }
 .journey-map-checkpoint > button {
+  position: absolute;
+  bottom: -2px;
+  left: calc(-1 * var(--checkpoint-hit-half));
+  width: calc(2 * var(--checkpoint-hit-half));
+  height: 52px;
   border: 0;
+  border-radius: 24px;
   background: none;
   padding: 0;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  text-align: start;
-  color: inherit;
+  color: var(--checkpoint-color);
 }
-.checkpoint-dot {
+.journey-map-checkpoint > button:focus-visible {
+  outline: 2px solid var(--checkpoint-color);
+  outline-offset: 2px;
+}
+.checkpoint-pin {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  width: 40px;
+  height: 48px;
+  transform-origin: bottom center;
+  transform: translateX(-50%) scale(var(--checkpoint-pin-scale));
+  filter: drop-shadow(0 2px 4px #091a3340);
+}
+.checkpoint-pin::before {
+  content: '';
+  position: absolute;
+  inset: 7px 3px;
+  border-radius: 50% 50% 3px 50%;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+.checkpoint-pin-icon {
+  position: absolute;
+  top: 14px;
+  left: 10px;
   display: grid;
   place-items: center;
-  width: 31px;
-  height: 31px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
-  background: #edf3f4;
-  color: #748c95;
-  border: 2px solid #fff;
-  outline: 1px solid #a8bfc6;
-  box-shadow: 0 2px 8px #123e5315;
-  flex-shrink: 0;
+  background: #fff;
+}
+.journey-map-checkpoint.is-selected .checkpoint-pin {
+  filter: drop-shadow(0 0 2px #fff) drop-shadow(0 3px 5px #091a335c);
 }
 .checkpoint-label {
-  padding: 8px 11px;
-  min-width: 110px;
-  max-width: 177px;
-  background: #ffffffed;
-  border: 1px solid #e0e9e9;
-  border-radius: 8px;
-  box-shadow: 0 3px 12px #123e5306;
+  --checkpoint-label-left: calc(100% + var(--checkpoint-label-gap));
+  position: absolute;
+  top: calc(48px - var(--checkpoint-label-lift, 0px));
+  transform: translateY(-50%);
+  left: clamp(
+    calc(var(--checkpoint-hit-half) + 8px - var(--checkpoint-x)),
+    var(--checkpoint-label-left),
+    calc(
+      100cqw + var(--checkpoint-hit-half) - var(--checkpoint-x) - var(--checkpoint-label-width) -
+        8px
+    )
+  );
+  box-sizing: border-box;
+  width: var(--checkpoint-label-width);
+  min-height: 40px;
+  padding: 5px 10px;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 2px;
-  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 3px 10px var(--roadmap-shadow);
+  color: var(--text);
+  text-align: start;
   direction: ltr;
-  line-height: 1.45;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
   transition:
     box-shadow 0.2s,
     border-color 0.2s;
 }
+@container (max-width: 400px) {
+  .journey-map-checkpoint.checkpoint-4 {
+    --checkpoint-label-lift: 9px;
+  }
+  .journey-map-checkpoint.checkpoint-5 {
+    --checkpoint-label-lift: 12px;
+  }
+}
+.journey-map-checkpoint[data-label-side='left'] .checkpoint-label {
+  --checkpoint-label-left: calc(-1 * var(--checkpoint-label-gap) - var(--checkpoint-label-width));
+}
 .checkpoint-label small {
-  font-size: 9px;
-  color: #6c838b;
-  font-weight: 400;
+  font-size: 10px;
+  color: var(--muted);
+  font-weight: 500;
 }
 .checkpoint-label strong {
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 650;
 }
 .checkpoint-label em {
-  font-size: 8px;
+  font-size: 9px;
   font-style: normal;
-  letter-spacing: 0.3px;
-  color: #7f9297;
+  color: var(--muted);
 }
-.checkpoint-1 .checkpoint-label {
-  transform: translateY(-22px);
-}
-.checkpoint-1 > button,
-.checkpoint-3 > button,
-.checkpoint-5 > button {
-  flex-direction: row-reverse;
-  transform: translateX(calc(-100% + 31px));
-}
-.journey-map-checkpoint.state-completed .checkpoint-dot {
-  background: #369b80;
-  color: #fff;
-  outline-color: #369b8080;
-}
-.journey-map-checkpoint.is-current .checkpoint-dot {
-  background: #3679bb;
-  color: #fff;
-  outline-color: #3679bb;
-  box-shadow:
-    0 0 0 6px #3679bb1b,
-    0 0 20px #3679bb33;
-  animation: journey-checkpoint-glow 3s ease-in-out infinite;
-}
-.journey-map-checkpoint.state-pending .checkpoint-label {
-  border-color: #d99c4c88;
-}
-.journey-map-checkpoint.state-future .checkpoint-label {
+.journey-map-checkpoint[data-future] .checkpoint-label {
   border-style: dashed;
 }
 .journey-map-checkpoint.is-selected .checkpoint-label,
-.journey-map-checkpoint button:hover .checkpoint-label {
-  border-color: #4f8e9b;
-  box-shadow: 0 3px 16px #123e5318;
+.journey-map-checkpoint button:is(:hover, :focus-visible) .checkpoint-label {
+  border-color: var(--checkpoint-color);
+  box-shadow: 0 4px 12px var(--roadmap-shadow);
 }
 .journey-checkpoint-tooltip {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  min-width: 230px;
-  max-width: 285px;
-  padding: 14px 16px;
-  background: #123b4ef7;
+  width: var(--checkpoint-tooltip-width);
+  box-sizing: border-box;
+  padding: 11px 13px;
+  background: #133448;
   color: #f3f8fa;
   border: 1px solid #82adad44;
   border-radius: 10px;
   position: absolute;
-  bottom: 46px;
-  left: -100px;
+  bottom: 55px;
+  left: clamp(
+    calc(8px - var(--checkpoint-x)),
+    calc(var(--checkpoint-tooltip-width) / -2),
+    calc(100cqw - var(--checkpoint-x) - var(--checkpoint-tooltip-width) - 8px)
+  );
   font-size: 11px;
   line-height: 1.5;
   text-align: start;
   direction: ltr;
   pointer-events: none;
   box-shadow: 0 10px 30px #123e5322;
+}
+.journey-map-checkpoint[data-tooltip-placement='below'] .journey-checkpoint-tooltip {
+  bottom: auto;
+  top: 32px;
 }
 .journey-checkpoint-tooltip strong {
   font-size: 12px;
@@ -340,10 +297,9 @@
 .journey-map-controls {
   position: absolute;
   right: 17px;
-  bottom: 49px;
+  top: 12px;
   z-index: 5;
   display: flex;
-  flex-direction: column;
   background: #fff;
   border: 1px solid #dce6e9;
   border-radius: 9px;
@@ -361,7 +317,7 @@
   bottom: 17px;
   inset-inline: 15px;
   text-align: center;
-  color: #708d97;
+  color: var(--roadmap-hint);
   font-size: 10px;
   line-height: 1.5;
   pointer-events: none;
@@ -386,16 +342,16 @@
   height: 8px;
   border-radius: 50%;
   display: block;
-  background: #8c9fa7;
+  background: #647481;
 }
 .journey-map-legend i.legend-completed {
-  background: #369b80;
+  background: #23835e;
 }
 .journey-map-legend i.legend-current {
-  background: #3679bb;
+  background: #276bb1;
 }
 .journey-map-legend i.legend-pending {
-  background: #cc8a2e;
+  background: #b46916;
 }
 .journey-map-legend i.legend-future {
   background: none;
@@ -1203,23 +1159,9 @@
 [dir='rtl'] .map-interaction-hint {
   direction: rtl;
 }
-:root[data-theme='dark'] .tunisia-map-viewport {
-  background: radial-gradient(ellipse at 40% 40%, #273e47, #1d303d);
-}
-:root[data-theme='dark'] .journey-stage-mini.state-completed {
-  background: #214d45;
-  color: #9ddbc3;
-}
-:root[data-theme='dark'] .journey-stage-mini.state-current,
-:root[data-theme='dark'] .journey-stage-mini.state-pending {
-  background: #234762;
-  color: #b9d9f4;
-}
-@keyframes journey-checkpoint-glow {
-  50% {
-    box-shadow:
-      0 0 0 9px #3679bb10,
-      0 0 25px #3679bb40;
+@media (min-width: 760px) {
+  .tunisia-map-card.is-overview .tunisia-map-viewport {
+    height: clamp(530px, 67vh, 690px);
   }
 }
 @keyframes journey-drawer-appear {
@@ -1287,24 +1229,6 @@
   }
 }
 @media (max-width: 750px) {
-  .journey-overview-intro {
-    padding: 23px;
-    gap: 20px;
-    flex-wrap: wrap;
-  }
-  .journey-overview-intro > svg {
-    display: none;
-  }
-  .journey-overview-total {
-    border-inline-start: 0;
-    padding-inline-start: 0;
-    flex-direction: row;
-    align-items: center;
-    gap: 16px;
-  }
-  .journey-overview-total strong {
-    font-size: 34px;
-  }
   .journey-overview-filters {
     grid-template-columns: 1fr 1fr;
   }
@@ -1320,9 +1244,6 @@
   }
   .journey-support-grid {
     grid-template-columns: 1fr;
-  }
-  .journey-module-mark {
-    display: none;
   }
   .journey-timeline-filters {
     grid-template-columns: 1fr 1fr;
@@ -1340,51 +1261,11 @@
   .journey-child-header h2 {
     font-size: 22px;
   }
-  .journey-map-topline {
-    padding: 13px 12px;
-  }
-  .journey-map-topline > span {
-    font-size: 10px;
-  }
-  .journey-map-topline > span svg {
-    display: none;
-  }
   .tunisia-map-viewport {
     height: 560px;
   }
   .checkpoint-label {
-    min-width: 90px;
-    max-width: 125px;
-    padding: 7px;
-  }
-  .checkpoint-label strong {
-    font-size: 10px;
-  }
-  .checkpoint-label small {
-    font-size: 8px;
-  }
-  .checkpoint-dot {
-    width: 26px;
-    height: 26px;
-  }
-  .journey-map-checkpoint {
-    transform: translate(-13px, -13px);
-  }
-  .checkpoint-1 > button,
-  .checkpoint-3 > button,
-  .checkpoint-5 > button {
-    transform: translateX(calc(-100% + 26px));
-  }
-  .journey-map-checkpoint > button {
-    gap: 5px;
-  }
-  .journey-checkpoint-tooltip {
-    left: -90px;
-    min-width: 200px;
-    max-width: 220px;
-  }
-  .map-sea-label {
-    right: 14px;
+    padding-inline: 7px;
   }
   .journey-map-controls {
     right: 10px;
@@ -1438,20 +1319,11 @@
   .tunisia-map-viewport {
     height: 525px;
   }
-  .checkpoint-label {
-    max-width: 110px;
-    min-width: 85px;
-  }
-  .journey-map-topline > span {
-    max-width: 180px;
-    line-height: 1.5;
-  }
   .journey-child-header > div:first-child {
     min-width: 100%;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .journey-map-checkpoint.is-current .checkpoint-dot,
   .journey-stage-drawer {
     animation: none;
   }
@@ -1461,7 +1333,6 @@
 }
 @media print {
   .journey-map-controls,
-  .journey-view-toggle,
   .map-interaction-hint {
     display: none;
   }

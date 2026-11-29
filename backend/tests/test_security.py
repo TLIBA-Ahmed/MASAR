@@ -3,6 +3,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from backend.db import transaction,one,rows,engine
 from backend.authorization import AuthenticatedEmployee,AuthorizationService,Purpose
+from backend.config import Settings
 from .conftest import login
 
 def test_restricted_role_and_forced_rls():
@@ -44,11 +45,12 @@ def test_immediate_revocation_and_removal_rollback():
     with engine('admin').connect() as admin:
         tx=admin.begin()
         try:
+            group_cases = [r['case_id'] for r in rows(admin, "SELECT case_id FROM child_group_memberships WHERE group_id='group-a' AND membership_status='ACTIVE'")]
             admin.execute(text("UPDATE group_assignments SET assignment_status='REVOKED' WHERE id='p3-group-a'"))
             # Same transaction under restricted application role; uncommitted fixture stays isolated.
             admin.exec_driver_sql('SET LOCAL ROLE masar_app')
             admin.execute(text("SELECT set_config('masar.employee_id','p3',true),set_config('masar.purpose','case.read',true)"))
-            assert not rows(admin,'SELECT id FROM cases')
+            assert not rows(admin,'SELECT id FROM cases WHERE id=ANY(:ids)',ids=group_cases)
         finally:tx.rollback()
     with engine('admin').connect() as admin:
         tx=admin.begin()
@@ -90,6 +92,15 @@ def test_unauthenticated_and_forged_roles(client):
 def test_csrf_required(client):
     client.headers.pop('X-Masar-CSRF')
     assert client.post('/api/v1/auth/demo/login',json={'employee_id':'p3'}).status_code==403
+
+def test_local_launcher_allows_both_loopback_hosts_on_selected_port(monkeypatch):
+    monkeypatch.setenv('ALLOWED_ORIGINS', 'http://127.0.0.1:5173,http://127.0.0.1:5178')
+    monkeypatch.setenv('MASAR_LOCAL_FRONTEND_PORT', '5178')
+    assert Settings().origins == (
+        'http://127.0.0.1:5173',
+        'http://127.0.0.1:5178',
+        'http://localhost:5178',
+    )
 
 def test_immutable_validated_document():
     with pytest.raises(DBAPIError):

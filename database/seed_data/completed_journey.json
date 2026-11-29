@@ -1,0 +1,70 @@
+{
+  "child": {
+    "id": "demo-completed-journey",
+    "name": { "ar": "نور التجريبية — مسار مكتمل", "fr": "Nour Démo — Parcours complet" },
+    "birthDate": "2012-04-12",
+    "gender": "female"
+  },
+  "centreId": "siliana",
+  "referentId": "p1",
+  "readers": {
+    "p1": {"role": "social", "scopes": ["general.read", "social.read", "educational.read", "assessment.read", "roadmap.read", "administrative.read", "child.identity.read"]},
+    "p3": {"role": "educator", "scopes": ["general.read", "educational.read", "assessment.read", "roadmap.read", "administrative.read", "child.identity.read"]}
+  },
+  "legacyValidatedSubsteps": ["1-0", "1-3", "2-0", "2-1", "2-4", "3-0", "3-2", "4-0", "4-1", "4-2", "4-3", "5-0", "5-1", "5-2", "5-3"],
+  "stages": [
+    {
+      "openedAt": "2025-09-01",
+      "validatedAt": "2025-09-15",
+      "author": "p1",
+      "category": "general",
+      "type": "registration",
+      "title": { "ar": "فتح الملف الاصطناعي", "fr": "Ouverture du dossier fictif" },
+      "note": "L’équipe fictive a relu les pièces d’admission et confirmé l’ouverture du dossier."
+    },
+    {
+      "openedAt": "2025-09-16",
+      "validatedAt": "2025-10-10",
+      "author": "p3",
+      "category": "assessment",
+      "type": "assessment",
+      "phase": "initial",
+      "title": { "ar": "مراجعة أولية متعددة الاختصاصات", "fr": "Revue initiale pluridisciplinaire" },
+      "note": "L’équipe fictive a réuni les observations sociales et éducatives et confirmé la suite de l’accompagnement."
+    },
+    {
+      "openedAt": "2025-10-13",
+      "validatedAt": "2026-05-29",
+      "author": "p3",
+      "category": "educational",
+      "type": "observation",
+      "title": { "ar": "متابعة الخطة والأنشطة", "fr": "Suivi du plan et des activités" },
+      "note": "Les ateliers fictifs de coopération ont été documentés et l’équipe a relu la version du plan."
+    },
+    {
+      "openedAt": "2026-06-01",
+      "validatedAt": "2026-06-19",
+      "author": "p3",
+      "category": "assessment",
+      "type": "assessment",
+      "phase": "final",
+      "title": { "ar": "حوصلة التقييم الختامي", "fr": "Bilan final documenté" },
+      "note": "La commission fictive a examiné le bilan et consigné une décision motivée d’orientation."
+    },
+    {
+      "openedAt": "2026-06-22",
+      "validatedAt": "2026-10-16",
+      "author": "p1",
+      "category": "administrative",
+      "type": "integration",
+      "title": { "ar": "توجيه ومتابعة الإدماج", "fr": "Orientation et suivi de l’intégration" },
+      "note": "La structure partenaire fictive a confirmé l’accueil. L’équipe a documenté deux points de suivi.",
+      "result": "Le suivi convenu avec la structure partenaire fictive a été réalisé."
+    }
+  ],
+  "closure": {
+    "date": "2026-10-23",
+    "title": { "ar": "قرار مستقل لختم الملف", "fr": "Décision distincte de clôture" },
+    "reason": "Après examen des éléments de suivi et du bilan, l’équipe fictive a pris une décision distincte de clôture."
+  }
+}

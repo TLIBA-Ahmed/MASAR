@@ -54,24 +54,18 @@
   color: var(--muted);
   display: flex;
 }
-.demo-profile-selector {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  max-width: 160px;
-  min-width: 100px;
+.global-search > .global-search-mode {
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 11px;
 }
-.demo-profile-selector > span {
-  color: var(--muted);
-  font-size: 9px;
-}
-.demo-profile-selector select {
-  width: 100%;
-  padding: 3px 5px;
-  font-size: 10px;
-  background: var(--surface-alt);
-  height: 27px;
-  text-overflow: ellipsis;
+.global-search-mode:hover,
+.global-search-mode[aria-pressed='true'] {
+  border-color: var(--teal);
+  background: var(--surface);
+  color: var(--teal-dark);
 }
 .instant-search-popover {
   position: absolute;
@@ -350,19 +344,9 @@
   border-radius: 8px;
   background: color-mix(in srgb, var(--teal) 6%, var(--surface));
 }
-.app-footer .text-link {
-  font-size: inherit;
-  background: transparent;
-  border: 0;
-  padding: 0;
-  color: inherit;
-}
 @media (max-width: 1380px) {
   .topbar .breadcrumb {
     display: none;
-  }
-  .demo-profile-selector {
-    max-width: 145px;
   }
 }
 @media (max-width: 1000px) {
@@ -395,11 +379,6 @@
   .topbar .global-search {
     display: flex;
     height: 38px;
-  }
-  .demo-profile-selector {
-    flex: 1;
-    max-width: 150px;
-    min-width: 80px;
   }
   .topbar-actions > a.icon-button,
   .topbar-actions > .avatar {
@@ -439,9 +418,6 @@
 @media (max-width: 430px) {
   .topbar-actions > .icon-button {
     display: none;
-  }
-  .demo-profile-selector {
-    max-width: 125px;
   }
   .global-search kbd {
     display: none;

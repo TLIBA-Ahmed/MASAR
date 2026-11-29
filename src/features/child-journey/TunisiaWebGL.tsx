@@ -1,17 +1,17 @@
 import { useEffect, useRef } from 'react';
 import { createTunisiaScene } from './TunisiaScene';
 import type { MapScene, MapPositions } from './TunisiaScene';
-import type { JourneyCheckpointData } from './types';
+import type { JourneyMapLayout } from './mapGeometry';
 
 export default function TunisiaWebGL({
-  checkpoints,
   loop,
+  layout,
   onReady,
   onProject,
   onFailure,
 }: {
-  checkpoints: JourneyCheckpointData[];
   loop: boolean;
+  layout: JourneyMapLayout;
   onReady: (scene: MapScene | null) => void;
   onProject: (p: MapPositions) => void;
   onFailure: () => void;
@@ -20,7 +20,7 @@ export default function TunisiaWebGL({
   const scene = useRef<MapScene | null>(null);
   useEffect(() => {
     try {
-      scene.current = createTunisiaScene(element.current!, onProject, onFailure);
+      scene.current = createTunisiaScene(element.current!, onProject, onFailure, layout);
       onReady(scene.current);
     } catch {
       onFailure();
@@ -30,9 +30,9 @@ export default function TunisiaWebGL({
       scene.current = null;
       onReady(null);
     };
-  }, [onReady, onProject, onFailure]);
+  }, [layout, onReady, onProject, onFailure]);
   useEffect(() => {
-    scene.current?.update(checkpoints, loop);
-  }, [checkpoints, loop]);
+    scene.current?.update(loop);
+  }, [loop, layout, onReady, onProject, onFailure]);
   return <div ref={element} className="tunisia-webgl" data-testid="tunisia-webgl" />;
 }

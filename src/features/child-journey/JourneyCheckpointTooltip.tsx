@@ -11,7 +11,9 @@ export function JourneyCheckpointTooltip({ checkpoint: s }: { checkpoint: Journe
         {s.childCount !== undefined
           ? l('عرض جماعي للملفات المصرح بها', 'Vue collective des dossiers autorisés')
           : b(statusLabels[s.status])}
-        {s.future ? ` · ${l('سير عمل مستقبلي', 'Workflow futur')}` : ''}
+        {s.future && (s.status === 'completed'
+          ? ` · ${l('سجل تاريخي', 'Historique')}`
+          : ` · ${l('سير عمل مستقبلي', 'Workflow futur')}`)}
       </span>
       {s.childCount !== undefined ? (
         <span>

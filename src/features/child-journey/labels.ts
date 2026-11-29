@@ -1,4 +1,12 @@
 import { bi } from '../../types';
+import { stages } from '../../config/workflow';
+import type { JourneyCheckpointData } from './types';
+
+export const unloadedCheckpoints: JourneyCheckpointData[] = stages.map(({ id, title, short, description }) => ({
+  id, title, short, description, status: id >= 4 ? 'future' : 'notStarted', current: false,
+  future: id >= 4, startedAt: null, endedAt: null, completedSubsteps: 0, totalSubsteps: 0,
+  documentCount: 0, pendingCount: 0,
+}));
 export const statusLabels = {
   completed: bi('مكتملة', 'Terminée'),
   validated: bi('مصادق عليها', 'Validée'),

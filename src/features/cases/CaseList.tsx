@@ -1,12 +1,11 @@
-import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useRef, useState } from 'react';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowDownWideNarrow,
   ChevronLeft,
   ChevronRight,
   Download,
   FolderHeart,
-  Plus,
   Search,
 } from 'lucide-react';
 import { useWorkspace } from '../../hooks/useWorkspace';
@@ -15,6 +14,7 @@ import { stages } from '../../config/workflow';
 import { api } from '../../services/api';
 import { normalize } from '../../services/search';
 import { CaseTable } from '../../components/tables/CaseTable';
+import { DraftNavigationGuard } from '../../hooks/useUnsavedChanges';
 import {
   Badge,
   Button,
@@ -24,25 +24,45 @@ import {
   PageHeading,
   Panel,
   useAction,
+  useToast,
 } from '../../components/ui';
 const empty = {
   ar: '',
   fr: '',
   birthDate: '',
-  gender: 'male',
+  gender: '',
   address: '',
   father: '',
   mother: '',
   source: '',
   familyId: '',
 };
-export function NewCaseModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function NewCaseModal({
+  open,
+  onClose,
+}: {
+  open: boolean;
+  onClose: () => void;
+}) {
   const { l, b, t } = useLocale();
-  const { data, refresh } = useWorkspace();
-  const navigate = useNavigate();
+  const { data, refresh, session } = useWorkspace();
   const run = useAction();
+  const toast = useToast();
+  const navigate = useNavigate();
   const [step, setStep] = useState(0);
   const [draft, setDraft] = useState(empty);
+  const [busy, setBusy] = useState(false);
+  const dirty = Object.values(draft).some(Boolean);
+  const canLeave = useRef(false);
+  const canCreate = session?.capabilities?.includes('cases.create');
+  const centre = data.centers.find((item) => item.id === session?.centerId);
+  const close = () => {
+    if (busy) return;
+    if (dirty && !window.confirm(l('هل تريد التخلي عن مسودة التسجيل؟', 'Abandonner le brouillon d’enregistrement ?'))) return;
+    setDraft(empty);
+    setStep(0);
+    onClose();
+  };
   const update = (key: keyof typeof empty, value: string) => {
     setDraft((prev) => {
       const next = { ...prev, [key]: value };
@@ -50,174 +70,225 @@ export function NewCaseModal({ open, onClose }: { open: boolean; onClose: () => 
     });
   };
   const submit = async () => {
-    const result = await run(
-      async () => {
-        const created = await api<{ id: string }>('/cases', {
-          name: { ar: draft.ar, fr: draft.fr || draft.ar },
-          birthDate: draft.birthDate,
-          gender: draft.gender === 'female' ? 'female' : 'male',
-          address: draft.address,
-          father: draft.father,
-          mother: draft.mother,
-          source: draft.source,
-          ...(draft.familyId ? { familyId: draft.familyId } : {}),
-        });
-        await refresh();
-        return created;
-      },
-      l('تم فتح الملف الرقمي بنجاح.', 'Le dossier central a été créé.'),
-    );
-    if (result) {
-      setDraft(empty);
-      setStep(0);
-      onClose();
-      navigate(`/cases/${result.id}`);
+    if (busy || !canCreate) return;
+    setBusy(true);
+    try {
+      const result = await run(
+        () =>
+          api<{ id: string; child_code: string; child_code_pending: boolean }>('/cases', {
+            name: { ar: draft.ar, fr: draft.fr || draft.ar },
+            birthDate: draft.birthDate,
+            gender: draft.gender || null,
+            address: draft.address,
+            father: draft.father,
+            mother: draft.mother,
+            source: draft.source,
+            ...(draft.familyId ? { familyId: draft.familyId } : {}),
+          }),
+        l('تم فتح الملف الرقمي بنجاح.', 'Le dossier central a été créé.'),
+      );
+      if (result) {
+        canLeave.current = true;
+        if (result.child_code_pending) toast(l('تخصيص الرمز الدائم في الانتظار.', 'Attribution du code permanent en attente.'));
+        onClose();
+        const destination = session?.capabilities?.includes('platform.admin.read')
+          ? `/administration/cases/${encodeURIComponent(result.child_code)}`
+          : `/cases/${encodeURIComponent(result.id)}`;
+        void navigate(destination);
+        void refresh();
+      }
+    } finally {
+      setBusy(false);
     }
   };
   return (
     <Modal
       wide
-      open={open}
-      onClose={onClose}
-      title={l('بداية مسار جديد', 'Le début d’un nouveau parcours')}
+      open={open && Boolean(canCreate)}
+      onClose={close}
+      title={l('إضافة طفل جديد', 'Ajouter un enfant')}
       description={l(
-        'افتح ملفاً اصطناعياً. ستُستخدم هذه البيانات مرة واحدة في جميع النماذج.',
-        'Créez un dossier fictif. Ces informations seront réutilisées dans tous les formulaires.',
+        'ملف تجريبي · بيانات اصطناعية فقط.',
+        'Dossier de démonstration · Données fictives uniquement.',
       )}
     >
-      <div className="wizard-steps">
-        {[
-          l('هوية الطفل', 'Identité'),
-          l('المحيط والإحالة', 'Famille et orientation'),
-          l('مراجعة وفتح الملف', 'Vérification'),
-        ].map((label, i) => (
-          <span key={i} className={i === step ? 'current' : i < step ? 'done' : ''}>
-            <i>{i + 1}</i>
-            {label}
-          </span>
-        ))}
-      </div>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (step < 2) setStep((v) => v + 1);
-          else submit();
-        }}
-      >
-        <div className="dialog-body">
-          {step === 0 && (
-            <div className="form-grid">
-              <Field
-                label={l('الاسم واللقب بالعربية (اسم اصطناعي)', 'Nom en arabe (fictif)')}
-                required
-              >
-                <input required value={draft.ar} onChange={(e) => update('ar', e.target.value)} />
-              </Field>
-              <Field label={l('الاسم بالفرنسية', 'Nom en français')}>
-                <input value={draft.fr} onChange={(e) => update('fr', e.target.value)} />
-              </Field>
-              <Field label={l('تاريخ الولادة', 'Date de naissance')} required>
-                <input
-                  type="date"
-                  required
-                  max={data.demoDate}
-                  value={draft.birthDate}
-                  onChange={(e) => update('birthDate', e.target.value)}
-                />
-              </Field>
-              <Field label={l('الجنس', 'Sexe')}>
-                <select value={draft.gender} onChange={(e) => update('gender', e.target.value)}>
-                  <option value="male">{l('ذكر', 'Masculin')}</option>
-                  <option value="female">{l('أنثى', 'Féminin')}</option>
-                </select>
-              </Field>
-              <div className="full-span">
-                <Info>
-                  {l(
-                    'هذا النموذج مخصص للأطفال دون 18 سنة. استخدم بيانات وهمية حصراً.',
-                    'Ce prototype concerne les moins de 18 ans. Utilisez exclusivement des données fictives.',
+      <DraftNavigationGuard dirty={dirty} allowNavigation={canLeave} />
+          <div className="wizard-steps">
+            {[
+              l('هوية الطفل', 'Identité'),
+              l('المحيط والإحالة', 'Famille et orientation'),
+              l('مراجعة وفتح الملف', 'Vérification'),
+            ].map((label, i) => (
+              <span key={i} className={i === step ? 'current' : i < step ? 'done' : ''}>
+                <i>{i + 1}</i>
+                {label}
+              </span>
+            ))}
+          </div>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (step < 2) setStep((v) => v + 1);
+              else submit();
+            }}
+          >
+            <div className="dialog-body">
+              {step === 0 && (
+                <div className="form-grid">
+                  {centre && (
+                    <div className="full-span">
+                      <Info>
+                        {l('مركز العمل', 'Centre de travail')} · {b(centre.name)}
+                      </Info>
+                    </div>
                   )}
-                </Info>
-              </div>
-            </div>
-          )}
-          {step === 1 && (
-            <div className="form-grid">
-              <Field label={l('عنوان اصطناعي', 'Adresse fictive')}>
-                <input value={draft.address} onChange={(e) => update('address', e.target.value)} />
-              </Field>
-              <Field label={l('مصدر الإحالة', 'Source d’orientation')}>
-                <input value={draft.source} onChange={(e) => update('source', e.target.value)} />
-              </Field>
-              <Field label={l('اسم الأب الاصطناعي', 'Père (fictif)')}>
-                <input value={draft.father} onChange={(e) => update('father', e.target.value)} />
-              </Field>
-              <Field label={l('اسم الأم الاصطناعي', 'Mère (fictif)')}>
-                <input value={draft.mother} onChange={(e) => update('mother', e.target.value)} />
-              </Field>
-              <Field
-                label={l('رابط عائلي يؤكده المهني', 'Lien familial confirmé par le professionnel')}
-              >
-                <select value={draft.familyId} onChange={(e) => update('familyId', e.target.value)}>
-                  <option value="">
-                    {l('إنشاء أسرة تجريبية جديدة', 'Créer une nouvelle famille fictive')}
-                  </option>
-                  {data.families
-                    .filter((f) =>
-                      data.children.some(
-                        (ch) =>
-                          ch.familyId === f.id &&
-                          data.cases.some((c) => c.childId === ch.id && c.centerId === 'siliana'),
-                      ),
-                    )
-                    .map((f) => (
-                      <option key={f.id} value={f.id}>
-                        {b(f.label)}
+                  <Field
+                    label={l('الاسم واللقب بالعربية (اسم اصطناعي)', 'Nom en arabe (fictif)')}
+                    required
+                  >
+                    <input
+                      required
+                      value={draft.ar}
+                      onChange={(e) => update('ar', e.target.value)}
+                    />
+                  </Field>
+                  <Field label={l('الاسم بالفرنسية', 'Nom en français')}>
+                    <input value={draft.fr} onChange={(e) => update('fr', e.target.value)} />
+                  </Field>
+                  <Field label={l('تاريخ الولادة', 'Date de naissance')} required>
+                    <input
+                      type="date"
+                      required
+                      max={data.demoDate}
+                      value={draft.birthDate}
+                      onChange={(e) => update('birthDate', e.target.value)}
+                    />
+                  </Field>
+                  <Field label={l('الجنس', 'Sexe')}>
+                    <select aria-label={l('الجنس', 'Sexe')} value={draft.gender} onChange={(e) => update('gender', e.target.value)}>
+                      <option value="">{l('غير محدد بعد', 'À renseigner')}</option>
+                      <option value="male">{l('ذكر', 'Masculin')}</option>
+                      <option value="female">{l('أنثى', 'Féminin')}</option>
+                    </select>
+                  </Field>
+                  <div className="full-span">
+                    <Info>
+                      {l(
+                        'هذا النموذج مخصص للأطفال دون 18 سنة. استخدم بيانات وهمية حصراً.',
+                        'Ce prototype concerne les moins de 18 ans. Utilisez exclusivement des données fictives.',
+                      )}
+                    </Info>
+                  </div>
+                </div>
+              )}
+              {step === 1 && (
+                <div className="form-grid">
+                  <Field label={l('عنوان اصطناعي', 'Adresse fictive')}>
+                    <input
+                      value={draft.address}
+                      onChange={(e) => update('address', e.target.value)}
+                    />
+                  </Field>
+                  <Field label={l('مصدر الإحالة', 'Source d’orientation')}>
+                    <input
+                      value={draft.source}
+                      onChange={(e) => update('source', e.target.value)}
+                    />
+                  </Field>
+                  <Field label={l('اسم الأب الاصطناعي', 'Père (fictif)')}>
+                    <input
+                      value={draft.father}
+                      onChange={(e) => update('father', e.target.value)}
+                    />
+                  </Field>
+                  <Field label={l('اسم الأم الاصطناعي', 'Mère (fictif)')}>
+                    <input
+                      value={draft.mother}
+                      onChange={(e) => update('mother', e.target.value)}
+                    />
+                  </Field>
+                  <Field
+                    label={l(
+                      'رابط عائلي يؤكده المهني',
+                      'Lien familial confirmé par le professionnel',
+                    )}
+                  >
+                    <select
+                      value={draft.familyId}
+                      onChange={(e) => update('familyId', e.target.value)}
+                    >
+                      <option value="">
+                        {l('إنشاء أسرة تجريبية جديدة', 'Créer une nouvelle famille fictive')}
                       </option>
-                    ))}
-                </select>
-              </Field>
+                      {data.families
+                        .filter((f) =>
+                          data.children.some(
+                            (ch) =>
+                              ch.familyId === f.id &&
+                              data.cases.some(
+                                (c) => c.childId === ch.id && c.centerId === session?.centerId,
+                              ),
+                          ),
+                        )
+                        .map((f) => (
+                          <option key={f.id} value={f.id}>
+                            {b(f.label)}
+                          </option>
+                        ))}
+                    </select>
+                  </Field>
+                </div>
+              )}
+              {step === 2 && (
+                <>
+                  <div className="review-card">
+                    <FolderHeart size={32} />
+                    <h2>{draft.ar}</h2>
+                    <p>
+                      {draft.fr} · {draft.birthDate}
+                    </p>
+                    <Badge tone="green">
+                      {l('المرحلة 1 — التسجيل', 'Étape 1 — Enregistrement')}
+                    </Badge>
+                  </div>
+                  <Info tone="green">
+                    {l(
+                      'سيُنشأ ملف مركزي واحد مع سجل فتح وإسناد للفريق التجريبي. لم تُسجّل أي بيانات بعد.',
+                      'Un dossier central, un événement d’ouverture et une affectation à l’équipe seront créés. Aucune donnée n’a encore été enregistrée.',
+                    )}
+                  </Info>
+                </>
+              )}
             </div>
-          )}
-          {step === 2 && (
-            <>
-              <div className="review-card">
-                <FolderHeart size={32} />
-                <h2>{draft.ar}</h2>
-                <p>
-                  {draft.fr} · {draft.birthDate}
-                </p>
-                <Badge tone="green">{l('المرحلة 1 — التسجيل', 'Étape 1 — Enregistrement')}</Badge>
-              </div>
-              <Info tone="green">
-                {l(
-                  'سيُنشأ ملف مركزي واحد مع سجل فتح وإسناد للفريق التجريبي. لم تُسجّل أي بيانات بعد.',
-                  'Un dossier central, un événement d’ouverture et une affectation à l’équipe seront créés. Aucune donnée n’a encore été enregistrée.',
-                )}
-              </Info>
-            </>
-          )}
-        </div>
-        <div className="dialog-footer">
-          <span className="muted small">
-            {l('مسودة مؤقتة حتى تأكيد التسجيل', 'Brouillon temporaire jusqu’à la confirmation')}
-          </span>
-          {step > 0 && (
-            <Button type="button" variant="secondary" onClick={() => setStep((v) => v - 1)}>
-              {t('back')}
-            </Button>
-          )}
-          <Button type="submit">
-            {step === 2 ? l('تأكيد فتح الملف', 'Créer le dossier') : t('next')}
-          </Button>
-        </div>
-      </form>
+            <div className="dialog-footer">
+              <span className="muted small">
+                {l('مسودة مؤقتة حتى تأكيد التسجيل', 'Brouillon temporaire jusqu’à la confirmation')}
+              </span>
+              {step > 0 && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => setStep((v) => v - 1)}
+                >
+                  {l('الخطوة السابقة', 'Étape précédente')}
+                </Button>
+              )}
+              <Button type="submit" disabled={busy}>
+                {busy
+                  ? t('loading')
+                  : step === 2
+                    ? l('تأكيد فتح الملف', 'Créer le dossier')
+                    : t('next')}
+              </Button>
+            </div>
+          </form>
     </Modal>
   );
 }
 export function CaseList() {
   const { l, b, t } = useLocale();
-  const { data, cases, session } = useWorkspace();
+  const { data, cases } = useWorkspace();
   const run = useAction();
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState(''),
@@ -277,6 +348,7 @@ export function CaseList() {
     a.click();
     URL.revokeObjectURL(url);
   };
+  if (params.get('new') === '1') return <Navigate to="/child-journey/stages/1" replace />;
   return (
     <>
       <PageHeading
@@ -291,10 +363,6 @@ export function CaseList() {
             <Button variant="secondary" onClick={() => void run(exportCsv)}>
               <Download size={16} />
               {l('تصدير القائمة', 'Exporter')}
-            </Button>
-            <Button onClick={() => change('new', '1')} disabled={session?.role !== 'social'}>
-              <Plus size={17} />
-              {t('newCase')}
             </Button>
           </>
         }
@@ -398,7 +466,6 @@ export function CaseList() {
           </div>
         </div>
       </Panel>
-      <NewCaseModal open={params.get('new') === '1'} onClose={() => change('new', '')} />
     </>
   );
 }

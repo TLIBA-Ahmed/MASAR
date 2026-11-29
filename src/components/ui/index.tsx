@@ -263,6 +263,10 @@ export function useAction() {
   const toast = useToast();
   const { l, t } = useLocale();
   const errors: Record<string, string> = {
+    FORM_CONTEXT_CONFLICT: l(
+      'تغيّر سياق الاستمارة. افتحها من المرحلة المعنية وتحقق من النسخ المحفوظة.',
+      'Le contexte du formulaire a changé. Rouvrez-le depuis son étape et vérifiez les versions enregistrées.',
+    ),
     ACCESS: l(
       'هذا الملف خارج نطاق الجلسة التجريبية.',
       'Ce dossier est hors du périmètre de la session.',
@@ -275,9 +279,9 @@ export function useAction() {
       'استخدم ملف الإدارة التجريبي لتوثيق هذا القرار.',
       'Sélectionnez le profil Administration pour cette décision.',
     ),
-    SOCIAL_ONLY: l(
-      'يفتح الأخصائي الاجتماعي الملفات الجديدة.',
-      'Les nouveaux dossiers sont ouverts par le travailleur social.',
+    REGISTRATION_FORBIDDEN: l(
+      'فتح ملف جديد غير متاح لهذا الدور.',
+      'Ce rôle ne permet pas d’ouvrir un nouveau dossier.',
     ),
     REASON: l('يرجى توثيق سبب القرار.', 'Veuillez motiver la décision.'),
     SUPERVISION: l(

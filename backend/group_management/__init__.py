@@ -34,6 +34,7 @@ def revoke_assignment(c,employee,assignment_id,reason):
 def end_membership(c,employee,group_id,case_id,reason):
     policy=AuthorizationService(c,employee)
     if not policy.capability('assignments.manage'): policy.deny('membership')
+    c.execute(text("SELECT pg_advisory_xact_lock(hashtextextended('case-groups:'||:case,0))"),{'case':case_id})
     row=one(c,"UPDATE child_group_memberships SET membership_status='ENDED',valid_to=now(),removed_by=:employee WHERE group_id=:group_id AND case_id=:case_id AND membership_status='ACTIVE' RETURNING id",employee=employee.employee_id,group_id=group_id,case_id=case_id)
     if not row: policy.deny('membership')
     publish(c,employee.employee_id,'GROUP_MEMBERSHIP_ENDED',case_id,group_id=group_id)
@@ -43,7 +44,32 @@ def end_membership(c,employee,group_id,case_id,reason):
 def enroll(c,e,group_id,case_id,reason):
     policy=AuthorizationService(c,e);policy.require_group(group_id)
     if not policy.capability('assignments.manage'):policy.deny('membership')
+    c.execute(text("SELECT pg_advisory_xact_lock(hashtextextended('case-groups:'||:case,0))"),{'case':case_id})
     result=one(c,'SELECT authz.enroll_member(:group,:case) AS id',group=group_id,case=case_id)
     c.execute(text("INSERT INTO access_review_events(employee_id,actor_id,action,resource_id,reason) VALUES(:employee,:employee,'GROUP_MEMBER_ADDED',:id,:reason)"),{'employee':e.employee_id,'id':str(result['id']),'reason':reason})
     audit(c,e.employee_id,'membership.add','group',group_id);publish(c,e.employee_id,'GROUP_MEMBER_ADDED',case_id,group_id=group_id)
     return {'id':str(result['id'])}
+
+
+def case_group_memberships(c,e,case_id):
+    policy=AuthorizationService(c,e);policy.require_case(case_id)
+    history=[]
+    for row in rows(c,"""SELECT m.id::text,g.id AS "groupId",g.name AS "groupName",
+            m.valid_from AS "validFrom",m.valid_to AS "validTo",m.membership_status AS status
+            FROM child_group_memberships m JOIN child_groups g ON g.id=m.group_id
+            WHERE m.case_id=:id ORDER BY m.valid_from DESC,m.id""",id=case_id):
+        history.append(dict(row))
+    groups=[dict(r) for r in rows(c,"""SELECT id,name FROM child_groups
+        WHERE authz.group_position_allowed(:case,id) ORDER BY group_code,id""",case=case_id)]
+    return {'memberships':history,'eligibleGroups':groups,'canChange':bool(groups)}
+
+
+def move_child_group(c,e,case_id,source,target,reason):
+    policy=AuthorizationService(c,e);policy.require_case(case_id)
+    if source==target:raise HTTPException(422,detail={'code':'GROUP_POSITION_UNCHANGED'})
+    result=one(c,'SELECT authz.move_group_position(:case,:source,:target,:reason) AS ok',
+               case=case_id,source=source,target=target,reason=reason)
+    if not result['ok']:policy.deny('membership')
+    audit(c,e.employee_id,'membership.position','case',case_id,source=source,target=target)
+    publish(c,e.employee_id,'GROUP_POSITION_CHANGED',case_id)
+    return {'changed':True}

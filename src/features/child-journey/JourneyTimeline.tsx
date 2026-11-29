@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowUpRight, Clock3 } from 'lucide-react';
 import { useLocale } from '../../i18n';
 import { Badge, Empty, Field, Panel, SectionHeading } from '../../components/ui';
@@ -17,11 +17,11 @@ export function JourneyTimeline({
   onSelect: (event: JourneyEvent) => void;
 }) {
   const { l, b, date } = useLocale();
+  const [params] = useSearchParams();
   const [type, setType] = useState('all'),
     [stage, setStage] = useState('all'),
     [from, setFrom] = useState(''),
-    [to, setTo] = useState(''),
-    [selected, setSelected] = useState('');
+    [to, setTo] = useState('');
   const types = useMemo(() => [...new Set(events.map((e) => e.type))], [events]);
   const filtered = events.filter(
     (e) =>
@@ -35,8 +35,8 @@ export function JourneyTimeline({
       <SectionHeading
         title={l('التاريخ الموثق للمرافقة', 'Le fil documenté de l’accompagnement')}
         subtitle={l(
-          'اختر حدثاً لإبراز مرحلته على الخريطة.',
-          'Sélectionnez un événement pour situer son étape sur la carte.',
+          'اختر حدثاً لفتح مرحلته.',
+          'Sélectionnez un événement pour ouvrir son étape.',
         )}
         actions={
           <Badge>
@@ -80,7 +80,7 @@ export function JourneyTimeline({
       {filtered.length ? (
         <ol className="journey-events">
           {filtered.map((e) => (
-            <li key={e.id} className={selected === e.id ? 'selected' : ''}>
+            <li key={e.id} className={params.get('event') === e.id ? 'selected target-resource' : ''}>
               <span className="journey-event-icon">
                 <Clock3 size={15} />
               </span>
@@ -88,10 +88,7 @@ export function JourneyTimeline({
                 <button
                   type="button"
                   className="journey-event-title"
-                  onClick={() => {
-                    setSelected(e.id);
-                    onSelect(e);
-                  }}
+                  onClick={() => onSelect(e)}
                 >
                   <strong>{b(e.title)}</strong>
                   <time>{date(e.date)}</time>

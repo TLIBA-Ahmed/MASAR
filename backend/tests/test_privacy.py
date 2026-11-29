@@ -31,9 +31,12 @@ def test_projection_and_permanent_codes():
 
 def test_identity_is_explicit_and_scoped(client):
     login(client,'p3')
+    display=client.get('/api/v1/cases/CDIS-024/identity',params={'view':'display'})
+    assert display.status_code==200 and set(display.json())=={'child_code','name'}
     assert client.get('/api/v1/cases/CDIS-024/identity').status_code==404
     payload=client.get('/api/v1/workspace').json()
     assert payload['children']
+    assert payload['backend']['access']['CDIS-024']['identity']=={'display':True,'read':False,'write':False}
     assert all(ch['name']=={'ar':ch['child_code'],'fr':ch['child_code']} for ch in payload['children'])
     assert 'first_name' not in json.dumps(payload) and 'last_name' not in json.dumps(payload)
     login(client,'p1')
@@ -43,14 +46,14 @@ def test_identity_is_explicit_and_scoped(client):
     assert client.get('/api/v1/cases/CDIS-033/identity').status_code==404
 
 
-def test_new_child_codes_are_opaque_stable_and_reused_by_successive_cases(client):
+def test_new_child_codes_are_regional_stable_and_reused_by_successive_cases(client):
     login(client,'p1')
     body={'name':{'ar':'هوية اصطناعية '+uuid.uuid4().hex,'fr':'Synthetic identity '+uuid.uuid4().hex},'birthDate':'2013-05-01','gender':'female','source':'Admission fictive de test'}
     result=client.post('/api/v1/cases',json=body)
     assert result.status_code==200,result.text
     value=result.json();code=value['child_code'];case_id=value['id']
-    assert re.fullmatch('CH-[A-F0-9]{24}',code)
-    assert code not in case_id and len(code)==27
+    assert re.fullmatch('1102[0-9]{4}',code)
+    assert code not in case_id and not value['child_code_pending']
     child=client.get('/api/v1/cases/'+case_id).json()['child']
     assert child['child_code']==code and child['birthDate']==''
     assert client.post('/api/v1/cases/'+case_id+'/successor',json={'reason':'Nouvel accompagnement'}).status_code==409
@@ -72,7 +75,7 @@ def test_new_child_codes_are_opaque_stable_and_reused_by_successive_cases(client
 
 def test_identity_rls_enforces_purpose_and_dedicated_scope(client):
     login(client,'p1')
-    for actor,purpose,expected in [('p3','child.identity.read',0),('p1','case.read',0),('p1','child.identity.read',1),('p5','child.identity.read',0)]:
+    for actor,purpose,expected in [('p3','child.identity.read',1),('p1','case.read',0),('p1','child.identity.read',1),('p5','child.identity.read',0),('p6','child.identity.read',0),('p4','child.identity.read',0)]:
         with transaction(actor,purpose) as c:
             assert one(c,"SELECT count(*) AS n FROM child_identities WHERE child_id=(SELECT child_id FROM cases WHERE id='CDIS-024')")['n']==expected
             assert one(c,'SELECT count(*) AS n FROM child_identity_aliases')['n']==0
@@ -122,7 +125,8 @@ def test_general_sources_exports_and_indexes_contain_no_known_full_names(client)
 
 def test_exports_print_and_cached_case_urls_recheck_current_rights(client):
     login(client)
-    assert client.post('/api/v1/exports/cases',json={'case_ids':['CDIS-024']}).json()['cases'][0]['child_code']=='CDIS-024'
+    code=client.get('/api/v1/cases/CDIS-024/identity',params={'view':'display'}).json()['child_code']
+    assert client.post('/api/v1/exports/cases',json={'case_ids':['CDIS-024']}).json()['cases'][0]['child_code']==code
     assert client.post('/api/v1/exports/cases',json={'case_ids':['CDIS-033']}).status_code==404
     assert client.get('/api/v1/cases/CDIS-024/forms/F12/access').status_code==404
     assert client.get('/api/v1/cases/CDIS-024/forms/F02/access').status_code==200

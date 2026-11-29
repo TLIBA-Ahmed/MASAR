@@ -18,6 +18,18 @@ def load_environment():
 load_environment()
 
 
+def configured_origins() -> tuple[str, ...]:
+    allowed = os.getenv('ALLOWED_ORIGINS', 'http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:5174')
+    origins = [origin.strip() for origin in allowed.split(',') if origin.strip()]
+    local_port = os.getenv('MASAR_LOCAL_FRONTEND_PORT')
+    if local_port is not None:
+        if not (local_port.isascii() and local_port.isdecimal() and len(local_port) <= 5 and 1024 <= int(local_port) <= 65535):
+            raise ValueError('MASAR_LOCAL_FRONTEND_PORT must be between 1024 and 65535.')
+        port = int(local_port)
+        origins.extend((f'http://127.0.0.1:{port}', f'http://localhost:{port}'))
+    return tuple(dict.fromkeys(origins))
+
+
 @dataclass(frozen=True)
 class Settings:
     db_name: str = field(default_factory=lambda: os.getenv('POSTGRES_DB', 'masar'))
@@ -25,7 +37,7 @@ class Settings:
     ai_mode: str = field(default_factory=lambda: os.getenv('AI_MODE', 'demo'))
     professional_network: bool = field(default_factory=lambda: os.getenv('ENABLE_PROFESSIONAL_NETWORK', 'true').lower() == 'true')
     cookie_secure: bool = field(default_factory=lambda: os.getenv('COOKIE_SECURE', 'false') == 'true')
-    origins: tuple[str, ...] = field(default_factory=lambda: tuple(os.getenv('ALLOWED_ORIGINS', 'http://127.0.0.1:5173,http://localhost:5173,http://127.0.0.1:5174').split(',')))
+    origins: tuple[str, ...] = field(default_factory=configured_origins)
     secret: str = field(default_factory=lambda: os.getenv('SESSION_SECRET', ''), repr=False)
     gateway_token: str = field(default_factory=lambda: os.getenv('MODEL_GATEWAY_TOKEN', ''), repr=False)
     gateway_url: str = field(default_factory=lambda: os.getenv('MODEL_GATEWAY_URL', 'http://127.0.0.1:8001'))

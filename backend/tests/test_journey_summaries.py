@@ -19,7 +19,7 @@ def test_five_stage_specific_previews_are_pseudonymous_and_future_is_pending(cli
     response=client.get(BASE)
     assert response.status_code==200,response.text
     value=response.json()
-    assert value['child_code']=='CDIS-024'
+    assert value['child_code']==client.get('/api/v1/cases/CDIS-024/identity',params={'view':'display'}).json()['child_code']
     assert [s['stage_id'] for s in value['stages']]==[1,2,3,4,5]
     stage3=value['stages'][2]['summary']
     assert stage3['source_references'] and stage3['sections']['objectives']

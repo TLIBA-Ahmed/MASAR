@@ -69,6 +69,9 @@ export function ProfessionalNetwork() {
     c.members.includes(session!.professionalId),
   );
   const conversation = conversations.find((c) => c.id === conversationId);
+  const participants = data.professionals.filter((person) =>
+    conversation?.members.includes(person.id),
+  );
   const posts = data.posts.filter(
     (p) =>
       (!favorites || p.favorite) &&
@@ -331,6 +334,19 @@ export function ProfessionalNetwork() {
                     {conversation.members.length} {l('مهنيين اصطناعيين', 'professionnels fictifs')}{' '}
                     · {l('محلي فقط', 'Local uniquement')}
                   </p>
+                  {participants.length > 0 && (
+                    <ul
+                      className="conversation-participants"
+                      aria-label={l('المشاركون', 'Participants')}
+                    >
+                      {participants.map((person) => (
+                        <li key={person.id}>
+                          <bdi>{b(person.name)}</bdi>
+                          <span> · {t(person.role)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
                 <Badge>{l('محاكاة', 'Simulation')}</Badge>
               </header>

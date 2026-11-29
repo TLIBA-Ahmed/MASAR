@@ -50,6 +50,8 @@ export const demoRolePermissions: Record<Role, Permission[]> = {
     'recommendation.validate',
     'case.read.center',
   ],
+  regional_admin: [],
+  national_admin: [],
 };
 export const demoRoleAttributes: Record<Role, AccessAttributes> = {
   educator: {
@@ -82,6 +84,8 @@ export const demoRoleAttributes: Record<Role, AccessAttributes> = {
     administrativeQualified: true,
     psychologyAuthorized: false,
   },
+  regional_admin: { active: false },
+  national_admin: { active: false },
 };
 export const demoProfileOverrides: Record<
   string,
