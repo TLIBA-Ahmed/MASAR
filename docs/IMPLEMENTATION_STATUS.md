@@ -1,5 +1,19 @@
 # État de la migration Full Stack
 
+## Échange dans la messagerie du Forum — 29 novembre 2026
+
+Dans « Équipe pluridisciplinaire », Khaled Jebali échange avec Nadia Ben Amor, psychologue, et Amina Ayari, travailleuse sociale, sur la préparation d’un atelier. L’en-tête affiche les participants et leurs rôles en français ou en arabe. Les quatre messages fictifs ont été insérés dans la conversation existante du centre de démonstration de Siliana, après les deux premiers messages. Les douze messages préexistants ont été conservés et une seconde exécution a laissé la conversation identique.
+
+Le lint, les 76 tests frontend, le build et huit tests backend ciblés du Forum passent. Le scénario Playwright vérifie les réponses et les rôles sur ordinateur en français et sur mobile en arabe.
+
+## Recherche d’enfants dans la barre supérieure — 29 novembre 2026
+
+Le bouton « Enfants » permet aux professionnels de rechercher par prénom, nom de famille, nom complet ou code enfant depuis la barre supérieure, également sur mobile. Le serveur utilise le périmètre du parcours pour sélectionner les dossiers. Chaque suggestion affiche le code et charge le nom via la consultation d’identité dédiée, selon les droits du dossier. Les saisies nominatives restent dans la barre de recherche et transitent dans le corps de la requête dédiée.
+
+Le lint, les 76 tests frontend et le build passent. Deux scénarios Playwright couvrent la recherche générale, la recherche nominative, l’ouverture au clavier et le rendu arabe sur mobile. Le test backend de recherche nominative vérifie le périmètre d’identité et les affectations de groupe.
+
+La suite backend générale compte 152 tests réussis et cinq échecs sur les assertions de révocation du Forum, des téléchargements et de l’export. Ces tests révoquent l’affectation de groupe de l’éducateur alors que le jeu de démonstration lui attribue aussi un dossier historique directement.
+
 ## Résultats des recommandations dans le dossier — 28 novembre 2026
 
 Le bouton « Recommander des activités » de la carte des objectifs lance une demande au moteur central et affiche les propositions sourcées directement sous le bouton. Le résultat indique le mode renvoyé par l’API et, le cas échéant, le motif de l’absence de proposition. Le formulaire détaillé reste accessible par « Ajuster les critères de recommandation ». Les actions de revue enregistrent un avis professionnel séparé de la planification.

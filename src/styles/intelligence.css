@@ -54,6 +54,19 @@
   color: var(--muted);
   display: flex;
 }
+.global-search > .global-search-mode {
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 11px;
+}
+.global-search-mode:hover,
+.global-search-mode[aria-pressed='true'] {
+  border-color: var(--teal);
+  background: var(--surface);
+  color: var(--teal-dark);
+}
 .instant-search-popover {
   position: absolute;
   inset-block-start: calc(100% + 10px);

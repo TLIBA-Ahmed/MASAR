@@ -1,0 +1,31 @@
+{
+  "conversation_id": "conv-1",
+  "centre_id": "siliana",
+  "after_message_id": "msg-2",
+  "messages": [
+    {
+      "id": "msg-demo-team-atelier-1",
+      "authorId": "p3",
+      "body": "Nadia, Amina, je prépare un atelier sur les émotions. Quels supports pourrait-on partager avec l’équipe ?",
+      "date": "2026-11-14T09:40:00"
+    },
+    {
+      "id": "msg-demo-team-atelier-2",
+      "authorId": "p2",
+      "body": "Je propose de commencer avec des cartes d’émotions et un court exercice de respiration.",
+      "date": "2026-11-14T09:45:00"
+    },
+    {
+      "id": "msg-demo-team-atelier-3",
+      "authorId": "p1",
+      "body": "Je peux préparer une fiche d’information générale pour les familles, avec les horaires et le déroulement de l’atelier.",
+      "date": "2026-11-14T09:50:00"
+    },
+    {
+      "id": "msg-demo-team-atelier-4",
+      "authorId": "p3",
+      "body": "Merci à toutes les deux. Je mets la préparation des cartes et de la fiche à l’ordre du jour de notre réunion.",
+      "date": "2026-11-14T09:55:00"
+    }
+  ]
+}

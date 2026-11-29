@@ -155,6 +155,32 @@ test('Forum visible, publications persistantes et interface bilingue', async ({ 
   await page.reload();
   await expect(page.locator('.message-list')).toContainText(message);
 });
+test('la messagerie présente les collègues et leurs réponses dans la conversation d’équipe', async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  await login(page);
+  await page.getByRole('banner').getByRole('link', { name: 'Forum', exact: true }).click();
+  await page.getByRole('button', { name: 'Messagerie', exact: true }).click();
+  const participants = page.getByRole('list', { name: 'Participants' });
+  await expect(participants).toContainText('Nadia Ben Amor · Psychologue');
+  await expect(participants).toContainText('Amina Ayari · Travailleur social');
+
+  const messages = page.locator('.message-list .message');
+  await expect(messages.filter({ hasText: 'cartes d’émotions' })).toContainText('Nadia Ben Amor');
+  await expect(messages.filter({ hasText: 'fiche d’information générale' })).toContainText(
+    'Amina Ayari',
+  );
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'العربية', exact: true }).click();
+  const arabicParticipants = page.getByRole('list', { name: 'المشاركون' });
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(arabicParticipants).toContainText('أخصائي نفسي');
+  await expect(arabicParticipants).toContainText('أخصائي اجتماعي');
+  await expect(messages.filter({ hasText: 'cartes d’émotions' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
 test('Recherche instantanée API, autorisations et bascule RTL/LTR', async ({ page }) => {
   await login(page);
   const navbar = page.getByRole('banner');
@@ -195,6 +221,61 @@ test('Recherche instantanée API, autorisations et bascule RTL/LTR', async ({ pa
   await centerSearch();
   await navbar.getByRole('button', { name: 'Fermer la recherche', exact: true }).click();
   await expect(input).toBeHidden();
+});
+test('recherche par prénom et nom depuis la barre supérieure en français et en arabe', async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  const identityPath = '/api/v1/cases/CDIS-024/identity?view=display';
+  const identityRead = page.waitForResponse((response) => response.url().endsWith(identityPath));
+  await login(page);
+  const identity = await (await identityRead).json();
+  await page.goto('/dashboard');
+  const header = page.getByRole('banner');
+  const matches = header.locator('.instant-search-popover');
+  const child = matches.locator('a[href="/cases/CDIS-024"]');
+  const otherSearches: string[] = [];
+  page.on('request', (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname === '/api/v1/search' || pathname === '/api/v1/browser/ask') {
+      otherSearches.push(pathname);
+    }
+  });
+
+  await header.getByRole('button', { name: 'Enfants', exact: true }).click();
+  const input = header.getByRole('searchbox', { name: 'Rechercher un enfant' });
+  await expect(input).toBeFocused();
+  const [firstName, ...familyName] = identity.name.fr.split(' ');
+  for (const q of [firstName, familyName.join(' '), identity.name.fr]) {
+    const lookup = page.waitForResponse(
+      (response) =>
+        response.url().endsWith('/api/v1/journeys/assigned/search') &&
+        response.request().postDataJSON()?.q === q,
+    );
+    await input.fill(q);
+    const response = await lookup;
+    expect(response.ok()).toBe(true);
+    expect(await response.text()).not.toContain(identity.name.fr);
+    await expect(child).toContainText(identity.name.fr);
+    await expect(child).toContainText(identity.child_code);
+  }
+  await input.press('ArrowDown');
+  await expect(child).toBeFocused();
+  await child.press('Enter');
+  await expect(page).toHaveURL(/\/cases\/CDIS-024$/);
+  await expect(input).toHaveValue('');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await header.getByRole('button', { name: 'العربية', exact: true }).click();
+  await header.getByRole('button', { name: 'فتح البحث', exact: true }).click();
+  const arabicInput = header.getByRole('searchbox', { name: 'البحث عن طفل' });
+  await arabicInput.fill(identity.name.ar);
+  await expect(child).toContainText(identity.name.ar);
+  await expect(child).toBeVisible();
+  await arabicInput.press('Enter');
+  await expect(page).toHaveURL(/\/cases\/CDIS-024$/);
+  await expect(arabicInput).toHaveValue('');
+  expect(otherSearches).toEqual([]);
 });
 test('Recommandation CPU locale et avis humain sans planification automatique', async ({
   page,

@@ -4,6 +4,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from backend.db import transaction, rows, one, engine
 from backend.authorization import Purpose
+from backend.forum import seed_forum
 from .conftest import login
 
 
@@ -56,6 +57,11 @@ def test_forum_messages_require_membership_and_cross_centre_is_denied(client):
     conversation = client.get('/api/v1/forum').json()['conversations'][0]
     assert conversation['messages'][-1]['body'] == body
     assert conversation['messages'][-1]['authorId'] == 'p3'
+    examples = [m for m in conversation['messages'] if m['id'].startswith('msg-demo-team-atelier-')]
+    assert [m['authorId'] for m in examples] == ['p3', 'p2', 'p1', 'p3']
+    assert conversation['messages'][2:6] == examples
+    seed_forum()
+    assert client.get('/api/v1/forum').json()['conversations'][0] == conversation
     assert client.post('/api/v1/forum/conversations/conv-2/messages', json={'body': body}).status_code == 404
     login(client, 'p6')
     assert not client.get('/api/v1/forum').json()['conversations']

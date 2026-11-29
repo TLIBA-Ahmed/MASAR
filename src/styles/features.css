@@ -937,11 +937,24 @@
 }
 .conversation > header > div {
   flex: 1;
+  min-width: 0;
 }
 .conversation > header p {
   font-size: 9px;
   color: var(--muted);
   margin-top: 5px;
+}
+.conversation-participants {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  font-size: 11px;
+}
+.conversation-participants span {
+  color: var(--muted);
 }
 .message-list {
   padding: 25px;

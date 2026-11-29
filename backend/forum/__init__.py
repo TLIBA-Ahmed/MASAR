@@ -128,6 +128,7 @@ def seed_forum():
     from ..db import engine
     from ..seed import insert
     data = json.loads((ROOT/'database/seed_data/demo.json').read_text(encoding='utf-8'))['data']
+    exchange = json.loads((ROOT/'database/seed_data/forum_team_exchange.json').read_text(encoding='utf-8'))
     centres = {p['id']: p['centerId'] for p in data['professionals']}
     with engine('admin').begin() as c:
         for original in data['posts']:
@@ -142,3 +143,34 @@ def seed_forum():
                     {'id': conversation['id'], 'centre': centres[conversation['members'][0]],
                      'members': conversation['members'],
                      'payload': json.dumps({k: v for k, v in conversation.items() if k != 'members'}, ensure_ascii=False)})
+        _seed_team_exchange(c, exchange)
+
+
+def _seed_team_exchange(c, exchange):
+    conversation = one(c, '''SELECT f.payload,f.members FROM forum_conversations f
+        JOIN centres ct ON ct.id=f.centre_id
+        WHERE f.id=:id AND f.centre_id=:centre AND ct.is_demo AND ct.active
+        FOR UPDATE OF f''', id=exchange['conversation_id'], centre=exchange['centre_id'])
+    examples = exchange['messages']
+    authors = {message['authorId'] for message in examples}
+    if not conversation or not authors.issubset(conversation['members']):
+        return
+    demo_authors = rows(c, '''SELECT e.id FROM employees e
+        JOIN employee_centres ec ON ec.employee_id=e.id
+        WHERE e.id=ANY(:authors) AND e.is_demo_identity AND e.active
+          AND ec.centre_id=:centre AND ec.active''', authors=list(authors), centre=exchange['centre_id'])
+    if authors != {author['id'] for author in demo_authors}:
+        return
+
+    payload = conversation['payload']
+    messages = payload['messages']
+    existing_ids = {message['id'] for message in messages}
+    additions = [message for message in examples if message['id'] not in existing_ids]
+    if not additions:
+        return
+    for i, message in enumerate(messages):
+        if message['id'] == exchange['after_message_id']:
+            messages[i + 1:i + 1] = additions
+            c.execute(text('UPDATE forum_conversations SET payload=CAST(:payload AS jsonb) WHERE id=:id'),
+                      {'payload': json.dumps(payload, ensure_ascii=False), 'id': exchange['conversation_id']})
+            break
