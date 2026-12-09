@@ -138,6 +138,45 @@ const advance = async (ms: number) => {
   });
 };
 describe('Recherche instantanée autorisée par API', () => {
+  it('suggests pages immediately and keeps Enter on the current page', () => {
+    const view = workspace();
+    const input = screen.getByRole('searchbox', { name: 'Recherche globale MASAR' });
+    fireEvent.change(input, { target: { value: 'Calend' } });
+    const suggestion = screen.getByRole('link', { name: 'Calendrier' });
+    expect(suggestion.getAttribute('href')).toBe('/calendar');
+    fireEvent.submit(input.closest('form')!);
+    expect(document.activeElement).toBe(suggestion);
+    expect(screen.getByRole('heading', { name: 'Accueil' })).toBeTruthy();
+    expect(view.container.querySelector('a.instant-search-all')).toBeNull();
+    fireEvent.change(input, { target: { value: 'Projet' } });
+    fireEvent.click(screen.getByRole('link', { name: /Projet individualisé · CDIS-024/ }));
+    expect(screen.getByRole('heading', { name: 'Dossier source' })).toBeTruthy();
+  });
+
+  it('suggests a document while typing and opens it without the search page', async () => {
+    vi.useFakeTimers();
+    request.mockImplementation(
+      async () =>
+        ({
+          intent: null,
+          results: [
+            {
+              id: 'F13',
+              type: 'form',
+              path: '/cases/CDIS-024?tab=documents',
+              title: { ar: 'F13', fr: 'Formulaire F13' },
+              excerpt: { ar: 'وثيقة', fr: 'Document autorisé' },
+            },
+          ],
+        }) as never,
+    );
+    workspace();
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'F13' } });
+    await advance(300);
+    fireEvent.click(screen.getByRole('link', { name: /Formulaire F13/ }));
+    expect(screen.getByRole('heading', { name: 'Dossier source' })).toBeTruthy();
+  });
+
   it('attend 300 ms, annule la requête précédente, surligne et ouvre une ressource', async () => {
     vi.useFakeTimers();
     const view = workspace();
@@ -229,8 +268,11 @@ describe('Moteur central et validation humaine', () => {
     });
     expect(view.container.querySelector('.recommendation-document')).toBeNull();
     expect(
-      (screen.getByRole('button', { name: /Créer le document de recommandation/i }) as HTMLButtonElement)
-        .disabled,
+      (
+        screen.getByRole('button', {
+          name: /Créer le document de recommandation/i,
+        }) as HTMLButtonElement
+      ).disabled,
     ).toBe(false);
   });
   it('adapte les champs et efface les propositions lors du changement de contexte', async () => {
@@ -239,8 +281,12 @@ describe('Moteur central et validation humaine', () => {
       generateDocument();
     });
     expect(view.container.querySelectorAll('.recommendation-document')).toHaveLength(1);
-    expect(view.container.querySelector('.recommendation-document')?.textContent).toContain('Objectifs confirmés');
-    expect(view.container.querySelector('.recommendation-document')?.textContent).not.toContain('80%');
+    expect(view.container.querySelector('.recommendation-document')?.textContent).toContain(
+      'Objectifs confirmés',
+    );
+    expect(view.container.querySelector('.recommendation-document')?.textContent).not.toContain(
+      '80%',
+    );
     fireEvent.click(
       screen.getByRole('button', { name: 'Projet éducatif individualisé', exact: true }),
     );

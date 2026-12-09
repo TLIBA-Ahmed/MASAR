@@ -13,26 +13,38 @@ vi.mock('../src/hooks/useWorkspace', () => ({
 vi.mock('../src/hooks/useIntelligentSearch', () => ({
   useIntelligentSearch: (query: string) => ({
     pending: false,
-    results: query.toLowerCase().includes('f13') ? [{
-      id: 'F13', type: 'form', path: '/documents/CDIS-024/F13',
-      title: { ar: 'المشروع الفردي F13', fr: 'Projet individualisé F13' },
-      excerpt: { ar: 'استمارة مصرح بها', fr: 'Formulaire autorisé' },
-    }] : [],
+    results: query.toLowerCase().includes('f13')
+      ? [
+          {
+            id: 'F13',
+            type: 'form',
+            path: '/documents/CDIS-024/F13',
+            title: { ar: 'المشروع الفردي F13', fr: 'Projet individualisé F13' },
+            excerpt: { ar: 'استمارة مصرح بها', fr: 'Formulaire autorisé' },
+          },
+        ]
+      : [],
   }),
 }));
 
 function view() {
-  return render(<MemoryRouter initialEntries={['/child-journey']}><Routes>
-    <Route path="/child-journey" element={<LandingSearch />} />
-    <Route path="/cases/CDIS-024" element={<p>Case tab opened</p>} />
-    <Route path="/documents/CDIS-024/F13" element={<p>Document opened</p>} />
-    <Route path="/network" element={<p>Forum opened</p>} />
-    <Route path="/search" element={<p>Separate search page</p>} />
-  </Routes></MemoryRouter>);
+  return render(
+    <MemoryRouter initialEntries={['/child-journey']}>
+      <Routes>
+        <Route path="/child-journey" element={<LandingSearch />} />
+        <Route path="/cases/CDIS-024" element={<p>Case tab opened</p>} />
+        <Route path="/documents/CDIS-024/F13" element={<p>Document opened</p>} />
+        <Route path="/network" element={<p>Forum opened</p>} />
+        <Route path="/search" element={<p>Separate search page</p>} />
+      </Routes>
+    </MemoryRouter>,
+  );
 }
 
 describe('landing suggestions', () => {
-  beforeEach(async () => { await i18n.changeLanguage('fr'); });
+  beforeEach(async () => {
+    await i18n.changeLanguage('fr');
+  });
   afterEach(() => cleanup());
 
   it('opens the matching case tab directly from the landing page', () => {
@@ -71,5 +83,19 @@ describe('landing suggestions', () => {
     view();
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Psychologie' } });
     expect(screen.getByRole('link', { name: /Psychologie · CDIS-024/ })).toBeTruthy();
+  });
+
+  it('supports keyboard selection, dismissing and clearing suggestions', () => {
+    view();
+    const input = screen.getByRole('searchbox');
+    fireEvent.change(input, { target: { value: 'Forum' } });
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Forum professionnel' }));
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(screen.queryByRole('link', { name: 'Forum professionnel' })).toBeNull();
+    fireEvent.focus(input);
+    fireEvent.click(screen.getByRole('button', { name: 'Effacer la recherche' }));
+    expect((input as HTMLInputElement).value).toBe('');
+    expect(screen.queryByRole('region', { name: 'Suggestions de recherche' })).toBeNull();
   });
 });

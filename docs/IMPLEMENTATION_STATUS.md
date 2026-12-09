@@ -1,5 +1,11 @@
 # État de la migration Full Stack
 
+## Suggestions dans les deux barres de recherche — 9 décembre 2026
+
+La barre supérieure et la recherche de l’accueil partagent désormais les mêmes destinations bilingues : pages et onglets de dossiers du périmètre courant. Les pages sont proposées dès la frappe, puis les documents et ressources proviennent de l’API autorisée après 300 ms. Entrée conserve la page actuelle et place le focus dans les suggestions ; choisir un lien ouvre directement sa destination. Le renvoi systématique vers Intelligent Browser est supprimé de la barre supérieure. La recherche d’accueil dispose d’un bouton d’effacement et limite ses suggestions pour garder une liste utilisable.
+
+Vérifications : lint, 97 tests frontend et build réussis ; les six tests backend `test_search_bilingual_authorized` passent. Vérification navigateur sur les deux barres : suggestions Calendrier et F13, Entrée sans navigation, arabe sur mobile 390 px sans débordement horizontal. Le précédent passage complet backend s’est terminé avec 178 réussites, 5 tests ignorés et deux échecs préexistants dans `test_multiple_centres_are_selected_only_from_verified_assignments_after_identity` et `test_projection_and_permanent_codes` ; ces deux échecs restent à résoudre. Aucun déploiement externe.
+
 ## Logo du ministère sur la connexion — 8 décembre 2026
 
 À la demande de l’utilisateur, la refonte visuelle précédente de la page de connexion est annulée. La carte centrale, ses deux champs, les couleurs et la logique de session retrouvent leur présentation initiale. Le seul ajout visible est le logo local du ministère des Affaires sociales au centre de l’en-tête. Son texte alternatif suit la langue. Sur petit écran, il occupe une ligne dédiée pour rester lisible sans débordement horizontal.

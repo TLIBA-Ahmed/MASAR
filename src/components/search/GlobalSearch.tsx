@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowUpLeft, Search, ShieldCheck, UserRound, X } from 'lucide-react';
+import { ArrowUpLeft, FileText, Search, ShieldCheck, UserRound, X } from 'lucide-react';
 import { useLocale } from '../../i18n';
 import { searchDebounceMs, useIntelligentSearch } from '../../hooks/useIntelligentSearch';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
@@ -9,7 +9,7 @@ import { ProfessionalChildName } from '../../features/cases/ProfessionalChildNam
 import { useJourneyResource } from '../../features/child-journey/useJourneyResource';
 import type { JourneyOverview } from '../../features/child-journey/types';
 import { SearchResults } from './SearchResults';
-import { setSearchDraft } from '../../services/searchDraft';
+import { useSearchDestinations } from '../../hooks/useSearchDestinations';
 import { Badge } from '../ui';
 
 export function GlobalSearch() {
@@ -26,6 +26,7 @@ export function GlobalSearch() {
   const navigate = useNavigate();
   const location = useLocation();
   const result = useIntelligentSearch(childMode ? '' : query);
+  const destinations = useSearchDestinations(childMode ? '' : query);
   const childQuery = childMode && open ? query.trim() : '';
   const debounced = useDebouncedValue(childQuery, searchDebounceMs);
   const { data: childResults, error: childSearchError } = useJourneyResource<
@@ -36,10 +37,10 @@ export function GlobalSearch() {
   );
   const children = childResults?.children ?? [];
   const pending = childMode ? !childResults && !childSearchError : result.pending;
-  const count = childMode ? children.length : result.results.length;
+  const count = childMode ? children.length : result.results.length + destinations.length;
   const casePath = (id: string) => `/cases/${encodeURIComponent(id)}`;
   const focusFirstResult = () =>
-    container.current?.querySelector<HTMLAnchorElement>('.search-result')?.focus();
+    container.current?.querySelector<HTMLAnchorElement>('.instant-search-popover a')?.focus();
   useEffect(() => {
     const shortcut = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'k') {
@@ -90,14 +91,8 @@ export function GlobalSearch() {
             }
             return;
           }
-          if (location.pathname === '/child-journey') {
-            setOpen(true);
-            focusFirstResult();
-            return;
-          }
-          remember();
-          setSearchDraft(query);
-          navigate('/search');
+          setOpen(true);
+          focusFirstResult();
         }}
       >
         <Search size={17} />
@@ -131,7 +126,7 @@ export function GlobalSearch() {
           placeholder={
             childMode
               ? l('الاسم أو اللقب أو رمز الطفل…', 'Nom, prénom ou code enfant…')
-              : l('ابحث في الملفات والموارد…', 'Dossiers, activités, ressources…')
+              : l('ابحث عن صفحة أو وثيقة…', 'Rechercher une page ou un document…')
           }
         />
         {query ? (
@@ -177,6 +172,25 @@ export function GlobalSearch() {
                 ? l('تعذر البحث عن الأطفال.', 'La recherche d’enfants est indisponible.')
                 : `${count} ${l('نتيجة مصرح بها', count === 1 ? 'résultat autorisé' : 'résultats autorisés')}`}
           </div>
+          {!childMode && destinations.length > 0 && (
+            <section
+              className="instant-search-pages"
+              aria-label={l('صفحات وتبويبات', 'Pages et onglets')}
+            >
+              <h3 className="search-category-heading">{l('صفحات وتبويبات', 'Pages et onglets')}</h3>
+              {destinations.map((item) => (
+                <Link key={item.path} to={item.path} className="search-result" onClick={remember}>
+                  <span className="soft-icon">
+                    <FileText size={16} />
+                  </span>
+                  <div>
+                    <h4>{l(item.ar, item.fr)}</h4>
+                  </div>
+                  <ArrowUpLeft className="direction-arrow" size={16} />
+                </Link>
+              ))}
+            </section>
+          )}
           {!pending &&
             !childSearchError &&
             (childMode && children.length ? (
@@ -205,28 +219,13 @@ export function GlobalSearch() {
                   </Link>
                 ))}
               </div>
-            ) : result.results.length ? (
+            ) : !childMode && result.results.length ? (
               <SearchResults results={result.results} query={query} compact onOpen={remember} />
-            ) : (
+            ) : count === 0 ? (
               <p className="instant-search-empty">
                 {l('لا توجد نتائج ضمن نطاقك.', 'Aucun résultat dans votre périmètre.')}
               </p>
-            ))}
-          {!childMode && (
-            <Link
-              className="instant-search-all"
-              to="/search"
-              onClick={() => {
-                setSearchDraft(query);
-                remember();
-              }}
-            >
-              {l(
-                'عرض كل النتائج في المتصفح الذكي',
-                'Voir tous les résultats dans Intelligent Browser',
-              )}
-            </Link>
-          )}
+            ) : null)}
         </div>
       )}
     </div>
