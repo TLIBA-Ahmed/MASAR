@@ -16,6 +16,7 @@ from ..seed import record
 from ..events import audit
 from ..group_management import assigned_groups
 from ..retrieval import normalize
+from ..retrieval.phonetic import phonetic_match, text_keys
 from .catalogue import APPOINTMENT_TYPES, STAGES, bi
 
 ASSESSMENT_FORMS = {'F02', 'F08', 'F09', 'F12'}
@@ -61,8 +62,11 @@ def overview(c, employee, query='', group_id=None, *, match_names=False):
             if row['child_code'] in seen_codes:
                 continue
             seen_codes.add(row['child_code'])
-        searchable = normalize(' '.join((row['id'], row['child_code'] or '', *names.get(row['id'], {}).values())))
-        if not all(term in searchable for term in terms):
+        raw = ' '.join((row['id'], row['child_code'] or '', *names.get(row['id'], {}).values()))
+        searchable = normalize(raw)
+        # Each term matches exactly or by spelling-independent key (Arabic/French/Arabizi).
+        keys = text_keys(raw) if terms else set()
+        if not all(term in searchable or phonetic_match(term, keys) for term in terms):
             continue
         p = row['payload']
         children.append(dict(id=row['id'],child_code=row['child_code'], name=bi(row['child_code'],row['child_code']), stage=p['stage'], status=p['status'],

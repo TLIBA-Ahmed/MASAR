@@ -7,7 +7,7 @@ import { LandingSearch } from '../src/features/child-journey/LandingSearch';
 vi.mock('../src/hooks/useWorkspace', () => ({
   useWorkspace: () => ({
     cases: [{ id: 'CDIS-024' }],
-    session: { role: 'educator', capabilities: ['knowledge.read'] },
+    session: { role: 'educator', authority: 'server', capabilities: ['knowledge.read'] },
   }),
 }));
 vi.mock('../src/hooks/useIntelligentSearch', () => ({
@@ -19,6 +19,25 @@ vi.mock('../src/hooks/useIntelligentSearch', () => ({
       excerpt: { ar: 'استمارة مصرح بها', fr: 'Formulaire autorisé' },
     }] : [],
   }),
+}));
+
+vi.mock('../src/hooks/useDebouncedValue', () => ({ useDebouncedValue: (value: string) => value }));
+vi.mock('../src/features/cases/ProfessionalChildName', () => ({
+  ProfessionalChildName: ({ caseId, fallback }: { caseId: string; fallback: string }) =>
+    <>{caseId === 'CDIS-024' ? 'Nour Démo' : fallback}</>,
+}));
+const journeyRequests: (string | null)[] = [];
+vi.mock('../src/features/child-journey/useJourneyResource', () => ({
+  useJourneyResource: (path: string | null, body?: string) => {
+    journeyRequests.push(path);
+    const q = body ? (JSON.parse(body) as { q: string }).q.toLowerCase() : '';
+    return {
+      data: path && q.includes('nour')
+        ? { children: [{ id: 'CDIS-024', child_code: 'CDIS-024', stage: 3 }] }
+        : path ? { children: [] } : null,
+      error: false,
+    };
+  },
 }));
 
 function view() {
@@ -65,6 +84,27 @@ describe('landing suggestions', () => {
     fireEvent.submit(input.closest('form')!);
     expect(screen.getByRole('link', { name: /Projet individualisé · CDIS-024/ })).toBeTruthy();
     expect(screen.queryByText('Case tab opened')).toBeNull();
+  });
+
+  it('finds an authorized child by name through the journey roster', () => {
+    view();
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Nour' } });
+    expect(journeyRequests).toContain('/journeys/assigned/search');
+    fireEvent.click(screen.getByRole('link', { name: /Nour Démo · CDIS-024 · Étape 3/ }));
+    expect(screen.getByText('Case tab opened')).toBeTruthy();
+  });
+
+  it('does not query children for a single character', () => {
+    journeyRequests.length = 0;
+    view();
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'N' } });
+    expect(journeyRequests.every((path) => path === null)).toBe(true);
+  });
+
+  it('matches a journey stage by its name', () => {
+    view();
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Enregistrement' } });
+    expect(screen.getByRole('link', { name: /Étape 1 · Enregistrement/ })).toBeTruthy();
   });
 
   it('suggests a dossier tab beyond the initial five', () => {

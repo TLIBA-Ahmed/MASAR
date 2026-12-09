@@ -1,12 +1,18 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FileText, Search } from 'lucide-react';
+import { FileText, Search, UserRound } from 'lucide-react';
 import { useWorkspace } from '../../hooks/useWorkspace';
 import { useIntelligentSearch } from '../../hooks/useIntelligentSearch';
 import { useLocale } from '../../i18n';
 import { normalize } from '../../services/search';
+import { phoneticMatch, textKeys } from '../../services/phonetic';
 import { SearchResults } from '../../components/search/SearchResults';
 import { features } from '../../config/features';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { ProfessionalChildName } from '../cases/ProfessionalChildName';
+import { useJourneyResource } from './useJourneyResource';
+import { unloadedCheckpoints } from './labels';
+import type { JourneyOverview } from './types';
 
 interface Destination {
   path: string;
@@ -37,11 +43,11 @@ const pages: Destination[] = [
   { path: '/professionals', ar: 'المهنيون', fr: 'Professionnels', scope: 'admin' },
   { path: '/administration', ar: 'الإدارة', fr: 'Administration', scope: 'admin' },
   { path: '/access-requests', ar: 'طلبات النفاذ', fr: 'Demandes d’accès', scope: 'access-request' },
-  ...([1, 2, 3, 4, 5] as const).map((stage) => ({
-    path: `/child-journey/stages/${stage}`,
-    ar: `المرحلة ${stage} · ملفات الأطفال`,
-    fr: `Étape ${stage} · Dossiers des enfants`,
-    terms: `phase ${stage} parcours`,
+  ...unloadedCheckpoints.map(({ id, title }) => ({
+    path: `/child-journey/stages/${id}`,
+    ar: `المرحلة ${id} · ${title.ar}`,
+    fr: `Étape ${id} · ${title.fr}`,
+    terms: `phase ${id} parcours ملفات الأطفال dossiers enfants`,
   })),
 ];
 
@@ -65,8 +71,13 @@ const tabs = [
 
 function matches(destination: Destination, query: string) {
   const words = normalize(query).split(' ').filter(Boolean);
-  const haystack = normalize(`${destination.ar} ${destination.fr} ${destination.terms ?? ''}`);
-  return words.length > 0 && words.every((word) => haystack.includes(word));
+  const raw = `${destination.ar} ${destination.fr} ${destination.terms ?? ''}`;
+  const haystack = normalize(raw);
+  if (!words.length) return false;
+  if (words.every((word) => haystack.includes(word))) return true;
+  // Arabic typed for a French label, French for Arabic, or Derja/Arabizi spellings.
+  const keys = textKeys(raw);
+  return words.every((word) => haystack.includes(word) || phoneticMatch(word, keys));
 }
 
 export function LandingSearch() {
@@ -76,6 +87,17 @@ export function LandingSearch() {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLFormElement>(null);
   const response = useIntelligentSearch(query);
+  // Names are only searchable through the authorized journey roster, never the document index.
+  const canSearchChildren = session?.authority === 'server'
+    && (session.role === 'social' || session.role === 'psychologist' || session.role === 'educator');
+  const childQuery = canSearchChildren && open ? query.trim() : '';
+  const debouncedChildQuery = useDebouncedValue(childQuery);
+  const { data: childResults, error: childError } = useJourneyResource<Pick<JourneyOverview, 'children'>>(
+    childQuery.length >= 2 && debouncedChildQuery === childQuery ? '/journeys/assigned/search' : null,
+    JSON.stringify({ q: childQuery }),
+  );
+  const children = (childQuery.length >= 2 ? childResults?.children : undefined)?.slice(0, 8) ?? [];
+  const childrenPending = childQuery.length >= 2 && !childResults && !childError;
   const availablePages = pages.filter((page) => {
     if (page.scope === 'case') return session?.role !== 'national_admin';
     if (page.scope === 'knowledge') return session?.capabilities?.includes('knowledge.read');
@@ -91,12 +113,12 @@ export function LandingSearch() {
     fr: `${tab.fr} · ${folder.id}`,
     terms: `${tab.terms} ${folder.id}`,
   }))).filter((tab) => matches(tab, query));
-  const hasResults = availablePages.length + availableTabs.length + response.results.length > 0;
+  const hasResults = children.length + availablePages.length + availableTabs.length + response.results.length > 0;
   const close = () => setOpen(false);
   return <form className="journey-home-search" role="search" ref={root}
     onBlur={(event) => { if (!event.relatedTarget || !event.currentTarget.contains(event.relatedTarget as Node)) close(); }}
     onSubmit={(event) => event.preventDefault()}>
-    <label htmlFor="journey-intelligent-search">{l('البحث الذكي', 'Recherche intelligente')}</label>
+    <label htmlFor="journey-intelligent-search" className="sr-only">{l('البحث الذكي', 'Recherche intelligente')}</label>
     <div className="journey-home-search-field">
       <Search size={22} aria-hidden="true" />
       <input id="journey-intelligent-search" type="search" value={query} maxLength={300}
@@ -115,6 +137,14 @@ export function LandingSearch() {
     </div>
     {open && query.trim() && <div id="journey-home-suggestions" className="journey-home-suggestions"
       role="region" aria-label={l('اقتراحات البحث', 'Suggestions de recherche')}>
+      {children.length > 0 && <section>
+        <h3>{l('الأطفال', 'Enfants')}</h3>
+        {children.map((child) => <Link key={child.id} to={`/cases/${encodeURIComponent(child.id)}`} onClick={close}>
+          <UserRound size={18} aria-hidden="true" />
+          <span><bdi><ProfessionalChildName caseId={child.id} fallback={l('طفل', 'Enfant')} /></bdi>
+            {' · '}<bdi className="mono">{child.child_code ?? child.id}</bdi>{' · '}{l(`المرحلة ${child.stage}`, `Étape ${child.stage}`)}</span>
+        </Link>)}
+      </section>}
       {(availablePages.length > 0 || availableTabs.length > 0) && <section>
         <h3>{l('صفحات وتبويبات', 'Pages et onglets')}</h3>
         {[...availablePages, ...availableTabs].map((item) => <Link key={item.path} to={item.path} onClick={close}>
@@ -125,7 +155,7 @@ export function LandingSearch() {
         <h3>{l('وثائق وموارد مصرح بها', 'Documents et ressources autorisés')}</h3>
         <SearchResults results={response.results} query={query} compact compactLimit={response.results.length} onOpen={close} />
       </section>}
-      <p role="status">{response.pending ? l('جارٍ البحث…', 'Recherche…')
+      <p role="status">{response.pending || (childrenPending && !hasResults) ? l('جارٍ البحث…', 'Recherche…')
         : !hasResults ? l('لا توجد نتائج ضمن نطاقك.', 'Aucun résultat dans votre périmètre.') : null}</p>
     </div>}
   </form>;

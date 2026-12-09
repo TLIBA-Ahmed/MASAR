@@ -188,6 +188,7 @@ export function UserAdministration({
                       <button
                         type="button"
                         className="btn"
+                        aria-label={`${l('فتح', 'Ouvrir')} — ${b(item.name)}`}
                         onClick={() => {
                           setSelected(item.id);
                           setNotice(false);

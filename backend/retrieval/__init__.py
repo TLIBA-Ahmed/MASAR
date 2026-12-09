@@ -5,6 +5,7 @@ from ..authorization import AuthorizationService,Purpose
 from ..ai_client import gateway
 from ..config import settings
 from ..privacy import ChildPrivacyService
+from .phonetic import phonetic_match,text_keys
 
 def normalize(text):
     text=unicodedata.normalize('NFD',text.lower()).translate(str.maketrans('أإآٱىة','اااايه'))
@@ -18,29 +19,54 @@ def document(key,kind,title,content,path,**extra):return {'id':key,'type':kind,'
 def case_result(case_id,child_code):
     return document(case_id,'case',child_code,case_id,f'/cases/{case_id}',caseId=case_id,child_code=child_code)
 
+# Readable titles for records whose payload has none (instead of a raw database id).
+KIND_LABELS={
+    'observation':{'ar':'ملاحظة','fr':'Observation'},
+    'evaluation':{'ar':'تقييم أولي','fr':'Évaluation initiale'},
+    'project':{'ar':'المشروع الفردي','fr':'Projet individualisé'},
+    'intervention':{'ar':'تدخل مبرمج','fr':'Intervention planifiée'},
+    'appointment':{'ar':'موعد','fr':'Rendez-vous'},
+    'task':{'ar':'مهمة','fr':'Tâche'},
+}
+
 class AuthorizedRetrievalService:
     def __init__(self,c,e):self.db=c;self.employee=e;self.policy=AuthorizationService(c,e)
     def corpus(self):
         scope=self.policy.get_authorized_retrieval_scope(Purpose.BROWSER)
+        # Structural entries (case codes, form definitions) carry no child narrative.
+        # They are still projected by the API response boundary before leaving the server.
+        structural=[]
         result=[]
+        # One round trip: the same authz.record_allowed decision for every case/form pair.
+        forms=rows(self.db,"""SELECT c.id AS case_id,ch.child_code,f.id AS form_id,f.payload->'title' AS title,
+            authz.record_allowed(c.id,f.category,CASE WHEN f.category='psychological' THEN 3 ELSE 1 END,
+                c.id||'-'||f.id,'read') AS ok
+            FROM cases c JOIN children ch ON ch.id=c.child_id CROSS JOIN form_definitions f
+            ORDER BY c.id,f.id""")
+        seen=set()
+        for form in forms:
+            if form['case_id'] not in seen:
+                seen.add(form['case_id'])
+                structural.append(case_result(form['case_id'],form['child_code']))
+            if form['ok']:
+                did=form['case_id']+'-'+form['form_id']
+                structural.append(document('form-'+did,'form',form['title'],form['case_id']+' '+form['form_id'],f"/documents/{form['case_id']}/{form['form_id']}",caseId=form['case_id']))
         for case in rows(self.db,'SELECT c.id,ch.child_code FROM cases c JOIN children ch ON ch.id=c.child_id ORDER BY c.id'):
-            result.append(case_result(case['id'],case['child_code']))
-            for form in rows(self.db,'SELECT id,category,payload FROM form_definitions ORDER BY id'):
-                did=case['id']+'-'+form['id']
-                if one(self.db,"SELECT authz.record_allowed(:id,:cat,:s,:did,'read') AS ok",id=case['id'],cat=form['category'],s=3 if form['category']=='psychological' else 1,did=did)['ok']:
-                    result.append(document('form-'+did,'form',form['payload']['title'],case['id']+' '+form['id'],f"/documents/{case['id']}/{form['id']}",caseId=case['id']))
+            if case['id'] not in seen:structural.append(case_result(case['id'],case['child_code']))
         for row in rows(self.db,'SELECT v.id,v.case_id,v.form_id,v.payload,d.title FROM document_versions v JOIN documents d ON d.id=v.document_id ORDER BY v.id'):
             result.append(document(row['id'],'document',row['title'],plain(row['payload'].get('values',{}))[:240],f"/documents/{row['case_id']}/{row['form_id']}?version={row['id']}",caseId=row['case_id']))
         for table,kind in [('observations','observation'),('professional_notes','observation'),('initial_assessments','evaluation'),('roadmaps','project'),('planned_interventions','intervention'),('appointments','appointment'),('tasks','task')]:
             for row in rows(self.db,f'SELECT id,case_id,payload FROM {table} ORDER BY id'):
-                p=row['payload'];result.append(document(row['id'],kind,p.get('title',p.get('name',row['id'])),plain(p)[:500],f"/cases/{row['case_id']}?tab={'project' if kind=='project' else 'history'}",caseId=row['case_id']))
+                label=KIND_LABELS[kind]
+                fallback={'ar':f"{label['ar']} · {row['case_id']}",'fr':f"{label['fr']} · {row['case_id']}"}
+                p=row['payload'];result.append(document(row['id'],kind,p.get('title',p.get('name',fallback)),plain(p)[:500],f"/cases/{row['case_id']}?tab={'project' if kind=='project' else 'history'}",caseId=row['case_id']))
         for row in rows(self.db,'SELECT id,kind,payload FROM interventions ORDER BY id'):
             p=row['payload'];result.append(document(row['id'],row['kind'],p['title'],p['description'],'/library?activity='+row['id'] if row['kind']=='activity' else '/search?resource='+row['id']))
         for row in rows(self.db,'SELECT id,payload FROM activity_sessions ORDER BY id'):
             p=row['payload'];result.append(document(row['id'],'workshop',p.get('group',row['id']),p['date'],'/sessions?session='+row['id']))
         for row in rows(self.db,'SELECT id,payload FROM partner_structures ORDER BY id'):
             p=row['payload'];result.append(document(row['id'],'partner',p['name'],p['description'],'/search?resource='+row['id']))
-        return ChildPrivacyService(self.db).project(result)
+        return structural+ChildPrivacyService(self.db).project(result)
     def text_search(self,query,category='all'):
         if re.fullmatch('[0-9]{8}',query.strip()):
             visible=rows(self.db,"""SELECT c.id,ch.child_code FROM cases c JOIN children ch ON ch.id=c.child_id
@@ -55,9 +81,16 @@ class AuthorizedRetrievalService:
         results=[]
         for item in authorized:
             if category!='all' and item['type']!=category:continue
-            text=normalize(plain(item))
+            raw=plain(item);text=normalize(raw)
             if all(term in text for term in terms):
                 score=sum(4 if term in normalize(plain(item['title'])) else 1 for term in terms)
+                results.append((score,item))
+                continue
+            # Same words typed in another script or Derja spelling rank below exact hits.
+            keys=text_keys(raw)
+            if all(term in text or phonetic_match(term,keys,strict=True) for term in terms):
+                title_keys=text_keys(plain(item['title']))
+                score=sum(2 if term in text or phonetic_match(term,title_keys,strict=True) else .5 for term in terms)
                 results.append((score,item))
         results.sort(key=lambda x:(-x[0],x[1]['id']))
         counts={}

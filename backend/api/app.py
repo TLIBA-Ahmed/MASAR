@@ -15,7 +15,7 @@ from ..identity.entry import governorates,public_centres,demo_profiles,authorize
 from ..authorization import AuthorizationService,Purpose
 from ..events import audit
 from ..privacy import (ChildPrivacyService, ChildIdentityService, omit_privacy_marker,
-                       preserve_journey_labels, project_workspace_with_canonical_forms)
+                       preserve_journey_labels, preserve_staff_names, project_workspace_with_canonical_forms)
 from ..forum import snapshot as forum_snapshot,create_post,change_post,send_message
 from ..forum.attachments import IncomingAttachment,publish as publish_forum_attachment,download as download_forum_attachment,MAX_BYTES as FORUM_MAX_BYTES,MAX_FILES as FORUM_MAX_FILES
 from ..journey import overview as journey_overview,read_journey,review_stage,open_document as open_journey_document
@@ -258,6 +258,8 @@ async def security(request,call_next):
                     projected=(project_workspace_with_canonical_forms(service,value)
                         if request.method=='GET' and request.url.path in ('/api/v1/workspace','/api/v1/exports/workspace')
                         else service.project(value))
+                    if response.status_code in (200,201) and re.fullmatch(r'/api/v1/admin/users(?:/[^/]+)?',request.url.path):
+                        projected=preserve_staff_names(privacy_db,value,projected)
                     if request.method=='GET' and request.url.path=='/api/v1/entry/governorates' and response.status_code==200:
                         projected=preserve_governorate_labels(value,projected)
                     if response.status_code==200 and (

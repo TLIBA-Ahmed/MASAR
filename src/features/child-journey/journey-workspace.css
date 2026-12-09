@@ -2,23 +2,47 @@
 .case-stage-page > .page-heading {
   margin-block-end: 18px;
 }
+/* Home: the title breathes away from the top bar, search is the centre of gravity. */
 .journey-home {
   display: grid;
-  align-content: center;
-  gap: clamp(14px, 2dvh, 28px);
-  min-height: calc(100dvh - 192px);
+  gap: 0;
+  padding-block: clamp(0px, 3dvh - 12px, 40px) clamp(8px, 2dvh, 24px);
 }
-.journey-home > .page-heading { margin: 0; }
-.journey-home .page-heading h1 { font-size: clamp(1.75rem, 3vw, 2.7rem); }
+.journey-hero {
+  max-width: 54rem;
+  margin-inline: auto;
+  text-align: center;
+}
+:root .journey-home .journey-hero h1 {
+  margin: 0;
+  color: var(--primary);
+  font-size: clamp(2rem, min(4.6vw, 7.5dvh), 3.5rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+:root[lang='ar'] .journey-hero h1 { letter-spacing: 0; line-height: 1.25; }
+.journey-hero p {
+  max-width: 50rem;
+  margin: clamp(6px, 1.2dvh, 14px) auto 0;
+  color: var(--muted);
+  font-size: clamp(1rem, 1.4vw, 1.15rem);
+  line-height: 1.65;
+  text-wrap: pretty;
+}
 .journey-home-search {
   display: grid;
   position: relative;
-  gap: 8px;
-  max-width: 900px;
+  gap: 14px;
+  max-width: 820px;
   width: 100%;
-  margin-inline: auto;
+  margin: clamp(14px, 3dvh, 36px) auto 0;
 }
 .journey-home-search label { font-size: 1.1rem; font-weight: 700; }
+.journey-home > .stage-roadmap,
+.journey-home > nav,
+.journey-home > .journey-roadmap-panel { margin-block-start: clamp(16px, 4dvh, 48px); }
 .journey-home-search > .journey-home-search-field {
   display: flex;
   align-items: center;
@@ -73,7 +97,7 @@
 .journey-stage-list .journey-child-card .mono { font-size: 0.95rem; }
 .journey-stage-list .journey-child-stage { width: 50px; height: 50px; font-size: 1.1rem; }
 @media (max-width: 700px) {
-  .journey-home { min-height: calc(100dvh - 218px); gap: 10px; }
+  .journey-home { padding-block: 28px 32px; }
   .journey-home-search > .journey-home-search-field { min-height: 52px; }
   .journey-home-search label { font-size: 0.95rem; }
   .journey-home-search input { font-size: 0.95rem; }
@@ -432,4 +456,194 @@ a.stage-substep-block:focus-visible {
   .tunisia-map-viewport .checkpoint-label {
     transition: none;
   }
+}
+
+/* User guide: read mode — a video beside a numbered sequence (order matters). */
+.journey-guide {
+  margin-block-start: clamp(14px, 3dvh, 40px);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.journey-guide > summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 20px;
+  border-radius: 14px;
+  color: var(--primary);
+  cursor: pointer;
+  list-style: none;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.journey-guide > summary::-webkit-details-marker { display: none; }
+@media (hover: hover) {
+  .journey-guide > summary:hover { background: var(--surface-alt); }
+}
+.journey-guide > summary:focus-visible { outline: 3px solid #8dcbb9; outline-offset: 2px; }
+.journey-guide-title { font-size: clamp(1.15rem, 1.8vw, 1.4rem); font-weight: 700; }
+.journey-guide-chevron {
+  flex: none;
+  transform: rotate(-90deg);
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[dir='rtl'] .journey-guide-chevron, :root[lang='ar'] .journey-guide-chevron { transform: rotate(90deg); }
+.journey-guide[open] .journey-guide-chevron { transform: none; }
+.journey-guide[open] > summary { border-end-start-radius: 0; border-end-end-radius: 0; border-block-end: 1px solid var(--border); }
+.journey-guide-intro { margin: 20px 20px 0; color: var(--muted); line-height: 1.6; }
+.journey-guide-version {
+  display: inline-block;
+  margin-inline-start: auto;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #eef7f4;
+  color: var(--teal-dark);
+  font-size: 0.85rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.journey-guide-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: clamp(24px, 4vw, 48px);
+  align-items: start;
+  padding: 24px 20px 24px;
+}
+.journey-guide-video { margin: 0; }
+.journey-guide-video video,
+.journey-guide-video-missing {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 14px;
+  background: #0f2f3f;
+  box-shadow: 0 12px 32px #123e531f;
+}
+.journey-guide-video-missing {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  color: #d6e6ee;
+  text-align: center;
+}
+.journey-guide-video-missing p { margin: 0; }
+.journey-guide-video figcaption {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-block-start: 10px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.journey-guide-video figcaption button {
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--teal-dark);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.journey-guide-video figcaption button:focus-visible { outline: 3px solid #8dcbb9; outline-offset: 2px; }
+.journey-guide-steps {
+  display: grid;
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: guide-step;
+}
+.journey-guide-steps li {
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  column-gap: 14px;
+  counter-increment: guide-step;
+}
+.journey-guide-steps li::before {
+  content: counter(guide-step);
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #fff;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.journey-guide-steps h3 { margin: 4px 0 2px; color: var(--text); font-size: 1.05rem; }
+.journey-guide-steps p { margin: 0; max-width: 62ch; color: var(--muted); line-height: 1.6; }
+@media (max-width: 900px) {
+  .journey-guide-body { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .journey-guide-chevron, .journey-guide > summary { transition: none; }
+}
+
+/* Home fits one screen: trim the frame's top padding and tighten on short or narrow screens. */
+.main-content:has(> .journey-home) { padding-block-start: clamp(8px, 3dvh - 6px, 30px); }
+@media (max-height: 640px) and (min-width: 701px) {
+  .journey-hero p { font-size: 0.98rem; line-height: 1.5; }
+  .journey-home-search > .journey-home-search-field { min-height: 52px; }
+  .journey-guide > summary { min-height: 48px; padding-block: 8px; }
+}
+@media (max-width: 700px) {
+  .main-content:has(> .journey-home) { padding-block-start: 8px; }
+  .journey-home { padding-block: 12px 16px; }
+  :root .journey-home .journey-hero h1 { font-size: 2rem; }
+  .journey-hero p { margin-block-start: 6px; font-size: 0.95rem; line-height: 1.5; }
+  .journey-home-search { margin-block-start: 16px; }
+  .journey-home > .stage-roadmap { margin-block-start: 16px; }
+  .journey-guide { margin-block-start: 14px; }
+  .journey-guide > summary { min-height: 48px; padding: 8px 14px; }
+}
+@media (max-width: 380px) {
+  :root .journey-home .journey-hero h1 { font-size: 1.75rem; }
+  .journey-hero p { font-size: 0.9rem; }
+}
+@media (max-width: 380px) and (max-height: 700px) {
+  .journey-home .stage-roadmap-rail { gap: 4px; padding: 8px; }
+  .journey-home .stage-roadmap-card { min-height: 44px; }
+}
+
+/* Home covers the whole screen: hero at the top, stages centred, guide line resting on the footer.
+   The frame (header + main + footer) already spans 100dvh; main and the page stretch to fill it. */
+.main-content:has(> .journey-home) {
+  display: flex;
+  flex-direction: column;
+}
+.journey-home {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: clamp(14px, 3dvh, 36px); /* minimum spacing; auto margins below share any extra height */
+}
+.journey-home > .journey-home-search { margin-block-start: 0; }
+@media (max-width: 700px) { .journey-home { gap: 14px; } }
+.journey-home > .journey-hero,
+.journey-home > .journey-home-search { flex: none; }
+.journey-home > .stage-roadmap,
+.journey-home > nav,
+.journey-home > .journey-roadmap-panel { margin-block: auto; }
+/* Stages take equal space above and below; without a stage rail, the guide still drops to the bottom. */
+.journey-home:not(:has(> :is(.stage-roadmap, nav, .journey-roadmap-panel))) > .journey-guide { margin-block-start: auto; }
+.journey-home > .journey-guide { flex: none; }
+/* On tall screens the hero and stage cards grow with the height instead of leaving an empty band. */
+@media (min-width: 701px) and (min-height: 820px) {
+  :root .journey-home .journey-hero h1 { font-size: clamp(2rem, min(4.6vw, 8dvh), 4.25rem); }
+  .journey-home-search { max-width: min(900px, 100%); }
+  .journey-home .stage-roadmap-rail { padding-block: clamp(16px, 4dvh, 44px) clamp(12px, 3dvh, 32px); }
+  .journey-home .stage-roadmap-rail::before { top: calc(clamp(16px, 4dvh, 44px) + 20px); }
+  .journey-home .stage-roadmap-card { gap: clamp(8px, 2dvh, 22px); padding: clamp(10px, 3dvh, 36px) 12px; }
+  .journey-home .stage-roadmap-copy { gap: clamp(4px, 1.2dvh, 12px); }
+  .journey-home .stage-roadmap-copy strong { font-size: clamp(1rem, min(1.5vw, 2.8dvh), 1.55rem); }
+}
+@media (max-height: 600px) and (min-width: 701px) {
+  .journey-home { gap: 12px; padding-block: 0 6px; }
 }

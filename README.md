@@ -1,5 +1,7 @@
 # MASAR | مسار
 
+Version finale : voir les [notes de version](docs/RELEASE_NOTES_FINAL.md).
+
 PoC Full Stack local pour les CDIS. La connexion de démonstration demande seulement le nom et le mot de passe. L’accueil professionnel présente les cinq étapes et la recherche intelligente. Une étape ouvre la liste des dossiers concernés ; choisir un dossier ouvre son parcours central, puis ses pages d’étape. Les formulaires sont regroupés dans les onglets de l’étape et l’assistant apparaît dans son contexte. Le menu du profil ouvre le Tableau de bord, le Calendrier, les Tâches et le Forum. Arabe RTL par défaut, français LTR et vingt-deux formulaires de référence F01–F22. Les données de démonstration sont synthétiques et e-Houwiya reste déconnecté.
 
 PostgreSQL/pgvector fait autorité. FastAPI résout les sessions, affectations, scopes et permissions ; RLS complète l'autorisation métier. Le navigateur conserve les préférences d'interface. L'ancienne base IndexedDB reste préservée et n'est pas un fallback du backend.
