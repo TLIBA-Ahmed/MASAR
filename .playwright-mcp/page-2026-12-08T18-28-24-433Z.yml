@@ -1,0 +1,292 @@
+- generic [ref=e35]:
+  - banner [ref=e36]:
+    - generic [ref=e37]:
+      - generic [ref=e38]:
+        - link "مسار — الصفحة الرئيسية" [ref=e39] [cursor=pointer]:
+          - /url: /child-journey
+          - generic [ref=e40]:
+            - strong [ref=e41]: مسار
+            - text: MASAR
+        - img "الجمهورية التونسية — وزارة الشؤون الاجتماعية" [ref=e43]
+      - generic [ref=e149]:
+        - strong [ref=e150]: مركز الدفاع والإدماج الاجتماعي بسليانة
+        - generic [ref=e151]: سليانة
+    - search [ref=e153]:
+      - searchbox "البحث الشامل في مسار" [ref=e157]
+      - generic [ref=e158]: Ctrl K
+      - button "الأطفال" [ref=e159] [cursor=pointer]
+    - generic [ref=e53]:
+      - generic "العربية | Français" [ref=e54]:
+        - button "العربية" [ref=e55] [cursor=pointer]
+        - button "Français" [ref=e57] [cursor=pointer]
+      - button "الإشعارات" [ref=e59] [cursor=pointer]
+      - link "المنتدى" [ref=e63] [cursor=pointer]:
+        - /url: /network
+      - button "القائمة المهنية" [ref=e67] [cursor=pointer]:
+        - generic [aria-hidden] [ref=e68]: خا
+  - generic [ref=e71]:
+    - generic [ref=e678]:
+      - navigation "مسار التنقل" [ref=e679]:
+        - list [ref=e680]:
+          - listitem [ref=e681]:
+            - link "المسار" [ref=e682] [cursor=pointer]:
+              - /url: /child-journey
+          - listitem [ref=e683]:
+            - text: /
+            - link "المرحلة 3 · التأهيل والمرافقة" [ref=e684] [cursor=pointer]:
+              - /url: /child-journey/stages/3
+          - listitem [ref=e685]:
+            - text: /
+            - link "ملف الطفل" [ref=e686] [cursor=pointer]:
+              - /url: /cases/CDIS-024?fromStage=3
+          - listitem [ref=e687]:
+            - text: /
+            - generic [ref=e688]: المرحلة 3 · التأهيل والمرافقة
+      - generic "الطفل في هذا الملف" [ref=e689]:
+        - strong [ref=e690]: آدم بن سالم
+        - generic [ref=e691]: CDIS-024
+    - main [ref=e72]:
+      - button "رجوع" [ref=e237] [cursor=pointer]
+      - article [ref=e692]:
+        - generic [ref=e693]:
+          - heading "التأهيل والمرافقة" [level=1] [ref=e695]
+          - button "المصادقة على المرحلة" [ref=e697] [cursor=pointer]
+        - generic [ref=e700]:
+          - strong [ref=e701]: آدم بن سالم
+          - generic [ref=e702]: المرحلة الحالية
+          - generic [ref=e703]: الدورة 1
+          - generic [ref=e704]: الفترة غير موثقة
+          - generic [ref=e705]: 6/10 مراحل فرعية موثقة
+        - link "المكتبة التربوية" [ref=e706] [cursor=pointer]:
+          - /url: /library
+        - tablist "أقسام المرحلة" [ref=e709]:
+          - tab "الملخص" [ref=e710] [cursor=pointer]
+          - tab "الاستمارات" [selected] [ref=e711] [cursor=pointer]
+          - tab "الأهداف" [ref=e712] [cursor=pointer]
+          - tab "المتابعة" [ref=e713] [cursor=pointer]
+        - generic [ref=e714]:
+          - tabpanel "الاستمارات" [ref=e766]:
+            - generic [ref=e767]:
+              - heading "المراحل الفرعية" [level=2] [ref=e768]
+              - list [ref=e769]:
+                - listitem [ref=e770]:
+                  - link "فتح إعداد خطة التأهيل المشتركة · مكتملة" [ref=e771] [cursor=pointer]:
+                    - /url: /cases/CDIS-024?tab=project
+                    - generic [ref=e772]: مكتملة
+                    - heading "إعداد خطة التأهيل المشتركة" [level=3] [ref=e777]
+                    - generic [ref=e778]: فتح
+                - listitem [ref=e781]:
+                  - generic [ref=e782]:
+                    - generic [ref=e783]: مكتملة
+                    - heading "المشروع التربوي الفردي" [level=3] [ref=e788]
+                    - time [ref=e790]: 24 ماي 2026
+                - listitem [ref=e791]:
+                  - generic [ref=e792]:
+                    - generic [ref=e793]: لم تبدأ
+                    - heading "المشروع الفردي للتكوين" [level=3] [ref=e798]
+                - listitem [ref=e799]:
+                  - link "فتح الإشراف الإداري · مصادق عليها" [ref=e800] [cursor=pointer]:
+                    - /url: /cases/CDIS-024?tab=history
+                    - generic [ref=e801]: مصادق عليها
+                    - heading "الإشراف الإداري" [level=3] [ref=e806]
+                    - generic [ref=e807]: فتح
+                - listitem [ref=e810]:
+                  - link "فتح الأنشطة التربوية · مكتملة" [ref=e811] [cursor=pointer]:
+                    - /url: /cases/CDIS-024?tab=history
+                    - generic [ref=e812]: مكتملة
+                    - heading "الأنشطة التربوية" [level=3] [ref=e817]
+                    - generic [ref=e818]: فتح
+                - listitem [ref=e821]:
+                  - link "فتح الورشات · مكتملة" [ref=e822] [cursor=pointer]:
+                    - /url: /cases/CDIS-024?tab=history
+                    - generic [ref=e823]: مكتملة
+                    - heading "الورشات" [level=3] [ref=e828]
+                    - generic [ref=e829]: فتح
+                - listitem [ref=e832]:
+                  - link "فتح التدخلات · لم تبدأ" [ref=e833] [cursor=pointer]:
+                    - /url: /cases/CDIS-024?tab=history
+                    - generic [ref=e834]: لم تبدأ
+                    - heading "التدخلات" [level=3] [ref=e839]
+                    - generic [ref=e840]: فتح
+                - listitem [ref=e843]:
+                  - link "فتح متابعة الحضور · مكتملة" [ref=e844] [cursor=pointer]:
+                    - /url: /cases/CDIS-024?tab=history
+                    - generic [ref=e845]: مكتملة
+                    - heading "متابعة الحضور" [level=3] [ref=e850]
+                    - generic [ref=e851]: فتح
+                - listitem [ref=e854]:
+                  - link "فتح الملاحظات · لم تبدأ" [ref=e855] [cursor=pointer]:
+                    - /url: /cases/CDIS-024?tab=history
+                    - generic [ref=e856]: لم تبدأ
+                    - heading "الملاحظات" [level=3] [ref=e861]
+                    - generic [ref=e862]: فتح
+                - listitem [ref=e865]:
+                  - link "فتح التقييمات الوسيطة · لم تبدأ" [ref=e866] [cursor=pointer]:
+                    - /url: /cases/CDIS-024?tab=history
+                    - generic [ref=e867]: لم تبدأ
+                    - heading "التقييمات الوسيطة" [level=3] [ref=e872]
+                    - generic [ref=e873]: فتح
+              - heading "الاستمارات والوثائق" [level=2] [ref=e876]
+              - list [ref=e877]:
+                - listitem [ref=e878]:
+                  - generic [ref=e882]:
+                    - strong [ref=e883]: F02 · التدخل التربوي التأهيلي
+                    - generic [ref=e884]: لم تبدأ
+                  - link "فتح الاستمارة" [ref=e885] [cursor=pointer]:
+                    - /url: /documents/CDIS-024/F02?fromStage=3
+                - listitem [ref=e886]:
+                  - generic [ref=e890]:
+                    - strong [ref=e891]: F05 · بطاقة متابعة تربوية
+                    - generic [ref=e892]: لم تبدأ
+                  - link "فتح الاستمارة" [ref=e893] [cursor=pointer]:
+                    - /url: /documents/CDIS-024/F05?fromStage=3
+                - listitem [ref=e894]:
+                  - generic [ref=e898]:
+                    - strong [ref=e899]: F06 · كراس النشاط اليومي الخاص بالمربي المختص
+                    - generic [ref=e900]: لم تبدأ
+                  - link "فتح الاستمارة" [ref=e901] [cursor=pointer]:
+                    - /url: /documents/CDIS-024/F06?fromStage=3
+                - listitem [ref=e902]:
+                  - generic [ref=e906]:
+                    - strong [ref=e907]: F07 · بطاقة دخول
+                    - generic [ref=e908]: لم تبدأ
+                - listitem [ref=e909]:
+                  - generic [ref=e913]:
+                    - strong [ref=e914]: F10 · سجل الهدايا والجوائز
+                    - generic [ref=e915]: لم تبدأ
+                - listitem [ref=e916]:
+                  - generic [ref=e920]:
+                    - strong [ref=e921]: F13 · المشروع التربوي الإفرادي
+                    - generic [ref=e922]: مصادق عليها · 24 ماي 2026 · خالد الجبالي
+                  - link "فتح الاستمارة" [ref=e923] [cursor=pointer]:
+                    - /url: /documents/CDIS-024/F13?fromStage=3
+                - listitem [ref=e924]:
+                  - generic [ref=e928]:
+                    - strong [ref=e929]: F14 · المشروع التكويني الإفرادي
+                    - generic [ref=e930]: لم تبدأ
+                  - link "فتح الاستمارة" [ref=e931] [cursor=pointer]:
+                    - /url: /documents/CDIS-024/F14?fromStage=3
+                - listitem [ref=e932]:
+                  - generic [ref=e936]:
+                    - strong [ref=e937]: F16 · التفكير في مشروع حياة
+                    - generic [ref=e938]: لم تبدأ
+                  - link "فتح الاستمارة" [ref=e939] [cursor=pointer]:
+                    - /url: /documents/CDIS-024/F16?fromStage=3
+                - listitem [ref=e940]:
+                  - generic [ref=e944]:
+                    - strong [ref=e945]: F17 · جدول ملاحظة
+                    - generic [ref=e946]: لم تبدأ
+                  - link "فتح الاستمارة" [ref=e947] [cursor=pointer]:
+                    - /url: /documents/CDIS-024/F17?fromStage=3
+                - listitem [ref=e948]:
+                  - generic [ref=e953]:
+                    - strong [ref=e954]: F18 · الملف النفسي
+                    - generic [ref=e955]: وصول مقيّد
+                - listitem [ref=e956]:
+                  - generic [ref=e961]:
+                    - strong [ref=e962]: F19 · الوضع النفسي
+                    - generic [ref=e963]: وصول مقيّد
+                - listitem [ref=e964]:
+                  - generic [ref=e969]:
+                    - strong [ref=e970]: F20 · المشروع الإفرادي النفسي
+                    - generic [ref=e971]: وصول مقيّد
+                - listitem [ref=e972]:
+                  - generic [ref=e977]:
+                    - strong [ref=e978]: F21 · البرنامج الإفرادي النفسي
+                    - generic [ref=e979]: وصول مقيّد
+                - listitem [ref=e980]:
+                  - generic [ref=e985]:
+                    - strong [ref=e986]: F22 · خطة التعهد النفسي وتعديل السلوك
+                    - generic [ref=e987]: وصول مقيّد
+              - group [ref=e988]:
+                - generic "نسخ الوثائق المحفوظة · 1" [ref=e989] [cursor=pointer]
+          - generic [ref=e720]:
+            - group [ref=e721]:
+              - generic "مساعد هذه المرحلة" [active] [ref=e722] [cursor=pointer]
+              - paragraph [ref=e990]: أنشئ مقترحاً مرتبطاً بهذه المرحلة، ثم راجعه قبل اعتماده.
+              - generic [ref=e991]:
+                - heading "مقترحات لهذه المرحلة" [level=3] [ref=e993]
+                - button "حفظ التوصيات للمراجعة" [ref=e994] [cursor=pointer]
+                - generic [ref=e995]:
+                  - article [ref=e996]:
+                    - generic [ref=e997]:
+                      - strong [ref=e998]: دليل أنشطة التعبير والتعاون
+                      - generic [ref=e999]: مورد
+                    - paragraph [ref=e1000]: موارد تربوية مرتبطة بأهداف أكدها المهني.
+                    - paragraph [ref=e1001]: الأهداف المؤكدة · التواصل · التعبير عن المشاعر · التعاون
+                    - link "مكتبة الاصطناعية" [ref=e1003] [cursor=pointer]:
+                      - /url: /library?resource=RES-EDU
+                    - generic [ref=e1004]:
+                      - link "اطّلاع" [ref=e1005] [cursor=pointer]:
+                        - /url: /library?resource=RES-EDU
+                      - button "مراجعة التوصية" [ref=e1006] [cursor=pointer]
+                  - article [ref=e1007]:
+                    - generic [ref=e1008]:
+                      - strong [ref=e1009]: قائمة تحضير اجتماع الإدماج
+                      - generic [ref=e1010]: مورد
+                    - paragraph [ref=e1011]: دعم تحضير الاجتماع دون اتخاذ قرار توجيه.
+                    - paragraph [ref=e1012]: الأهداف المؤكدة · التواصل · التعبير عن المشاعر · التعاون
+                    - link "مثال تنسيق اصطناعي" [ref=e1014] [cursor=pointer]:
+                      - /url: /library?resource=RES-ORIENTATION
+                    - generic [ref=e1015]:
+                      - link "اطّلاع" [ref=e1016] [cursor=pointer]:
+                        - /url: /library?resource=RES-ORIENTATION
+                      - button "مراجعة التوصية" [ref=e1017] [cursor=pointer]
+                  - article [ref=e1018]:
+                    - generic [ref=e1019]:
+                      - strong [ref=e1020]: المشروع التكويني الإفرادي
+                      - generic [ref=e1021]: استمارة
+                    - paragraph [ref=e1022]: هذه الاستمارة مرتبطة بالمرحلة ولم تظهر نسخة ضمن نطاق وصولك.
+                    - link "المشروع التكويني الإفرادي · v1" [ref=e1024] [cursor=pointer]:
+                      - /url: /documents/CDIS-024/F14?fromStage=3
+                    - generic [ref=e1025]:
+                      - link "اطّلاع" [ref=e1026] [cursor=pointer]:
+                        - /url: /documents/CDIS-024/F14?fromStage=3
+                      - button "تسجيل رأي مهني" [ref=e1027] [cursor=pointer]
+                - button "عرض جميع التوصيات" [ref=e1028] [cursor=pointer]
+            - complementary "متابعة الطفل" [ref=e723]:
+              - generic [ref=e724]:
+                - generic [ref=e725]:
+                  - heading "الحضور والغياب" [level=2] [ref=e730]
+                  - generic [ref=e731]:
+                    - link "المجموعات" [ref=e732] [cursor=pointer]:
+                      - /url: /cases/CDIS-024?tab=groups
+                    - link "عرض سجل الحضور" [ref=e738] [cursor=pointer]:
+                      - /url: /cases/CDIS-024?tab=activities
+                - list [ref=e741]:
+                  - listitem [ref=e742]:
+                    - link "الرسم الجماعي 16 نوفمبر 2026 مبرمجة" [ref=e743] [cursor=pointer]:
+                      - /url: /attendance?caseId=CDIS-024&session=session-demo
+                      - generic [ref=e744]:
+                        - text: الرسم الجماعي
+                        - generic [ref=e745]: 16 نوفمبر 2026
+                      - generic [ref=e746]: مبرمجة
+                  - listitem [ref=e747]:
+                    - link "تحدي التعاون 11 نوفمبر 2026 حاضر" [ref=e748] [cursor=pointer]:
+                      - /url: /attendance?caseId=CDIS-024&session=session-13
+                      - generic [ref=e749]:
+                        - text: تحدي التعاون
+                        - generic [ref=e750]: 11 نوفمبر 2026
+                      - generic [ref=e751]: حاضر
+            - generic [ref=e752]:
+              - heading "المهنيون المساهمون" [level=2] [ref=e753]
+              - list [ref=e754]:
+                - listitem [ref=e755]:
+                  - generic [ref=e756]:
+                    - strong [ref=e757]: خالد الجبالي
+                    - generic [ref=e758]: مربّ مختص
+                - listitem [ref=e759]:
+                  - generic [ref=e760]:
+                    - strong [ref=e761]: سناء الهمامي
+                    - generic [ref=e762]: الإدارة
+        - navigation "التنقل بين المراحل" [ref=e763]:
+          - link "المرحلة السابقة" [ref=e764] [cursor=pointer]:
+            - /url: /cases/CDIS-024/stages/2
+          - link "المرحلة التالية" [ref=e765] [cursor=pointer]:
+            - /url: /cases/CDIS-024/stages/4
+    - contentinfo [ref=e143]:
+      - generic [ref=e144]: نموذج تجريبي — Social Tech Challenge
+      - generic [ref=e145]:
+        - text: محفوظ في قاعدة مسار المحلية
+        - generic [ref=e147]: ·
+        - generic [ref=e148]: بيانات اصطناعية فقط

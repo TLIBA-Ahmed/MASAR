@@ -1,0 +1,204 @@
+- generic [ref=e35]:
+  - banner [ref=e36]:
+    - generic [ref=e37]:
+      - generic [ref=e38]:
+        - link "مسار — الصفحة الرئيسية" [ref=e39] [cursor=pointer]:
+          - /url: /child-journey
+          - generic [ref=e40]:
+            - strong [ref=e41]: مسار
+            - text: MASAR
+        - img "الجمهورية التونسية — وزارة الشؤون الاجتماعية" [ref=e43]
+      - generic [ref=e149]:
+        - strong [ref=e150]: مركز الدفاع والإدماج الاجتماعي بسليانة
+        - generic [ref=e151]: سليانة
+    - search [ref=e153]:
+      - searchbox "البحث الشامل في مسار" [ref=e157]
+      - generic [ref=e158]: Ctrl K
+      - button "الأطفال" [ref=e159] [cursor=pointer]
+    - generic [ref=e53]:
+      - generic "العربية | Français" [ref=e54]:
+        - button "العربية" [ref=e55] [cursor=pointer]
+        - button "Français" [ref=e57] [cursor=pointer]
+      - button "الإشعارات" [ref=e59] [cursor=pointer]
+      - link "المنتدى" [ref=e63] [cursor=pointer]:
+        - /url: /network
+      - button "القائمة المهنية" [ref=e67] [cursor=pointer]:
+        - generic [aria-hidden] [ref=e68]: خا
+  - generic [ref=e71]:
+    - navigation "مسار التنقل" [ref=e231]:
+      - list [ref=e232]:
+        - listitem [ref=e233]:
+          - link "المسار" [ref=e234] [cursor=pointer]:
+            - /url: /child-journey
+        - listitem [ref=e235]:
+          - text: /
+          - generic [ref=e236]: المرحلة 3 · التأهيل والمرافقة
+    - main [ref=e72]:
+      - button "رجوع" [ref=e237] [cursor=pointer]
+      - generic [ref=e160]:
+        - generic [ref=e162]:
+          - heading "ملفات المرحلة" [level=1] [ref=e240]
+          - paragraph [ref=e241]: اختر ملف طفل لفتح مساره.
+        - generic [ref=e242]:
+          - searchbox "البحث عن طفل" [ref=e247]
+          - combobox "المجموعة المصرح بها" [ref=e248] [cursor=pointer]:
+            - option "كل المجموعات المأذونة" [selected]
+            - option "مجموعة طفل اصطناعي"
+            - option "مجموعة A — تجريبية"
+        - generic [ref=e249]:
+          - generic [ref=e250]:
+            - generic [ref=e251]:
+              - heading "الأطفال في نطاق متابعتك" [level=2] [ref=e252]
+              - paragraph [ref=e253]: التأهيل والمرافقة
+            - generic [ref=e254]: "24"
+          - generic [ref=e255]:
+            - link "03 إيمان الطرابلسي · 18 نوفمبر 2026" [ref=e256] [cursor=pointer]:
+              - /url: /cases/CDIS-1098?fromStage=3
+              - generic [ref=e257]: "03"
+              - generic [ref=e258]:
+                - strong [ref=e259]: إيمان الطرابلسي
+                - generic [ref=e260]: · 18 نوفمبر 2026
+            - link "03 سليم المنصوري · 13 نوفمبر 2026" [ref=e264] [cursor=pointer]:
+              - /url: /cases/CDIS-1093?fromStage=3
+              - generic [ref=e265]: "03"
+              - generic [ref=e266]:
+                - strong [ref=e267]: سليم المنصوري
+                - generic [ref=e268]: · 13 نوفمبر 2026
+            - link "03 نور الهمامي · 20 نوفمبر 2026" [ref=e272] [cursor=pointer]:
+              - /url: /cases/CDIS-1088?fromStage=3
+              - generic [ref=e273]: "03"
+              - generic [ref=e274]:
+                - strong [ref=e275]: نور الهمامي
+                - generic [ref=e276]: · 20 نوفمبر 2026
+            - link "03 يوسف بن سالم · 15 نوفمبر 2026" [ref=e280] [cursor=pointer]:
+              - /url: /cases/CDIS-1083?fromStage=3
+              - generic [ref=e281]: "03"
+              - generic [ref=e282]:
+                - strong [ref=e283]: يوسف بن سالم
+                - generic [ref=e284]: · 15 نوفمبر 2026
+            - link "03 إيمان السالمي · 22 نوفمبر 2026" [ref=e288] [cursor=pointer]:
+              - /url: /cases/CDIS-1078?fromStage=3
+              - generic [ref=e289]: "03"
+              - generic [ref=e290]:
+                - strong [ref=e291]: إيمان السالمي
+                - generic [ref=e292]: · 22 نوفمبر 2026
+            - link "03 سليم الفرشيشي · 17 نوفمبر 2026" [ref=e296] [cursor=pointer]:
+              - /url: /cases/CDIS-1073?fromStage=3
+              - generic [ref=e297]: "03"
+              - generic [ref=e298]:
+                - strong [ref=e299]: سليم الفرشيشي
+                - generic [ref=e300]: · 17 نوفمبر 2026
+            - link "03 نور الجبالي · 24 نوفمبر 2026" [ref=e304] [cursor=pointer]:
+              - /url: /cases/CDIS-1068?fromStage=3
+              - generic [ref=e305]: "03"
+              - generic [ref=e306]:
+                - strong [ref=e307]: نور الجبالي
+                - generic [ref=e308]: · 24 نوفمبر 2026
+            - link "03 يوسف العياري · 19 نوفمبر 2026" [ref=e312] [cursor=pointer]:
+              - /url: /cases/CDIS-1063?fromStage=3
+              - generic [ref=e313]: "03"
+              - generic [ref=e314]:
+                - strong [ref=e315]: يوسف العياري
+                - generic [ref=e316]: · 19 نوفمبر 2026
+            - link "03 إيمان الطرابلسي · 14 نوفمبر 2026" [ref=e320] [cursor=pointer]:
+              - /url: /cases/CDIS-1058?fromStage=3
+              - generic [ref=e321]: "03"
+              - generic [ref=e322]:
+                - strong [ref=e323]: إيمان الطرابلسي
+                - generic [ref=e324]: · 14 نوفمبر 2026
+            - link "03 سليم المنصوري · 21 نوفمبر 2026" [ref=e328] [cursor=pointer]:
+              - /url: /cases/CDIS-1053?fromStage=3
+              - generic [ref=e329]: "03"
+              - generic [ref=e330]:
+                - strong [ref=e331]: سليم المنصوري
+                - generic [ref=e332]: · 21 نوفمبر 2026
+            - link "03 نور الهمامي · 16 نوفمبر 2026" [ref=e336] [cursor=pointer]:
+              - /url: /cases/CDIS-1048?fromStage=3
+              - generic [ref=e337]: "03"
+              - generic [ref=e338]:
+                - strong [ref=e339]: نور الهمامي
+                - generic [ref=e340]: · 16 نوفمبر 2026
+            - link "03 يوسف بن سالم · 23 نوفمبر 2026" [ref=e344] [cursor=pointer]:
+              - /url: /cases/CDIS-1043?fromStage=3
+              - generic [ref=e345]: "03"
+              - generic [ref=e346]:
+                - strong [ref=e347]: يوسف بن سالم
+                - generic [ref=e348]: · 23 نوفمبر 2026
+            - link "03 إيمان السالمي · 18 نوفمبر 2026" [ref=e352] [cursor=pointer]:
+              - /url: /cases/CDIS-1038?fromStage=3
+              - generic [ref=e353]: "03"
+              - generic [ref=e354]:
+                - strong [ref=e355]: إيمان السالمي
+                - generic [ref=e356]: · 18 نوفمبر 2026
+            - link "03 سليم الفرشيشي · 13 نوفمبر 2026" [ref=e360] [cursor=pointer]:
+              - /url: /cases/CDIS-1033?fromStage=3
+              - generic [ref=e361]: "03"
+              - generic [ref=e362]:
+                - strong [ref=e363]: سليم الفرشيشي
+                - generic [ref=e364]: · 13 نوفمبر 2026
+            - link "03 نور الجبالي · 20 نوفمبر 2026" [ref=e368] [cursor=pointer]:
+              - /url: /cases/CDIS-1028?fromStage=3
+              - generic [ref=e369]: "03"
+              - generic [ref=e370]:
+                - strong [ref=e371]: نور الجبالي
+                - generic [ref=e372]: · 20 نوفمبر 2026
+            - link "03 يوسف العياري · 15 نوفمبر 2026" [ref=e376] [cursor=pointer]:
+              - /url: /cases/CDIS-1023?fromStage=3
+              - generic [ref=e377]: "03"
+              - generic [ref=e378]:
+                - strong [ref=e379]: يوسف العياري
+                - generic [ref=e380]: · 15 نوفمبر 2026
+            - link "03 إيمان الطرابلسي · 22 نوفمبر 2026" [ref=e384] [cursor=pointer]:
+              - /url: /cases/CDIS-1018?fromStage=3
+              - generic [ref=e385]: "03"
+              - generic [ref=e386]:
+                - strong [ref=e387]: إيمان الطرابلسي
+                - generic [ref=e388]: · 22 نوفمبر 2026
+            - link "03 سليم المنصوري · 17 نوفمبر 2026" [ref=e392] [cursor=pointer]:
+              - /url: /cases/CDIS-1013?fromStage=3
+              - generic [ref=e393]: "03"
+              - generic [ref=e394]:
+                - strong [ref=e395]: سليم المنصوري
+                - generic [ref=e396]: · 17 نوفمبر 2026
+            - link "03 نور الهمامي · 24 نوفمبر 2026" [ref=e400] [cursor=pointer]:
+              - /url: /cases/CDIS-1008?fromStage=3
+              - generic [ref=e401]: "03"
+              - generic [ref=e402]:
+                - strong [ref=e403]: نور الهمامي
+                - generic [ref=e404]: · 24 نوفمبر 2026
+            - link "03 يوسف بن سالم · 19 نوفمبر 2026" [ref=e408] [cursor=pointer]:
+              - /url: /cases/CDIS-1003?fromStage=3
+              - generic [ref=e409]: "03"
+              - generic [ref=e410]:
+                - strong [ref=e411]: يوسف بن سالم
+                - generic [ref=e412]: · 19 نوفمبر 2026
+            - link "03 آدم بن سالم · 24 نوفمبر 2026" [ref=e416] [cursor=pointer]:
+              - /url: /cases/CDIS-024?fromStage=3
+              - generic [ref=e417]: "03"
+              - generic [ref=e418]:
+                - strong [ref=e419]: آدم بن سالم
+                - generic [ref=e420]: · 24 نوفمبر 2026
+            - link "03 إسراء المنصوري · 14 نوفمبر 2026" [ref=e424] [cursor=pointer]:
+              - /url: /cases/CDIS-014?fromStage=3
+              - generic [ref=e425]: "03"
+              - generic [ref=e426]:
+                - strong [ref=e427]: إسراء المنصوري
+                - generic [ref=e428]: · 14 نوفمبر 2026
+            - link "03 آية بن سالم · 16 نوفمبر 2026" [ref=e432] [cursor=pointer]:
+              - /url: /cases/CDIS-004?fromStage=3
+              - generic [ref=e433]: "03"
+              - generic [ref=e434]:
+                - strong [ref=e435]: آية بن سالم
+                - generic [ref=e436]: · 16 نوفمبر 2026
+            - link "03 يوسف بن سالم · 15 نوفمبر 2026" [ref=e440] [cursor=pointer]:
+              - /url: /cases/CDIS-003?fromStage=3
+              - generic [ref=e441]: "03"
+              - generic [ref=e442]:
+                - strong [ref=e443]: يوسف بن سالم
+                - generic [ref=e444]: · 15 نوفمبر 2026
+    - contentinfo [ref=e143]:
+      - generic [ref=e144]: نموذج تجريبي — Social Tech Challenge
+      - generic [ref=e145]:
+        - text: محفوظ في قاعدة مسار المحلية
+        - generic [ref=e147]: ·
+        - generic [ref=e148]: بيانات اصطناعية فقط

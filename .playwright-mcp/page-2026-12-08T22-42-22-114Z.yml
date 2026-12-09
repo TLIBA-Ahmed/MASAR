@@ -1,0 +1,24 @@
+- generic [ref=e7]:
+  - banner [ref=e8]:
+    - link "مسار · MASAR" [ref=e9] [cursor=pointer]:
+      - /url: /
+    - img "République tunisienne — Ministère des Affaires sociales" [ref=e12]
+    - generic "العربية | Français" [ref=e13]:
+      - button "العربية" [ref=e14] [cursor=pointer]
+      - button "Français" [active] [ref=e16] [cursor=pointer]
+  - main [ref=e17]:
+    - generic [ref=e18]:
+      - heading "Connexion" [level=1] [ref=e19]
+      - paragraph [ref=e20]: Accédez à votre espace de travail.
+      - generic [ref=e21]:
+        - generic [ref=e22]:
+          - text: Nom complet
+          - emphasis [ref=e23]: "*"
+        - textbox "Nom complet *" [ref=e24]
+      - generic [ref=e25]:
+        - generic [ref=e26]: Mot de passe *
+        - generic [ref=e27]:
+          - textbox "Mot de passe" [ref=e28]
+          - button "Afficher le mot de passe" [ref=e29] [cursor=pointer]
+      - button "Se connecter" [disabled] [ref=e33]
+  - contentinfo [ref=e34]: Données synthétiques de démonstration uniquement

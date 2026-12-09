@@ -1,0 +1,27 @@
+- generic [ref=e8]:
+  - complementary "مسار، نحو مستقبل أفضل" [ref=e66]:
+    - link "MASAR · مسار" [ref=e10] [cursor=pointer]:
+      - /url: /
+    - generic [ref=e19]:
+      - heading "مسار، نحو مستقبل أفضل" [level=2] [ref=e67]
+      - paragraph [ref=e21]: منصة لمتابعة مسار الأطفال ومرافقتهم
+    - img "الجمهورية التونسية — وزارة الشؤون الاجتماعية" [ref=e68]
+  - generic [ref=e26]:
+    - banner [ref=e27]:
+      - generic "العربية | Français" [ref=e28]:
+        - button "العربية" [active] [ref=e29] [cursor=pointer]
+        - button "Français" [ref=e31] [cursor=pointer]
+    - main [ref=e32]:
+      - generic [ref=e33]:
+        - heading "تسجيل الدخول" [level=1] [ref=e69]
+        - paragraph [ref=e40]: ادخل إلى مساحة عملك.
+        - generic [ref=e41]:
+          - generic [ref=e42]: الاسم الكامل *
+          - textbox "الاسم الكامل" [ref=e70]
+        - generic [ref=e48]:
+          - generic [ref=e49]: كلمة المرور *
+          - generic [ref=e50]:
+            - textbox "كلمة المرور" [ref=e71]
+            - button "إظهار كلمة المرور" [ref=e72] [cursor=pointer]
+        - button "دخول" [disabled] [ref=e73]
+    - contentinfo [ref=e57]: بيانات اصطناعية للتجربة فقط

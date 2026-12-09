@@ -1,0 +1,51 @@
+- generic [ref=e35]:
+  - banner [ref=e36]:
+    - generic [ref=e37]:
+      - generic [ref=e38]:
+        - link "مسار — الصفحة الرئيسية" [ref=e39] [cursor=pointer]:
+          - /url: /child-journey
+          - generic [ref=e40]:
+            - strong [ref=e41]: مسار
+            - text: MASAR
+        - img "الجمهورية التونسية — وزارة الشؤون الاجتماعية" [ref=e43]
+      - generic [ref=e149]:
+        - strong [ref=e150]: مركز الدفاع والإدماج الاجتماعي بسليانة
+        - generic [ref=e151]: سليانة
+    - search [ref=e153]:
+      - searchbox "البحث الشامل في مسار" [ref=e157]
+      - generic [ref=e158]: Ctrl K
+      - button "الأطفال" [ref=e159] [cursor=pointer]
+    - generic [ref=e53]:
+      - generic "العربية | Français" [ref=e54]:
+        - button "العربية" [ref=e55] [cursor=pointer]
+        - button "Français" [ref=e57] [cursor=pointer]
+      - button "الإشعارات" [ref=e59] [cursor=pointer]
+      - link "المنتدى" [ref=e63] [cursor=pointer]:
+        - /url: /network
+      - button "القائمة المهنية" [ref=e67] [cursor=pointer]:
+        - generic [aria-hidden] [ref=e68]: خا
+  - generic [ref=e71]:
+    - generic [ref=e230]:
+      - navigation "مسار التنقل" [ref=e231]:
+        - list [ref=e232]:
+          - listitem [ref=e233]:
+            - link "المسار" [ref=e234] [cursor=pointer]:
+              - /url: /child-journey
+          - listitem [ref=e235]:
+            - text: /
+            - link "المرحلة 3 · التأهيل والمرافقة" [ref=e458] [cursor=pointer]:
+              - /url: /child-journey/stages/3
+          - listitem [ref=e459]:
+            - text: /
+            - generic [ref=e460]: ملف الطفل
+      - generic "الطفل في هذا الملف" [ref=e461]:
+        - strong [ref=e462]: آدم بن سالم
+    - main [ref=e72]:
+      - button "رجوع" [ref=e237] [cursor=pointer]
+      - status [ref=e464]: التحقق من صلاحية فتح الملف…
+    - contentinfo [ref=e143]:
+      - generic [ref=e144]: نموذج تجريبي — Social Tech Challenge
+      - generic [ref=e145]:
+        - text: محفوظ في قاعدة مسار المحلية
+        - generic [ref=e147]: ·
+        - generic [ref=e148]: بيانات اصطناعية فقط

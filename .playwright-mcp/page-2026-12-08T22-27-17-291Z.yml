@@ -1,0 +1,27 @@
+- generic [ref=e8]:
+  - complementary "MASAR, vers un avenir meilleur" [ref=e58]:
+    - link "MASAR · مسار" [ref=e10] [cursor=pointer]:
+      - /url: /
+    - generic [ref=e19]:
+      - heading "MASAR, vers un avenir meilleur" [level=2] [ref=e59]
+      - paragraph [ref=e21]: Une plateforme pour suivre et accompagner le parcours des enfants
+    - img "République tunisienne — Ministère des Affaires sociales" [ref=e60]
+  - generic [ref=e26]:
+    - banner [ref=e27]:
+      - generic "العربية | Français" [ref=e28]:
+        - button "العربية" [ref=e29] [cursor=pointer]
+        - button "Français" [active] [ref=e31] [cursor=pointer]
+    - main [ref=e32]:
+      - generic [ref=e33]:
+        - heading "Connexion" [level=1] [ref=e61]
+        - paragraph [ref=e40]: Accédez à votre espace de travail.
+        - generic [ref=e41]:
+          - generic [ref=e42]: Nom complet *
+          - textbox "Nom complet" [ref=e62]
+        - generic [ref=e48]:
+          - generic [ref=e49]: Mot de passe *
+          - generic [ref=e50]:
+            - textbox "Mot de passe" [ref=e63]
+            - button "Afficher le mot de passe" [ref=e64] [cursor=pointer]
+        - button "Se connecter" [disabled] [ref=e65]
+    - contentinfo [ref=e57]: Données synthétiques de démonstration uniquement

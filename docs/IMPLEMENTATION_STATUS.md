@@ -1,5 +1,9 @@
 # État de la migration Full Stack
 
+## Archivage des références et traces de vérification — 9 décembre 2026
+
+À la demande de pousser tous les fichiers restants, les 22 guides et formulaires de `document de referrence/document et formulaire/` et les traces locales de vérification `.playwright-mcp/` sont ajoutés au dépôt. Les documents de référence sont conservés sans modification ; les pages scannées inspectées sont des modèles vierges. Les traces concernent l’application locale et les données de démonstration. Cet ajout ne modifie aucun code applicatif ; les résultats de tests du dernier incrément restent ceux indiqués ci-dessous.
+
 ## Recherche nominative dans les deux barres — 9 décembre 2026
 
 Les professionnels peuvent saisir directement un prénom, un nom ou un code enfant dans la barre supérieure et dans celle de l’accueil. Le bouton de bascule « Enfants » n’est plus nécessaire : les enfants autorisés apparaissent dans une section dédiée à côté des suggestions de pages et de documents. La recherche utilise le POST `/journeys/assigned/search`, après 300 ms, avec les contrôles serveur existants des affectations, des groupes et du scope d’identité. Les rôles administratifs n’effectuent pas de recherche nominative.
