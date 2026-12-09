@@ -14,10 +14,12 @@ def generate(client,context='educational-resources'):
 def test_workspace_minimization_and_templates(client):
     login(client)
     data=client.get('/api/v1/workspace').json()
-    assert len(data['cases'])==7
+    case_ids={case['id'] for case in data['cases']}
+    assert {'CDIS-024',*(f'CDIS-{number}' for number in range(1001,1101))} <= case_ids
+    assert len(case_ids)==107 and all(case['centerId']=='siliana' for case in data['cases'])
     assert all(not child['father'] and not child['mother'] for child in data['children'])
     assert not any(s['formId']=='F12' for s in data['submissions'])
-    assert data['posts'] and [c['id'] for c in data['conversations']]==['conv-1']
+    assert data['posts'] and any(c['id']=='conv-1' for c in data['conversations'])
     assert data['backend']['templates']['CDIS-024']
     login(client,'p6');limited=client.get('/api/v1/workspace').json()
     assert not limited['backend']['templates']['CDIS-024']
@@ -58,7 +60,7 @@ def test_recommendation_context_eligibility_and_feedback_no_plan(client):
     with transaction(principal='admin') as c:before=one(c,'SELECT count(*) AS n FROM planned_interventions')['n'];versions=one(c,'SELECT count(*) AS n FROM roadmap_versions')['n']
     for status in ['ACCEPTED','MODIFIED','REJECTED','DEFERRED']:
         r=client.post('/api/v1/recommendations/'+recs[0]['id']+'/feedback',json={'status':status,'reason':'Revue professionnelle synthétique.'})
-        assert r.status_code==200 and not r.json()['official_plan_changed']
+        assert r.status_code==200 and not r.json()['official_plan_changed'],r.text
     with transaction(principal='admin') as c:
         assert one(c,'SELECT count(*) AS n FROM planned_interventions')['n']==before
         assert one(c,'SELECT count(*) AS n FROM roadmap_versions')['n']==versions

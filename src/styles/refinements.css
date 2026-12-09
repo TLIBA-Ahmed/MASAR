@@ -13,183 +13,183 @@
   overflow: hidden;
 }
 .nav-item {
-  font-size: 12px;
+  font-size: 15px;
 }
 .nav-group-title {
-  font-size: 11px;
+  font-size: 14px;
 }
 .sidebar-note {
-  font-size: 9px;
-}
-.center-switch strong {
-  font-size: 11px;
-}
-.center-switch small {
-  font-size: 10px;
-}
-.profile strong {
-  font-size: 12px;
-}
-.profile small {
-  font-size: 10px;
-}
-.breadcrumb {
-  font-size: 11px;
-}
-.kpi-top {
-  font-size: 12px;
-}
-.kpi-caption {
-  font-size: 10px;
-}
-.section-heading p {
-  font-size: 12px;
-}
-.stage-summary h3 {
-  font-size: 12px;
-}
-.stage-summary-top small {
-  font-size: 10px;
-}
-.chart-legend {
-  font-size: 11px;
-}
-.agenda-item h3 {
-  font-size: 12px;
-}
-.agenda-item p {
-  font-size: 10px;
-}
-.person-cell strong {
-  font-size: 12px;
-}
-.person-cell small {
-  font-size: 9px;
-}
-.data-table td {
-  font-size: 11px;
-}
-.data-table th {
-  font-size: 10px;
-}
-.stage-label {
-  font-size: 11px;
-}
-.intelligence-link h3 {
-  font-size: 12px;
-}
-.intelligence-link p {
-  font-size: 10px;
-}
-.dashboard-footnote {
-  font-size: 9px;
-}
-.badge {
-  font-size: 11px;
-}
-.info-box {
-  font-size: 12px;
-}
-.button {
   font-size: 13px;
 }
+.center-switch strong {
+  font-size: 14px;
+}
+.center-switch small {
+  font-size: 13px;
+}
+.profile strong {
+  font-size: 15px;
+}
+.profile small {
+  font-size: 13px;
+}
+.breadcrumb {
+  font-size: 14px;
+}
+.kpi-top {
+  font-size: 15px;
+}
+.kpi-caption {
+  font-size: 13px;
+}
+.section-heading p {
+  font-size: 15px;
+}
+.stage-summary h3 {
+  font-size: 15px;
+}
+.stage-summary-top small {
+  font-size: 13px;
+}
+.chart-legend {
+  font-size: 14px;
+}
+.agenda-item h3 {
+  font-size: 15px;
+}
+.agenda-item p {
+  font-size: 13px;
+}
+.person-cell strong {
+  font-size: 15px;
+}
+.person-cell small {
+  font-size: 13px;
+}
+.data-table td {
+  font-size: 14px;
+}
+.data-table th {
+  font-size: 13px;
+}
+.stage-label {
+  font-size: 14px;
+}
+.intelligence-link h3 {
+  font-size: 15px;
+}
+.intelligence-link p {
+  font-size: 13px;
+}
+.dashboard-footnote {
+  font-size: 13px;
+}
+.badge {
+  font-size: 14px;
+}
+.info-box {
+  font-size: 15px;
+}
+.button {
+  font-size: 16px;
+}
 .field {
-  font-size: 12px;
+  font-size: 15px;
 }
 .shared-field-hint,
 .field-help {
-  font-size: 10px;
-}
-.login-content > p {
-  font-size: 14px;
-}
-.login-disclaimer {
-  font-size: 11px;
-}
-.login-submit {
-  font-size: 14px;
-}
-.login-content > .badge {
-  font-size: 11px;
-}
-.login-center {
-  font-size: 11px;
-}
-.art-heading p {
   font-size: 13px;
 }
+.login-content > p {
+  font-size: 16px;
+}
+.login-disclaimer {
+  font-size: 14px;
+}
+.login-submit {
+  font-size: 16px;
+}
+.login-content > .badge {
+  font-size: 14px;
+}
+.login-center {
+  font-size: 14px;
+}
+.art-heading p {
+  font-size: 16px;
+}
 .art-stage > div > strong {
-  font-size: 12px;
+  font-size: 15px;
 }
 .art-stage > div > small {
-  font-size: 10px;
+  font-size: 13px;
 }
 .art-bottom p {
-  font-size: 11px;
+  font-size: 14px;
 }
 .form-section-nav > button {
-  font-size: 12px;
+  font-size: 15px;
 }
 .case-tabs > button {
-  font-size: 12px;
+  font-size: 15px;
 }
 .substage-list label {
-  font-size: 12px;
+  font-size: 15px;
 }
 .substage-list select {
-  font-size: 10px;
+  font-size: 13px;
 }
 .substage-panel p {
-  font-size: 12px;
+  font-size: 15px;
 }
 .journey-stepper strong {
-  font-size: 11px;
+  font-size: 14px;
 }
 .journey-stepper small {
-  font-size: 9px;
+  font-size: 13px;
 }
 .case-person p,
 .case-meta {
-  font-size: 12px;
+  font-size: 15px;
 }
 .timeline-heading strong {
-  font-size: 13px;
+  font-size: 16px;
 }
 .timeline-event p {
-  font-size: 12px;
+  font-size: 15px;
 }
 .timeline-event > small {
-  font-size: 10px;
+  font-size: 13px;
 }
 .goal-item {
-  font-size: 12px;
+  font-size: 15px;
 }
 .goal-item small {
-  font-size: 10px;
+  font-size: 13px;
 }
 .team-person strong {
-  font-size: 12px;
+  font-size: 15px;
 }
 .team-person small {
-  font-size: 10px;
+  font-size: 13px;
 }
 .rec-reasons p {
-  font-size: 12px;
+  font-size: 15px;
 }
 .activity-card-content > p {
-  font-size: 12px;
+  font-size: 15px;
 }
 .rec-meta {
-  font-size: 11px;
+  font-size: 14px;
 }
 .confirmed-goals > span {
-  font-size: 12px;
+  font-size: 15px;
 }
 .document-card p {
-  font-size: 12px;
+  font-size: 15px;
 }
 .document-card-bottom {
-  font-size: 10px;
+  font-size: 13px;
 }
 .post-body {
   color: var(--text);
@@ -206,29 +206,29 @@
   overflow: hidden;
 }
 :root[lang='fr'] .nav-item {
-  font-size: 11px;
+  font-size: 14px;
 }
 :root[lang='fr'] .stage-summary h3 {
-  font-size: 10px;
+  font-size: 13px;
 }
 :root[lang='fr'] .journey-stepper strong {
-  font-size: 10px;
+  font-size: 13px;
 }
 @media (max-width: 1250px) {
   .stage-summary h3 {
-    font-size: 11px;
+    font-size: 14px;
   }
   .kpi-caption {
-    font-size: 9px;
+    font-size: 13px;
   }
   .nav-item {
-    font-size: 11px;
+    font-size: 14px;
   }
   .case-meta {
-    font-size: 10px;
+    font-size: 13px;
   }
   .substage-list label {
-    font-size: 11px;
+    font-size: 14px;
   }
 }
 @media (max-width: 760px) {
@@ -237,7 +237,7 @@
     min-width: 0;
   }
   .breadcrumb {
-    font-size: 9px;
+    font-size: 13px;
     max-width: 100%;
     gap: 6px;
   }
@@ -250,7 +250,7 @@
     gap: 3px;
   }
   .topbar-actions > .icon-button {
-    width: 27px;
+    width: 40px;
   }
   .sidebar:not(.mobile-open) {
     visibility: hidden;
@@ -259,61 +259,61 @@
     visibility: visible;
   }
   .kpi-top {
-    font-size: 11px;
+    font-size: 14px;
   }
   .kpi-caption {
-    font-size: 9px;
+    font-size: 13px;
   }
   .stage-summary h3 {
-    font-size: 11px;
+    font-size: 14px;
   }
   .section-heading p {
-    font-size: 11px;
+    font-size: 14px;
   }
   .section-heading h2 {
-    font-size: 15px;
+    font-size: 18px;
   }
   .heading-actions .button {
-    font-size: 12px;
+    font-size: 15px;
   }
   .person-cell strong {
-    font-size: 12px;
+    font-size: 15px;
   }
   .stage-label {
-    font-size: 10px;
+    font-size: 13px;
   }
   .data-table th,
   .data-table td {
-    font-size: 10px;
-  }
-  .overview-strip {
-    font-size: 10px;
-  }
-  .page-heading p {
-    font-size: 12px;
-  }
-  .login-content > p {
     font-size: 13px;
   }
+  .overview-strip {
+    font-size: 13px;
+  }
+  .page-heading p {
+    font-size: 15px;
+  }
+  .login-content > p {
+    font-size: 16px;
+  }
   .login-disclaimer {
-    font-size: 11px;
+    font-size: 14px;
   }
   .case-meta {
-    font-size: 10px;
+    font-size: 13px;
   }
   .case-person p {
-    font-size: 10px;
+    font-size: 13px;
   }
   .substage-list label {
-    font-size: 11px;
+    font-size: 14px;
   }
   .case-tabs > button {
-    font-size: 11px;
+    font-size: 14px;
   }
   .form-section-nav > button {
-    font-size: 11px;
+    font-size: 14px;
   }
   .smart-search-hero > p {
-    font-size: 12px;
+    font-size: 15px;
   }
 }

@@ -1,0 +1,55 @@
+{
+  "scope": "fictional_case_experiment",
+  "data_origin": "synthetic_rules",
+  "professional_validation": false,
+  "adapter_revision": "06841c2d94ddf3ac6af8d570f4bfbc21d2690c6109f08f27e760e8162258b718",
+  "base_revision": "dc7cdfe2ee4154fa7e30f5b51ca41bfa40174e68",
+  "upstream_checkpoint": "9a45d25eb2ab761841196625383fa1dff0e56c1e",
+  "code_revision": "0588f85f17efe63b02b759afce26e2a40e5fad52",
+  "data_sha256": "15a56391ca8a7c5e643fcfc4b96bfe52c2ef6fe4e90e5ad506f07d2152e54d0c",
+  "artifact_sha256": {
+    "adapter_model.safetensors": "93a33ec32110b89cf7dfe5db70f2326a337e6dd4c4e35a7b48bba72c75d92d5c",
+    "head.pt": "a7ccac9b336ca6f22ccf3891447c11ef8a86758c52b3a6894a74ec13dd01eeb4"
+  },
+  "training_steps_limit": 6,
+  "wall_seconds": 97.15,
+  "peak_process_tree_mib": 3639.6,
+  "training": {
+    "wall_seconds": 72.831209897995,
+    "records_seen": 6,
+    "requested_records": 48,
+    "truncated_records": 0,
+    "rejected_records": 0,
+    "optimizer_steps": 6,
+    "forward_tokens": 912,
+    "step_seconds": [
+      12.442,
+      12.576,
+      12.16,
+      11.096,
+      12.579,
+      11.978
+    ],
+    "optimizer_seconds": 0.9207899570465088,
+    "resume_seconds": [],
+    "resume_write_seconds": [],
+    "world_size": 1,
+    "backbone_save_seconds": 0.3,
+    "snapshots": [],
+    "grad_norm": [
+      {
+        "epoch": 0,
+        "steps": 6,
+        "mean": 24.097021166666664,
+        "max": 78.403549,
+        "clipped_steps": 4
+      }
+    ],
+    "weights": "lora",
+    "peak_device_bytes": 0,
+    "device": "cpu",
+    "dtype": "fp32",
+    "batch": 1,
+    "peak_rss_bytes": 3789029376
+  }
+}

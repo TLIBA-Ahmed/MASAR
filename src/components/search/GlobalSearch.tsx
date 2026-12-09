@@ -90,6 +90,11 @@ export function GlobalSearch() {
             }
             return;
           }
+          if (location.pathname === '/child-journey') {
+            setOpen(true);
+            focusFirstResult();
+            return;
+          }
           remember();
           setSearchDraft(query);
           navigate('/search');

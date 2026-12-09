@@ -4,7 +4,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from backend.db import transaction,one,rows
-from backend.privacy import ChildPrivacyService,PrivacyAccessLogFilter
+from backend.privacy import ChildPrivacyService,PrivacyAccessLogFilter,omit_privacy_marker
 from .conftest import login
 
 
@@ -27,6 +27,36 @@ def test_projection_and_permanent_codes():
         assert ChildPrivacyService(c).project(staff)==staff
         forged={'id':'p3','role':'educator','name':private['name']}
         assert ChildPrivacyService(c).project(forged)['name']!=private['name']
+        projected=ChildPrivacyService(c).project({'label':'Contact exemple@example.test à confirmer'})
+        assert projected=={'label':'Contact [•••] à confirmer'}
+        assert omit_privacy_marker(projected)=={'label':'Contact à confirmer'}
+
+
+def test_public_form_titles_survive_name_collision_without_exposing_case_text(client):
+    login(client,'p1')
+    name='Parcours '+uuid.uuid4().hex
+    original_source='Source Parcours fictive, contact exemple@example.test'
+    created=client.post('/api/v1/cases',json={
+        'name':{'ar':name,'fr':name},'birthDate':'2013-05-01','gender':'female',
+        'source':original_source,
+    })
+    assert created.status_code==200,created.text
+    workspace=client.get('/api/v1/workspace')
+    assert workspace.status_code==200,workspace.text
+    data=workspace.json()
+    f15=next(item['definition'] for item in data['backend']['formCatalogue'] if item['definition']['id']=='F15' and item['definition']['version']==1)
+    assert any(section['title']['fr']=='D. Parcours scolaire' for section in f15['sections'])
+    assert any(section['title']['fr']=='E. Parcours professionnel' for section in f15['sections'])
+    case=next(item for item in data['cases'] if item['id']==created.json()['id'])
+    assert 'Parcours' not in case['source']
+    assert 'exemple@example.test' not in case['source']
+    assert '[•••]' not in workspace.text
+    assert name not in workspace.text
+    journey=client.get(f"/api/v1/cases/{case['id']}/journey")
+    assert journey.status_code==200
+    assert journey.json()['checkpoints'][3]['title']['fr']=='Évaluation du parcours'
+    with transaction(principal='admin') as c:
+        assert one(c,"SELECT payload->>'source' AS source FROM cases WHERE id=:id",id=case['id'])['source']==original_source
 
 
 def test_identity_is_explicit_and_scoped(client):
@@ -44,6 +74,52 @@ def test_identity_is_explicit_and_scoped(client):
     assert identity.status_code==200,identity.text
     assert identity.json()['birth_date']
     assert client.get('/api/v1/cases/CDIS-033/identity').status_code==404
+
+
+@pytest.mark.parametrize('registrar',['p3','p2'])
+def test_professional_registrar_reads_only_own_live_case_identity(client,registrar):
+    login(client,registrar)
+    label='Synthetic registrar '+uuid.uuid4().hex
+    created=client.post('/api/v1/cases',json={
+        'name':{'ar':label,'fr':label},'birthDate':'2013-05-01','gender':'female',
+        'father':'Synthetic family field',
+    })
+    assert created.status_code==200,created.text
+    case_id=created.json()['id']
+    path='/api/v1/cases/'+case_id
+    assert client.get(path+'/access').status_code==200
+    assert client.get(path).status_code==200
+    assert client.get(path+'/journey').status_code==200
+    identity=client.get(path+'/identity')
+    assert identity.status_code==200,identity.text
+    assert identity.json()['personal_information']['name']['fr']==label
+    assert identity.json()['personal_information']['father']=='Synthetic family field'
+    workspace=client.get('/api/v1/workspace').json()
+    assert workspace['backend']['access'][case_id]['identity']=={'display':True,'read':True,'write':False}
+    assert label not in json.dumps(workspace)
+    assert client.get('/api/v1/cases/CDIS-024/identity').status_code==404
+
+    login(client,'p4')
+    assert client.get(path+'/identity').status_code==404
+    login(client,'p5')
+    assert client.get(path+'/access').status_code==404
+    assert client.get(path+'/identity').status_code==404
+
+    login(client,registrar)
+    with transaction(principal='admin') as c:
+        c.execute(text("""UPDATE assignment_scopes SET revoked_at=now()
+            WHERE scope_code='child.identity.read' AND case_assignment_id IN
+            (SELECT id FROM case_assignments WHERE case_id=:case AND employee_id=:actor)"""),
+            {'case':case_id,'actor':registrar})
+    assert client.get(path+'/access').status_code==200
+    assert client.get(path+'/identity').status_code==404
+    assert client.get(path+'/identity',params={'view':'display'}).status_code==404
+    assert client.get('/api/v1/workspace').json()['backend']['access'][case_id]['identity']['read'] is False
+    with transaction(principal='admin') as c:
+        c.execute(text("""UPDATE case_assignments SET assignment_status='REVOKED'
+            WHERE case_id=:case AND employee_id=:actor"""),{'case':case_id,'actor':registrar})
+    assert client.get(path+'/access').status_code==404
+    assert client.get(path+'/identity').status_code==404
 
 
 def test_new_child_codes_are_regional_stable_and_reused_by_successive_cases(client):
@@ -133,7 +209,9 @@ def test_exports_print_and_cached_case_urls_recheck_current_rights(client):
     with transaction(principal='admin') as c:c.execute(text("UPDATE group_assignments SET assignment_status='REVOKED' WHERE id='p3-group-a'"))
     try:
         assert client.post('/api/v1/exports/cases',json={'case_ids':['CDIS-024']}).status_code==404
-        assert client.get('/api/v1/exports/workspace').json()['cases']==[]
+        exported={case['id'] for case in client.get('/api/v1/exports/workspace').json()['cases']}
+        assert 'CDIS-024' not in exported
+        assert 'CDIS-1001' in exported
         assert client.get('/api/v1/cases/CDIS-024/forms/F02/access').status_code==404
         assert client.get('/api/v1/cases/CDIS-024/access').status_code==404
         assert client.get('/api/v1/cases/CDIS-024/journey/summaries').status_code==404

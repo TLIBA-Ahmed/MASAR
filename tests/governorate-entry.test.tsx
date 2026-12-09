@@ -132,36 +132,20 @@ describe('Entrée géographique et identité professionnelle', () => {
     ).toBe(true);
     expect(normalizeEntrySearch('أريانة')).toBe(normalizeEntrySearch('اريانة'));
   });
-  it('requiert le code de démo et conserve le login à cinq étapes', async () => {
+  it('présente une connexion minimale par nom et mot de passe', async () => {
     const signIn = vi.fn().mockResolvedValue(undefined);
-    useAppStore.setState({ signIn });
-    entry();
-    fireEvent.click(list().getByRole('button', { name: 'Siliana' }));
-    const next = screen.getByRole('button', {
-      name: 'Continuer vers la connexion',
-    }) as HTMLButtonElement;
-    await waitFor(() => expect(next.disabled).toBe(false));
-    fireEvent.click(next);
-    await screen.findByText('Gouvernorat sélectionné');
-    expect(document.querySelectorAll('.login-art .art-stage').length).toBe(5);
-    expect(screen.getByRole('link', { name: 'Changer de gouvernorat' })).toBeTruthy();
-    expect(screen.queryByRole('searchbox')).toBeNull();
-    await waitFor(() => expect(screen.getAllByRole('option').length).toBe(2));
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'p3' } });
-    const submit = screen.getByRole('button', { name: 'Se connecter à mon compte de démo' });
+    useAppStore.setState({ signIn, simpleDemoLogin: true });
+    render(<ToastProvider><MemoryRouter initialEntries={['/login']}><Routes>
+      <Route path="/login" element={<Login />} />
+    </Routes></MemoryRouter></ToastProvider>);
+    expect(screen.queryByText('Gouvernorat sélectionné')).toBeNull();
+    expect(document.querySelector('.login-art')).toBeNull();
+    const submit = screen.getByRole('button', { name: 'Se connecter' });
     expect((submit as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText('Saisissez 1234 pour vous connecter.')).toBeTruthy();
-    fireEvent.change(screen.getByLabelText(/Code d’accès de démo/), {
-      target: { value: '1234' },
-    });
+    fireEvent.change(screen.getByLabelText(/Nom complet/), { target: { value: 'Khaled Jebali' } });
+    fireEvent.change(screen.getByLabelText(/Mot de passe/), { target: { value: '1234' } });
     fireEvent.click(submit);
-    await waitFor(() =>
-      expect(signIn).toHaveBeenCalledWith(
-        'p3',
-        { governorateId: 'TN-34', centreId: 'siliana' },
-        '1234',
-      ),
-    );
+    await waitFor(() => expect(signIn).toHaveBeenCalledWith('Khaled Jebali', null, '1234'));
   });
   it('n’accepte aucune destination externe et borne la durée du contexte temporaire', () => {
     for (const value of [
@@ -199,7 +183,7 @@ describe('Entrée géographique et identité professionnelle', () => {
   });
   it('un registre indisponible garde la continuation bloquée et propose de réessayer', async () => {
     const retry = vi.fn().mockResolvedValue(undefined);
-    useAppStore.setState({ identityMode: 'unavailable', retry });
+    useAppStore.setState({ identityMode: 'unavailable', storage: 'error', retry });
     request.mockRejectedValue(new Error('unavailable'));
     entry();
     fireEvent.click(list().getByRole('button', { name: 'Siliana' }));
@@ -210,6 +194,52 @@ describe('Entrée géographique et identité professionnelle', () => {
     ).toBe(true);
     expect(screen.getByRole('button', { name: 'Réessayer' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
+    expect(retry).toHaveBeenCalledOnce();
+  });
+  it('rétablit la continuation quand les services reviennent pendant que Siliana reste sélectionnée', async () => {
+    const retry = vi.fn(async () => {
+      useAppStore.setState({ identityMode: 'demo', storage: 'saved' });
+    });
+    useAppStore.setState({ identityMode: 'unavailable', storage: 'error', retry });
+    request.mockRejectedValue(new Error('unavailable'));
+    saveWorkplace({ governorateId: 'TN-34', centreId: '' });
+    vi.useFakeTimers();
+    try {
+      entry();
+      await act(async () => {});
+      expect(screen.getByRole('alert')).toBeTruthy();
+      const next = screen.getByRole('button', {
+        name: 'Continuer vers la connexion',
+      }) as HTMLButtonElement;
+      expect(next.disabled).toBe(true);
+      request.mockImplementation(async (path) => (path === '/entry/governorates' ? governorates : [centre]));
+
+      await act(async () => vi.advanceTimersByTimeAsync(10000));
+
+      expect(next.disabled).toBe(false);
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(readWorkplace()?.governorateId).toBe('TN-34');
+      expect(retry).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('propose une relance quand seul le démarrage de l’identité professionnelle a échoué', async () => {
+    const retry = vi.fn(async () => {
+      useAppStore.setState({ identityMode: 'demo', storage: 'saved' });
+    });
+    useAppStore.setState({ identityMode: 'unavailable', storage: 'error', retry });
+    saveWorkplace({ governorateId: 'TN-34', centreId: '' });
+    entry();
+    await screen.findByText('CDIS de Siliana');
+    const next = screen.getByRole('button', {
+      name: 'Continuer vers la connexion',
+    }) as HTMLButtonElement;
+    expect(next.disabled).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }));
+
+    expect(next.disabled).toBe(false);
     expect(retry).toHaveBeenCalledOnce();
   });
   it('garde la route pendant une identification en cours sans monter le contenu privé', async () => {

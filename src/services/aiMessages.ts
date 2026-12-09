@@ -18,6 +18,13 @@ const messages:Record<string,Bi>={
  DEMO_CATALOGUE_NOT_MINISTRY_APPROVAL:{ar:'الموارد اصطناعية وليست اعتماداً رسمياً من الوزارة.',fr:'Ressources synthétiques, sans approbation officielle du ministère.'},
  SYSTEM_ONE_RESOURCE_SCORES_UNCALIBRATED:{ar:'درجات ملاءمة الموارد تجريبية وتحتاج إلى مراجعة مهنية.',fr:'Les scores de pertinence des ressources sont expérimentaux et doivent être revus.'},
  LOCAL_EXTRACTIVE_SELECTION:{ar:'يختار النموذج مقتطفاً حرفياً من المصادر المسموح بها. راجع المصدر الكامل.',fr:'Le modèle sélectionne un extrait exact d’une source autorisée. Consultez la source complète.'},
+ KEV_PILOT_UNAVAILABLE:{ar:'نموذج KEV التجريبي غير متاح لهذه اللغة.',fr:'Le pilote KEV est indisponible pour cette langue.'},
+ ACTIVITY_CATALOGUE_RANKING:{ar:'الترتيب حسب توافق أنشطة المكتبة مع الأهداف المؤكدة.',fr:'Classement des activités du catalogue selon les objectifs confirmés.'},
+ KEV_EXPERIMENTAL_RANKING:{ar:'ترتيب تجريبي حسب ملاءمة النشاط للمجموعة المؤهلة.',fr:'Classement expérimental des activités admissibles.'},
+ KEV_ABSTAINED:{ar:'المعلومات غير كافية لترتيب الأنشطة.',fr:'Le modèle s’abstient faute d’éléments suffisants.'},
+ KEV_CANDIDATE_LIMIT:{ar:'حدّد معايير إضافية لتقليل عدد الأنشطة المؤهلة.',fr:'Affinez les critères pour réduire le nombre d’activités admissibles.'},
+ ACTIVITY_PROPOSAL_STAGE_REQUIRED:{ar:'تتوفر هذه المقترحات خلال التأهيل النشط.',fr:'Ces propositions sont disponibles pendant la réhabilitation active.'},
+ ACTIVITY_DRAFT_QUEUE_FULL:{ar:'قائمة انتظار إعداد البطاقات ممتلئة. حاول لاحقاً.',fr:'La file de préparation des fiches est pleine. Réessayez plus tard.'},
  SMALL_LOCAL_MODEL_REVIEW_SOURCES:{ar:'راجع المصادر: الصياغة بمساعدة نموذج محلي صغير.',fr:'Vérifiez les sources : rédaction assistée par un petit modèle local.'},
 };
 export const aiMessage=(code:string,lang:'ar'|'fr')=>messages[code]?.[lang]??(lang==='ar'?'تحقق من الشروط والمصادر قبل المتابعة.':'Vérifiez les conditions et les sources avant de poursuivre.');

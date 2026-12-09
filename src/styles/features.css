@@ -923,6 +923,12 @@
   max-width: 165px;
   margin-top: 6px;
 }
+.messaging-workspace > aside .conversation-privacy {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--teal-dark);
+}
 .conversation {
   display: flex;
   flex-direction: column;

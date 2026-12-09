@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, CalendarDays, CalendarX2 } from 'lucide-react';
-import { RecommendationLink } from '../../components/recommendations/RecommendationLink';
 import { Badge, Field, Panel } from '../../components/ui';
 import { useWorkspace } from '../../hooks/useWorkspace';
 import { useLocale } from '../../i18n';
@@ -58,9 +57,6 @@ export function CaseAttendancePanel({
               >
                 <CalendarDays size={16} aria-hidden="true" /> {l('جدول الحصص', 'Calendrier des séances')}
               </Link>
-              <RecommendationLink contexts={['workshops', 'support-activities']} caseId={caseId}>
-                {l('برمجة نشاط', 'Programmer une activité')}
-              </RecommendationLink>
             </>
           )}
         </div>

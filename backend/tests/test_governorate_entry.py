@@ -19,6 +19,52 @@ def test_public_catalogue_has_24_bilingual_iso_governorates_without_employee_dir
     assert client.get('/api/v1/entry/governorates/TN-11/centres').json()==[]
     assert client.get('/api/v1/entry/governorates/TN-99/centres').status_code==404
 
+
+def test_local_named_login_requires_the_demo_mode_and_preserves_roles(monkeypatch):
+    from dataclasses import replace
+    from fastapi.testclient import TestClient
+    from backend import identity
+    from backend.api import app as api
+
+    path='/api/v1/auth/demo/name-login'
+    with TestClient(api.app,base_url='http://localhost',client=('127.0.0.1',50000)) as client:
+        def bootstrap():
+            entry=client.get('/api/v1/bootstrap').json()
+            client.headers['X-Masar-CSRF']=entry['csrf_token']
+            assert not entry['professionals']
+            return entry
+
+        assert not bootstrap()['simple_demo_login']
+        assert client.post(path,json={'name':'admin','password':'admin'}).status_code==403
+        config=replace(settings,simple_demo_login=True)
+        monkeypatch.setattr(api,'settings',config)
+        monkeypatch.setattr(identity,'settings',config)
+        assert bootstrap()['simple_demo_login']
+        assert client.post(path,json={'name':'admin','password':'1234'}).status_code==401
+        assert client.post(path,json={'name':'Khaled Jebali','password':'admin'}).status_code==401
+        assert client.post('/api/v1/auth/demo/login',json={'employee_id':'demo-national-admin','access_code':'1234'}).status_code==403
+        assert client.get('/api/v1/auth/demo/professionals?governorate_id=TN-34&centre_id=siliana').status_code==403
+        for name,password,employee,role in (
+            ('  Khaléd   Jebali ', '1234','p3','educator'),
+            ('خالد الجبالي','1234','p3','educator'),
+            ('admin','admin','demo-national-admin','national_admin'),
+        ):
+            response=client.post(path,json={'name':name,'password':password})
+            assert response.status_code==200,response.text
+            client.headers['X-Masar-CSRF']=response.json()['csrf_token']
+            employee_view=client.get('/api/v1/me').json()
+            assert employee_view['employeeId']==employee and role in employee_view['roles']
+            assert employee_view['selectedCentreId']=='siliana'
+            assert client.post(path,json={'name':name,'password':password}).status_code==409
+            client.headers['X-Masar-CSRF']=client.post('/api/v1/auth/logout').json()['csrf_token']
+        assert client.post(path,headers={'Host':'demo.example.test'},
+                           json={'name':'admin','password':'admin'}).status_code==403
+        off=replace(config,identity_mode='ehouwiya')
+        monkeypatch.setattr(api,'settings',off)
+        monkeypatch.setattr(identity,'settings',off)
+        assert not bootstrap()['simple_demo_login']
+        assert client.post(path,json={'name':'admin','password':'admin'}).status_code==403
+
 def test_demo_profiles_are_minimal_and_filtered_by_actual_centre_and_governorate(client):
     first=client.get('/api/v1/auth/demo/professionals?governorate_id=TN-34&centre_id=siliana').json()
     assert {p['id'] for p in first}=={'p1','p2','p3','p4','p6','demo-national-admin','demo-regional-admin'}
@@ -48,7 +94,8 @@ def test_verified_demo_identity_keeps_existing_rbac_abac_and_case_scope(client):
     assert me['selectedCentreId']=='siliana' and me['centreIds']==['siliana']
     assert me['centres'][0]['governorateId']=='TN-34'
     workspace=client.get('/api/v1/workspace').json()
-    assert len(workspace['cases'])==7
+    assert len(workspace['cases'])==107
+    assert {case['centerId'] for case in workspace['cases']}=={'siliana'}
     assert client.get('/api/v1/cases/CDIS-024/access').status_code==200
     with transaction(principal='admin') as c:
         other=one(c,"SELECT id FROM cases WHERE centre_id='gabes' LIMIT 1")['id']
@@ -156,7 +203,9 @@ def test_shared_demo_code_opens_sessions_and_explicit_logout_is_required(client)
     assert denied.status_code==409 and denied.json()['detail']['code']=='ACTIVE_SESSION'
     assert client.get('/api/v1/me').json()['sessionId']==current['sessionId']
     for endpoint in ('/api/v1/workspace','/api/v1/exports/workspace'):
-        profiles={person['id']:person for person in client.get(endpoint).json()['professionals']}
+        response=client.get(endpoint)
+        assert response.status_code==200,response.text
+        profiles={person['id']:person for person in response.json()['professionals']}
         assert 'email' in profiles['p3']
         assert set(profiles['p2'])=={'id','name','role','centerId'}
     login(client,'p2')

@@ -11,7 +11,7 @@ import {
 import { useWorkspace } from '../../hooks/useWorkspace';
 import { useLocale } from '../../i18n';
 import { stages } from '../../config/workflow';
-import { api } from '../../services/api';
+import { api, csrfHeader } from '../../services/api';
 import { normalize } from '../../services/search';
 import { CaseTable } from '../../components/tables/CaseTable';
 import { DraftNavigationGuard } from '../../hooks/useUnsavedChanges';
@@ -37,6 +37,8 @@ const empty = {
   source: '',
   familyId: '',
 };
+const maxRegistrationDocumentBytes = 8 * 1024 * 1024;
+type RegisteredCase = { id: string; child_code: string; child_code_pending: boolean };
 export function NewCaseModal({
   open,
   onClose,
@@ -44,22 +46,28 @@ export function NewCaseModal({
   open: boolean;
   onClose: () => void;
 }) {
-  const { l, b, t } = useLocale();
+  const { l, b, t, lang } = useLocale();
   const { data, refresh, session } = useWorkspace();
   const run = useAction();
   const toast = useToast();
   const navigate = useNavigate();
   const [step, setStep] = useState(0);
   const [draft, setDraft] = useState(empty);
+  const [attachment, setAttachment] = useState<File | null>(null);
+  const [attachmentError, setAttachmentError] = useState(false);
   const [busy, setBusy] = useState(false);
-  const dirty = Object.values(draft).some(Boolean);
+  const dirty = !!attachment || Object.values(draft).some(Boolean);
   const canLeave = useRef(false);
+  const attachmentInput = useRef<HTMLInputElement>(null);
   const canCreate = session?.capabilities?.includes('cases.create');
+  const canAttach = session?.capabilities?.includes('assessment.write');
   const centre = data.centers.find((item) => item.id === session?.centerId);
   const close = () => {
     if (busy) return;
     if (dirty && !window.confirm(l('هل تريد التخلي عن مسودة التسجيل؟', 'Abandonner le brouillon d’enregistrement ?'))) return;
     setDraft(empty);
+    setAttachment(null);
+    setAttachmentError(false);
     setStep(0);
     onClose();
   };
@@ -70,30 +78,40 @@ export function NewCaseModal({
     });
   };
   const submit = async () => {
-    if (busy || !canCreate) return;
+    if (busy || !canCreate || attachmentError || (attachment && !canAttach)) return;
     setBusy(true);
     try {
+      const registration = {
+        name: { ar: draft.ar, fr: draft.fr || draft.ar },
+        birthDate: draft.birthDate,
+        gender: draft.gender || null,
+        address: draft.address,
+        father: draft.father,
+        mother: draft.mother,
+        source: draft.source,
+        ...(draft.familyId ? { familyId: draft.familyId } : {}),
+      };
       const result = await run(
-        () =>
-          api<{ id: string; child_code: string; child_code_pending: boolean }>('/cases', {
-            name: { ar: draft.ar, fr: draft.fr || draft.ar },
-            birthDate: draft.birthDate,
-            gender: draft.gender || null,
-            address: draft.address,
-            father: draft.father,
-            mother: draft.mother,
-            source: draft.source,
-            ...(draft.familyId ? { familyId: draft.familyId } : {}),
-          }),
+        () => {
+          if (!attachment) return api<RegisteredCase>('/cases', registration);
+          const body = new FormData();
+          body.append('registration', JSON.stringify(registration));
+          body.append('file', attachment);
+          body.append('language', lang);
+          return api<RegisteredCase>('/cases/with-document', undefined, {
+            method: 'POST', body, headers: { 'X-Masar-CSRF': csrfHeader() },
+          });
+        },
         l('تم فتح الملف الرقمي بنجاح.', 'Le dossier central a été créé.'),
       );
       if (result) {
         canLeave.current = true;
         if (result.child_code_pending) toast(l('تخصيص الرمز الدائم في الانتظار.', 'Attribution du code permanent en attente.'));
         onClose();
+        const casePath = `/cases/${encodeURIComponent(result.id)}`;
         const destination = session?.capabilities?.includes('platform.admin.read')
           ? `/administration/cases/${encodeURIComponent(result.child_code)}`
-          : `/cases/${encodeURIComponent(result.id)}`;
+          : attachment ? `${casePath}/stages/1#stage-documents` : casePath;
         void navigate(destination);
         void refresh();
       }
@@ -128,6 +146,7 @@ export function NewCaseModal({
           <form
             onSubmit={(e) => {
               e.preventDefault();
+              if (attachmentError) return;
               if (step < 2) setStep((v) => v + 1);
               else submit();
             }}
@@ -171,6 +190,37 @@ export function NewCaseModal({
                       <option value="female">{l('أنثى', 'Féminin')}</option>
                     </select>
                   </Field>
+                  {canAttach && <div className="full-span">
+                    <Field label={l('وثيقة مرفقة (اختياري)', 'Document joint (facultatif)')}>
+                      <input
+                        ref={attachmentInput}
+                        type="file"
+                        accept=".pdf,.txt,application/pdf,text/plain"
+                        aria-describedby="registration-attachment-help"
+                        onChange={(event) => {
+                          const file = event.currentTarget.files?.[0] ?? null;
+                          const invalid = !!file && (!/\.(pdf|txt)$/i.test(file.name)
+                            || file.size === 0 || file.size > maxRegistrationDocumentBytes);
+                          setAttachmentError(invalid);
+                          setAttachment(invalid ? null : file);
+                        }}
+                      />
+                    </Field>
+                    <small id="registration-attachment-help">
+                      {l('ملف اصطناعي PDF أو نص UTF-8، حتى 8 ميغابايت.', 'Fichier fictif PDF ou texte UTF-8, 8 Mo maximum.')}
+                    </small>
+                    {(attachment || attachmentError) && (
+                      <div>
+                        {attachment && <bdi>{attachment.name}</bdi>}{' '}
+                        <Button type="button" variant="ghost" onClick={() => {
+                          setAttachment(null);
+                          setAttachmentError(false);
+                          if (attachmentInput.current) attachmentInput.current.value = '';
+                        }}>{l('إزالة الوثيقة', 'Retirer le document')}</Button>
+                      </div>
+                    )}
+                    {attachmentError && <p role="alert">{l('اختر ملف PDF أو نصاً صالحاً لا يتجاوز 8 ميغابايت.', 'Sélectionnez un PDF ou un texte valide de 8 Mo maximum.')}</p>}
+                  </div>}
                   <div className="full-span">
                     <Info>
                       {l(
@@ -250,6 +300,7 @@ export function NewCaseModal({
                     <Badge tone="green">
                       {l('المرحلة 1 — التسجيل', 'Étape 1 — Enregistrement')}
                     </Badge>
+                    {attachment && <p>{l('وثيقة مرفقة', 'Document joint')} · <bdi>{attachment.name}</bdi></p>}
                   </div>
                   <Info tone="green">
                     {l(
@@ -274,7 +325,7 @@ export function NewCaseModal({
                   {l('الخطوة السابقة', 'Étape précédente')}
                 </Button>
               )}
-              <Button type="submit" disabled={busy}>
+              <Button type="submit" disabled={busy || attachmentError}>
                 {busy
                   ? t('loading')
                   : step === 2

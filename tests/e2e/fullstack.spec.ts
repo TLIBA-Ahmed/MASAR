@@ -91,9 +91,9 @@ test('Assigned Children, dossier et confidentialité des profils', async ({ page
     .getByRole('link', { name: 'Ouvrir le dossier' })
     .click();
   await expect(page.locator('.case-journey-roadmap')).toBeVisible();
-  await expect(page.locator('.journey-map-checkpoint > button')).toHaveCount(5);
+  await expect(page.locator('.case-journey-roadmap .stage-roadmap a')).toHaveCount(5);
   const data = await page.evaluate(async () => await (await fetch('/api/v1/workspace')).json());
-  expect(data.cases).toHaveLength(7);
+  expect(data.cases.length).toBeGreaterThanOrEqual(7);
   expect(data.submissions.some((s: { formId: string }) => s.formId === 'F12')).toBe(false);
   await reenterDemo(page, 'p6', '/recommendations?context=workshops&case=CDIS-024');
   await expect(page.getByText('Aucun contexte disponible pour cette affectation')).toBeVisible();
@@ -180,6 +180,43 @@ test('la messagerie présente les collègues et leurs réponses dans la conversa
   await expect(arabicParticipants).toContainText('أخصائي اجتماعي');
   await expect(messages.filter({ hasText: 'cartes d’émotions' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+test('les conversations privées du Forum s’ouvrent séparément et isolent les brouillons', async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  await login(page);
+  await page.getByRole('banner').getByRole('link', { name: 'Forum', exact: true }).click();
+  await page.getByRole('button', { name: 'Messagerie', exact: true }).click();
+  const sidebar = page.locator('.messaging-workspace > aside');
+  const thread = page.locator('.conversation');
+  const input = thread.getByRole('textbox', { name: 'Message' });
+  const examples = [
+    ['Nadia Ben Amor', 'consigne courte'],
+    ['Amina Ayari', 'disponible à 14 h'],
+    ['Sana Hammami', 'réservée pour l’équipe'],
+  ];
+  for (const [partner, reply] of examples) {
+    const button = sidebar.getByRole('button', { name: new RegExp(partner) });
+    await expect(button).toContainText('Conversation privée');
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+    await expect(thread.getByRole('heading', { name: partner })).toBeVisible();
+    await expect(thread.getByRole('listitem')).toHaveCount(2);
+    await expect(thread.locator('.message').filter({ hasText: reply })).toContainText(partner);
+    await expect(input).toHaveValue('');
+    if (partner === 'Nadia Ben Amor') await input.fill('Brouillon local pour Nadia.');
+  }
+  await sidebar.getByRole('button', { name: /Nadia Ben Amor/ }).click();
+  await expect(input).toHaveValue('Brouillon local pour Nadia.');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'العربية', exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await sidebar.getByRole('button', { name: /أمينة العياري/ }).click();
+  await expect(thread.getByRole('heading', { name: 'أمينة العياري' })).toBeVisible();
+  await expect(thread.locator('header')).toContainText('محادثة خاصة');
+  await expect(thread.getByRole('textbox', { name: 'الرسالة' })).toHaveValue('');
 });
 test('Recherche instantanée API, autorisations et bascule RTL/LTR', async ({ page }) => {
   await login(page);
@@ -287,11 +324,11 @@ test('Recommandation CPU locale et avis humain sans planification automatique', 
     const data = await (await fetch('/api/v1/workspace')).json();
     return data.cases.find((c: { id: string }) => c.id === 'CDIS-024').roadmapVersion;
   });
-  await page.getByRole('button', { name: 'Générer les recommandations', exact: true }).click();
-  await expect(page.locator('.proposal-card').first()).toBeVisible({ timeout: 125000 });
+  await page.getByRole('textbox', { name: 'Votre intention' }).fill('Préparer une activité adaptée aux objectifs confirmés.');
+  await page.getByRole('button', { name: 'Créer le document de recommandation', exact: true }).click();
+  await expect(page.locator('.recommendation-document')).toBeVisible({ timeout: 125000 });
   await page
-    .locator('.proposal-card')
-    .first()
+    .locator('.recommendation-document-actions')
     .getByRole('button', { name: 'Accepter', exact: true })
     .click();
   await page
@@ -306,7 +343,7 @@ test('Recommandation CPU locale et avis humain sans planification automatique', 
   });
   expect(after).toBe(before);
   await reenterDemo(page, 'p6', '/recommendations');
-  await expect(page.locator('.proposal-card')).toHaveCount(0);
+  await expect(page.locator('.recommendation-document')).toHaveCount(0);
 });
 test('Browser : calcul relationnel autorisé et réponse locale sourcée', async ({ page }) => {
   test.setTimeout(150000);

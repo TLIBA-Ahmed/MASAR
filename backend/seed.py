@@ -26,6 +26,68 @@ def preserve_families(c,data):
         if one(c,'SELECT id FROM families WHERE id=:id',id=family_id):insert(c,'case_family_links',{'case_id':case['id'],'family_id':family_id,'confirmed_by':'p1'})
 
 
+def seed_siliana_expansion(c, data, bundle):
+    """Add the 100 bundled demo cases without changing existing case records."""
+    extra = [case for case in data['cases'] if case['id'].startswith('CDIS-1') and len(case['id']) == 9]
+    if len(extra) != 100 or any(case['centerId'] != 'siliana' for case in extra):
+        raise ValueError('Expected exactly 100 synthetic Siliana cases')
+    children = {child['id']: child for child in data['children']}
+    titles = {form['id']: form['title'] for form in bundle['forms']}
+    created = set()
+    for case in extra:
+        existing = one(c,'SELECT child_id,centre_id FROM cases WHERE id=:id',id=case['id'])
+        if existing:
+            if existing['child_id'] != case['childId'] or existing['centre_id'] != 'siliana':
+                raise ValueError('Synthetic case ID already belongs to another record')
+            continue
+        child = children[case['childId']]
+        if one(c,'SELECT id FROM children WHERE id=:id',id=child['id']):
+            raise ValueError('Synthetic child ID already exists without its case')
+        insert(c,'children',{'id':child['id'],'child_code':case['id'],'payload':child})
+        public={k:v for k,v in case.items() if k not in ['goals','projectNotes','decisions']}
+        insert(c,'cases',{'id':case['id'],'child_id':child['id'],'centre_id':'siliana','payload':public})
+        record(c,'case_profiles','social-'+case['id'],case['id'],{k:child[k] for k in ['address','phone','father','mother','familyId']},'social','p1')
+        record(c,'case_profiles','education-'+case['id'],case['id'],{k:child[k] for k in ['school','education','preferences']})
+        roadmap='roadmap-'+case['id']
+        record(c,'roadmaps',roadmap,case['id'],{'notes':case['projectNotes']},'roadmap')
+        record(c,'roadmap_versions',roadmap+'-v1',case['id'],{'notes':case['projectNotes'],'goals':case['goals']},'roadmap',status='APPROVED',roadmap_id=roadmap)
+        for goal in case['goals']:
+            record(c,'roadmap_objectives',goal['id'],case['id'],goal,'roadmap',roadmap_id=roadmap)
+        created.add(case['id'])
+
+    for event in data['events']:
+        if event['caseId'] not in created: continue
+        category='assessment' if event['type']=='assessment' else 'social' if event['type']=='observation' else 'administrative' if event['type']=='decision' else 'general'
+        table='initial_assessments' if event['type']=='assessment' else 'observations' if event['type']=='observation' else 'intervention_events'
+        record(c,table,event['id'],event['caseId'],event,category,event['professionalId'],source=event.get('sourceId'))
+    extra_ids = {case['id'] for case in extra}
+    for submission in data['submissions']:
+        if submission['caseId'] not in extra_ids: continue
+        if one(c,'SELECT id FROM document_versions WHERE id=:id',id=submission['id']): continue
+        category=form_category(submission['formId']); document_id=submission['caseId']+'-'+submission['formId']
+        insert(c,'documents',{'id':document_id,'case_id':submission['caseId'],'centre_id':'siliana','category':category,'sensitivity':3 if category=='psychological' else 1,'title':titles[submission['formId']],'approval_status':'DEMO_APPROVED','created_by':submission['authorId']})
+        insert(c,'document_versions',{'id':submission['id'],'document_id':document_id,'case_id':submission['caseId'],'form_id':submission['formId'],'version':submission['version'],'language':'ar','status':submission['status'],'author_id':submission['authorId'],'payload':submission,'created_at':submission['date']})
+        insert(c,'outbox_events',{'event_type':'DOCUMENT_VERSION_CREATED','aggregate_id':submission['id'],'source_version':submission['version'],'payload':{}})
+
+    group_id='group-siliana-synthetic-100'
+    insert(c,'child_groups',{'id':group_id,'centre_id':'siliana','group_code':'DEMO-100','name':{'ar':'مجموعة 100 طفل اصطناعي','fr':'Groupe de 100 enfants synthétiques'},'status':'ACTIVE'})
+    for employee,source_group in [('p1','group-c'),('p2','group-a'),('p3','group-a'),('p4','group-a')]:
+        source=one(c,'SELECT role_id FROM group_assignments WHERE id=:id',id=f'{employee}-{source_group}')
+        if not source: raise ValueError('Missing source demo group assignment')
+        assignment_id=f'{employee}-{group_id}'
+        insert(c,'group_assignments',{'id':assignment_id,'group_id':group_id,'employee_id':employee,'role_id':source['role_id'],'assignment_status':'ACTIVE','valid_from':'2020-01-01','assigned_by':'p4'})
+        c.execute(text('''INSERT INTO group_assignment_scopes(group_assignment_id,scope_code,granted_by)
+            SELECT :target,scope_code,'p4' FROM group_assignment_scopes
+            WHERE group_assignment_id=:source AND revoked_at IS NULL ON CONFLICT DO NOTHING'''),
+            {'target':assignment_id,'source':f'{employee}-{source_group}'})
+    for case in extra:
+        c.execute(text('''INSERT INTO child_group_memberships(group_id,case_id,valid_from,membership_status,added_by)
+            SELECT :group_id,:case_id,'2020-01-01','ACTIVE','p4'
+            WHERE NOT EXISTS (SELECT 1 FROM child_group_memberships
+                              WHERE group_id=:group_id AND case_id=:case_id)'''),
+            {'group_id':group_id,'case_id':case['id']})
+
+
 def seed():
     source=ROOT/'database/seed_data/demo.json'
     if not source.exists(): raise RuntimeError('Run node scripts/export-seed.mjs first')
@@ -34,6 +96,7 @@ def seed():
         for form in bundle['forms']: insert(c,'form_definitions',{'id':form['id'],'version':form['version'],'category':form_category(form['id']),'payload':form})
         if one(c,'SELECT id FROM centres LIMIT 1'):
             for partner in data['partners']:insert(c,'partner_structures',{'id':partner['id'],'centre_id':partner['access']['cdisId'],'payload':partner})
+            seed_siliana_expansion(c,data,bundle)
             preserve_families(c,data)
             return
         for centre in data['centers']:
@@ -128,3 +191,4 @@ def seed():
             required=['general.read']+([] if administrative else ['roadmap.read'])+(['educational.read'] if template['recommendationStrategy'] in ['activities','project','training','resources','support'] else [])
             insert(c,'recommendation_templates',{'id':template['contextId'],'code':template['contextId'],'required_scopes':required,'approved_by':'p4','input_schema':{'required':template['requiredInputs'],'optional':template['optionalInputs']},'output_schema':{'kind':template['outputSchema']},'system_one_config_id':'resource-relevance-v1','slm_prompt_version':GROUNDING_PROMPT_VERSION,'payload':template})
             for role in template['allowedRoles']: insert(c,'template_roles',{'template_id':template['contextId'],'role_id':role})
+        seed_siliana_expansion(c,data,bundle)

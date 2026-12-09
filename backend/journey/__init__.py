@@ -131,7 +131,7 @@ def _collect(c, employee, case_id):
     versions = rows(c, '''SELECT v.id,v.form_id,v.version,v.status,v.author_id,v.created_at,v.payload,
         d.title,d.id AS document_id FROM document_versions v JOIN documents d ON d.id=v.document_id
         WHERE v.case_id=:id ORDER BY v.created_at,v.version''', id=case_id)
-    form_versions = [v for v in versions if v['form_id'] in definitions]
+    journey_versions = [v for v in versions if v['form_id'] in definitions or v['payload'].get('registrationAttachment')]
     goals = [r['payload'] for r in rows(c, 'SELECT payload FROM roadmap_objectives WHERE case_id=:id ORDER BY id', id=case_id)]
     roadmap_versions = rows(c, 'SELECT id,version,author_id,created_at,payload FROM roadmap_versions WHERE case_id=:id ORDER BY version', id=case_id)
     plans = rows(c, 'SELECT id,payload,author_id,created_at FROM planned_interventions WHERE case_id=:id ORDER BY created_at', id=case_id)
@@ -163,7 +163,7 @@ def _collect(c, employee, case_id):
         pending = remaining
     records = accepted
     return dict(policy=policy, case=case,child_code=row['child_code'], name=bi(row['child_code'],row['child_code']), records=records, definitions=definitions,
-                documents=form_versions, goals=goals, versions=roadmap_versions, plans=plans,
+                documents=journey_versions, goals=goals, versions=roadmap_versions, plans=plans,
                 sessions=sessions, groups=memberships, appointments=appointments, tasks=tasks)
 
 
@@ -189,12 +189,13 @@ def _project(c, employee, case_id, data):
     documents = []
     comparisons = []
     for v in data['documents']:
-        definition = data['definitions'][v['form_id']]['payload']
+        definition = data['definitions'].get(v['form_id'])
         source_event = next((e for e in events if e['sourceId'] == v['id']), None)
         p = v['payload']
-        stage = p.get('stage', definition['stages'][0])
+        stage = p.get('stage', definition['payload']['stages'][0] if definition else 1)
         when = p.get('date', v['created_at'].isoformat())
-        path = f"/documents/{case_id}/{v['form_id']}?version={v['id']}&view=1"
+        path = (f"/documents/{case_id}/{v['form_id']}?version={v['id']}&view=1" if definition
+                else f"/api/v1/document-versions/{v['id']}/original")
         documents.append(dict(id=v['id'], documentId=v['document_id'], formId=v['form_id'],
                               title=v['title'], version=v['version'], status=v['status'], date=when,
                               stage=stage, cycle=p.get('cycle', 1), professionalId=v['author_id'], path=path))

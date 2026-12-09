@@ -9,7 +9,6 @@ import {
   Save,
   Search,
   ShieldCheck,
-  Sparkles,
 } from 'lucide-react';
 import { forms, getForm } from '../../data/form-definitions';
 import type { FormDefinition, FormSubmission, FormValues, Stage } from '../../types';
@@ -39,7 +38,6 @@ import {
 import { DynamicField } from '../../components/forms/DynamicField';
 import { normalize } from '../../services/search';
 import { accessPolicyService } from '../../services/accessPolicy';
-import { RecommendationLink } from '../../components/recommendations/RecommendationLink';
 import { DocumentUpload } from './DocumentUpload';
 import { RequestFormAccess } from '../access-requests/AccessRequests';
 import { api } from '../../services/api';
@@ -92,23 +90,6 @@ export function Documents({ filter }: { filter?: FormGroup }) {
           `${publishedForms.length} نموذجاً مهنياً. بيانات تُكتب مرة واحدة، ووثائق تحفظ تاريخها.`,
           `${publishedForms.length} modèles métier. Une saisie unique et des documents qui conservent leur histoire.`,
         )}
-        actions={
-          group === 'projects' && (
-            <RecommendationLink
-              contexts={[
-                'educational-project',
-                'training-project',
-                'professional-resources',
-                'social-intervention',
-                'administrative-followup',
-              ]}
-              caseId={caseId}
-            >
-              <Sparkles size={16} />
-              {t('recommendations')}
-            </RecommendationLink>
-          )
-        }
       />
       <Panel className="document-controls">
         <Field label={l('الملف المعني', 'Dossier concerné')}>
@@ -318,8 +299,9 @@ function FormEditor({ caseId, form, selected, versions, stage, cycle, latestId, 
   const manualSave = useRef(false);
   const [saving, setSaving] = useState(false);
   const [autoSaveFailed, setAutoSaveFailed] = useState(false);
+  const [voicePending, setVoicePending] = useState(false);
   useEffect(() => {
-    if (!dirty || readonly) return;
+    if (!dirty || readonly || voicePending) return;
     const timer = window.setTimeout(() => {
       const revision = editRevision.current;
       const pending = inFlight.current;
@@ -339,7 +321,7 @@ function FormEditor({ caseId, form, selected, versions, stage, cycle, latestId, 
       })();
     }, 1000);
     return () => window.clearTimeout(timer);
-  }, [values, dirty, readonly, mutate, caseId, form, lang, stage, editingCycle]);
+  }, [values, dirty, readonly, voicePending, mutate, caseId, form, lang, stage, editingCycle]);
   const save = async (status: FormSubmission['status']) => {
     if (manualSave.current) return;
     const errs = validateForm(form, values, data.demoDate);
@@ -364,6 +346,7 @@ function FormEditor({ caseId, form, selected, versions, stage, cycle, latestId, 
       );
       if (id) {
         setDirty(false);
+        setVoicePending(false);
         setAutoSaveFailed(false);
         setConfirm(false);
         if (status !== 'draft') {
@@ -448,8 +431,8 @@ function FormEditor({ caseId, form, selected, versions, stage, cycle, latestId, 
       ) : (
         <Info>
           {l(
-            'الحقول المتاحة معبأة من الملف المركزي. بيانات الهوية المعروضة للقراءة فقط. تُحفظ المسودة تلقائيًا.',
-            'Les champs disponibles sont préremplis depuis le dossier. Les projections d’identité sont en lecture seule. Le brouillon est sauvegardé automatiquement.',
+            'الحقول المتاحة معبأة من الملف المركزي. بيانات الهوية المعروضة للقراءة فقط. تُحفظ التعديلات المكتوبة تلقائيًا إلى حين إدراج نص مُملى.',
+            'Les champs disponibles sont préremplis depuis le dossier. Les projections d’identité sont en lecture seule. Les modifications saisies au clavier sont sauvegardées automatiquement jusqu’à l’insertion d’un texte dicté.',
           )}
         </Info>
       )}
@@ -483,6 +466,10 @@ function FormEditor({ caseId, form, selected, versions, stage, cycle, latestId, 
             subtitle={`${form.id} · ${form.sections.findIndex((s) => s.id === section.id) + 1} / ${form.sections.length}`}
           />
           {section.note && <Info tone="orange">{b(section.note)}</Info>}
+          {voicePending && <Info>{l(
+            'لحفظ النص المُملى، احفظ المسودة أو صادق على النموذج.',
+            'Pour conserver le texte dicté, enregistrez le brouillon ou validez le formulaire.',
+          )}</Info>}
           <div className="form-grid">
             {section.fields
               .filter((f) => !f.condition || values[f.condition.field] === f.condition.value)
@@ -499,6 +486,16 @@ function FormEditor({ caseId, form, selected, versions, stage, cycle, latestId, 
                     )
                   }
                   error={errors[field.key]}
+                  voiceTarget={data.backend ? {
+                    caseId, formId: form.id, stage, cycle: editingCycle,
+                    definitionVersion: form.version, draftId: selected?.id,
+                  } : undefined}
+                  onVoiceInsert={(value) => {
+                    editRevision.current++;
+                    setValues((prev) => ({ ...prev, [field.key]: value }));
+                    setVoicePending(true);
+                    setDirty(true);
+                  }}
                   onChange={(value) => {
                     editRevision.current++;
                     setValues((prev) => ({ ...prev, [field.key]: value }));
@@ -537,7 +534,9 @@ function FormEditor({ caseId, form, selected, versions, stage, cycle, latestId, 
         <div className="sticky-form-actions">
           <span>
             <span className="live-dot" />
-            {autoSaveFailed
+            {voicePending
+              ? l('المسودة في انتظار الحفظ', 'Brouillon en attente d’enregistrement')
+              : autoSaveFailed
               ? l('تعذّر حفظ المسودة تلقائياً', 'Échec de la sauvegarde automatique')
               : dirty
               ? l('حفظ تلقائي للمسودة', 'Sauvegarde automatique du brouillon')

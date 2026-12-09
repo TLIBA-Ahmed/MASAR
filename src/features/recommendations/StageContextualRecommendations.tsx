@@ -15,6 +15,7 @@ import type { Stage } from '../../types';
 import { useAppStore } from '../../stores/app';
 import { AuthorizedJourneyDocumentLink } from '../child-journey/AuthorizedJourneyDocumentLink';
 import { useJourneyResource } from '../child-journey/useJourneyResource';
+import { ActivityProposals } from './ActivityProposals';
 import './stage-recommendations.css';
 
 const RecommendationStudio = lazy(() => import('./Recommendations').then((module) => ({ default: module.RecommendationStudio })));
@@ -58,24 +59,45 @@ export function useStageRecommendations(caseId: string, stage: Stage | null) {
 export function StageContextualRecommendations({
   caseId,
   stage,
-  compact = true,
+  focus = 'summary',
 }: {
   caseId: string;
   stage: Stage;
   compact?: boolean;
+  focus?: 'summary' | 'forms' | 'objectives' | 'follow-up';
 }) {
   const state = useStageRecommendations(caseId, stage);
-  return <StageRecommendationCards {...state} caseId={caseId} stage={stage} compact={compact} />;
+  const { l, t } = useLocale();
+  const contexts = useAppStore((store) => store.data.backend?.templates[caseId]);
+  const byStage: Record<Stage, Partial<Record<typeof focus, string>>> = {
+    1: { summary: 'social-coordination', forms: 'administrative-followup', 'follow-up': 'deadlines' },
+    2: { summary: 'social-coordination', forms: 'administrative-followup', 'follow-up': 'deadlines' },
+    3: { forms: 'administrative-followup', objectives: 'educational-project', 'follow-up': 'deadlines' },
+    4: {},
+    5: {},
+  };
+  const contextId = byStage[stage][focus];
+  const context = contexts?.find((item) => item.contextId === contextId
+    && state.data?.contextIds.includes(item.contextId));
+  if (!state.data || state.error || state.data.historyOnly || !context) return null;
+  return <details className="panel stage-assistant">
+    <summary>{l('مساعد هذه المرحلة', "Assistant de l'étape")} · {l(context.labelAr, context.labelFr)}</summary>
+    <Suspense fallback={<p role="status">{t('loading')}</p>}>
+      <RecommendationStudio key={`${caseId}:${stage}:${focus}:${context.contextId}`} context={context}
+        caseId={caseId} stage={stage} inline activitySetup={state.data.activitySetup} />
+    </Suspense>
+  </details>;
 }
 
 export function StageRecommendationCards({
   caseId,
   stage,
   compact,
+  focus = 'summary',
   data,
   error,
   retry,
-}: { caseId: string; stage: Stage; compact: boolean } & ReturnType<
+}: { caseId: string; stage: Stage; compact: boolean; focus?: 'summary' | 'forms' | 'objectives' | 'follow-up' } & ReturnType<
   typeof useStageRecommendations
 >) {
   const { l, b, date, t } = useLocale();
@@ -85,15 +107,23 @@ export function StageRecommendationCards({
   const visibleSelection = selection?.fingerprint === data?.fingerprint ? selection : null;
   const [reviewError, setReviewError] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [activityStudio, setActivityStudio] = useState(false);
+  const [draftRefresh, setDraftRefresh] = useState(0);
   const [resourceReview, setResourceReview] = useState<{ item: StageResourceSuggestion; fingerprint: string } | null>(null);
   const contexts = useAppStore((state) => state.data.backend?.templates[caseId]);
   const resourceContext = resourceReview?.fingerprint === data?.fingerprint
     ? contexts?.find((context) => context.contextId === resourceReview?.item.contextId && data?.contextIds.includes(context.contextId))
     : undefined;
-  const suggestions = data ? [...data.resources.slice(0, compact ? 2 : undefined), ...data.suggestions,
-    ...(compact ? data.resources.slice(2) : [])] : [];
+  const resources = focus === 'forms' || focus === 'follow-up' ? [] : data?.resources ?? [];
+  const documents = (data?.suggestions ?? []).filter((item) =>
+    focus === 'summary' || (focus === 'forms' && item.category === 'documentary')
+      || (focus === 'follow-up' && item.category !== 'documentary'));
+  const suggestions = [...resources.slice(0, compact ? 2 : undefined), ...documents,
+    ...(compact ? resources.slice(2) : [])];
   const visible = compact && !expanded ? suggestions.slice(0, 3) : suggestions;
-  const studioPath = `/recommendations?${new URLSearchParams({ case: caseId, stage: String(stage) })}`;
+  const activityContext = stage === 3 && (focus === 'objectives' || focus === 'summary') && (data?.activityDraftMode || data?.activityRanker === 'kev_pilot')
+    ? data.activitySetup?.context ?? contexts?.find((item) => item.contextId === 'workshops' && data?.contextIds.includes(item.contextId))
+    : undefined;
 
   async function generate() {
     if (!data || busy) return;
@@ -141,8 +171,7 @@ export function StageRecommendationCards({
   return (
     <section className="stage-recommendations">
       <div className="stage-recommendation-heading">
-        <h3>{l('التوصيات الذكية للمرحلة', 'Recommandations intelligentes de l’étape')}</h3>
-        {data && <Badge>{l('قواعد موثقة', 'Règles documentaires')}</Badge>}
+        <h3>{l('مقترحات لهذه المرحلة', 'Propositions pour cette étape')}</h3>
       </div>
       {data && !data.runId && data.suggestions.length > 0 && (
         <Button variant="secondary" onClick={() => void generate()} disabled={busy}>{l('حفظ التوصيات للمراجعة', 'Enregistrer les recommandations pour revue')}</Button>
@@ -231,17 +260,10 @@ export function StageRecommendationCards({
                     {l('اطّلاع', 'Consulter')}
                   </Link>
                 )}
-                {item.action === 'consult_resource' && compact ? (
+                {item.action === 'consult_resource' ? (
                   <Button variant="secondary" onClick={() => setResourceReview({ item, fingerprint: data.fingerprint })}>
                     {l('مراجعة التوصية', 'Examiner la recommandation')}
                   </Button>
-                ) : item.action === 'consult_resource' ? (
-                  <Link
-                    className="text-link"
-                    to={`${studioPath}&${new URLSearchParams({ context: item.contextId, [item.category]: item.id })}`}
-                  >
-                    {l('المراجعة في محرك التوصيات', 'Revoir dans le moteur de recommandations')}
-                  </Link>
                 ) : (
                   <Button
                     variant="secondary"
@@ -269,6 +291,23 @@ export function StageRecommendationCards({
         <Button variant="ghost" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>
           {expanded ? l('عرض أقل', 'Afficher moins') : l('عرض جميع التوصيات', 'Voir toutes les recommandations')}
         </Button>
+      )}
+      {activityContext && (
+        <section className="stage-recommendations">
+          <h3>{l('أنشطة وبطاقات الحصص', 'Activités et fiches de séance')}</h3>
+          <Button variant="secondary" onClick={() => setActivityStudio(true)}>
+            {l('اختيار الأهداف والمعايير', 'Choisir les objectifs et critères')}
+          </Button>
+          {data?.activityDraftMode && !activityStudio && <ActivityProposals caseId={caseId} refresh={draftRefresh} />}
+          {activityStudio && (
+            <Modal open wide title={l('اقتراح أنشطة', 'Proposer des activités')} onClose={() => setActivityStudio(false)}>
+              <Suspense fallback={<p role="status">{t('loading')}</p>}>
+                <RecommendationStudio context={activityContext} caseId={caseId} stage={3} activitySetup={data?.activitySetup}
+                  selectionParams={new URLSearchParams()} onDraftChange={() => setDraftRefresh((value) => value + 1)} />
+              </Suspense>
+            </Modal>
+          )}
+        </section>
       )}
       {resourceReview && resourceContext && (
         <Modal open wide title={b(resourceReview.item.title)} onClose={() => setResourceReview(null)}>

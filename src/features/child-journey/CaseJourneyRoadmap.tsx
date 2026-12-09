@@ -2,7 +2,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useLocale } from '../../i18n';
 import { Badge, Button, Empty, Panel } from '../../components/ui';
 import { ChildEvolutionDashboard } from './ChildEvolutionDashboard';
-import { IntelligentJourneyMap } from './IntelligentJourneyMap';
+import { StageRoadmap } from './StageRoadmap';
 import { JourneyTimeline } from './JourneyTimeline';
 import { RehabilitationCycleHistory } from './RehabilitationCycleHistory';
 import { useJourneyResource } from './useJourneyResource';
@@ -22,21 +22,11 @@ export function CaseJourneyRoadmap({
   const { l, date, t } = useLocale();
   const navigate = useNavigate();
   const location = useLocation();
+  const fromStage = new URLSearchParams(location.search).get('fromStage');
+  const stageSuffix = fromStage && /^[1-5]$/.test(fromStage) ? `?fromStage=${fromStage}` : '';
   const base = `/cases/${encodeURIComponent(caseId)}`;
   const { data, error, retry } = useJourneyResource<ChildJourney>(`${base}/journey`);
-  const viewedStage: unknown = location.state?.viewedStage;
-  const selected =
-    data?.checkpoints.find((checkpoint) => checkpoint.id === viewedStage)?.id ??
-    data?.stage ??
-    null;
-  async function openStage(stage: Stage) {
-    if (!history)
-      await navigate(location.pathname + location.search, {
-        replace: true,
-        state: { viewedStage: stage },
-      });
-    await navigate(`${base}/stages/${stage}`);
-  }
+  const openStage = (stage: Stage) => void navigate(`${base}/stages/${stage}${stageSuffix}`);
   if (error)
     return (
       <Empty
@@ -84,16 +74,10 @@ export function CaseJourneyRoadmap({
     );
   return (
     <div className="case-journey-roadmap">
-      <IntelligentJourneyMap
-        caseId={caseId}
+      <StageRoadmap
+        individual
         checkpoints={data.checkpoints}
-        selected={selected}
-        onSelect={(stage) => void openStage(stage)}
-        hasExtension={data.cycles.some((cycle) =>
-          cycle.decisions.some(
-            (decision) => decision.kind === 'extend' && decision.from === 4 && decision.to === 3,
-          ),
-        )}
+        destination={(stage) => `${base}/stages/${stage}${stageSuffix}`}
       />
       <details className="case-journey-metrics">
         <summary>

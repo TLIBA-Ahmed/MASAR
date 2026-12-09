@@ -8,7 +8,7 @@ from ..authorization import AuthorizationService
 from ..events import audit,publish
 from ..seed import record,insert,form_category
 from ..config import settings
-from ..privacy import ChildPrivacyService,ChildIdentityService,ChildSummaryDTO
+from ..privacy import ChildPrivacyService,ChildIdentityService,ChildSummaryDTO,can_read_identity_details
 from dataclasses import asdict
 
 def now():return datetime.now(timezone.utc).isoformat()
@@ -17,48 +17,80 @@ def bi(ar,fr):return {'ar':ar,'fr':fr}
 def error(code,status=422):raise HTTPException(status,detail={'code':code})
 def payloads(c,table):return [r['payload'] for r in rows(c,f'SELECT payload FROM {table} ORDER BY id')]
 
-def workspace(c,e,*,export=False):
-    policy=AuthorizationService(c,e)
-    detailed_identity=one(c,"SELECT authz.has_role('social') AS ok")['ok']
-    cases=[];child_projections={};access={};templates={}
-    forms=rows(c,'SELECT id,category,active,payload FROM form_definitions ORDER BY id')
-    for row in rows(c,'SELECT ca.id,ca.child_id,ca.payload,ch.payload AS child,ch.child_code FROM cases ca JOIN children ch ON ch.id=ca.child_id ORDER BY ca.id'):
-        case=dict(row['payload']);case['goals']=[];case['projectNotes']='';case['decisions']=[]
-        child={k:'' for k in ['address','phone','school','education','father','mother']};child.update(row['child']);child['familyId']='';child['preferences']=[]
-        for p in rows(c,'SELECT payload FROM case_profiles WHERE case_id=:id',id=row['id']):child.update(p['payload'])
-        child.update(asdict(ChildSummaryDTO(row['child_id'],row['child_code'])))
-        child.update(name=bi(row['child_code'],row['child_code']),birthDate='',birthplace='',gender='',address='',phone='',father='',mother='',school='')
-        for goal in rows(c,'SELECT payload FROM roadmap_objectives WHERE case_id=:id ORDER BY id',id=row['id']):case['goals'].append(goal['payload'])
-        roadmap=one(c,'SELECT payload,version FROM roadmaps WHERE case_id=:id',id=row['id'])
-        if roadmap:case['projectNotes']=roadmap['payload'].get('notes','');case['roadmapVersion']=roadmap['version']
-        cases.append(case)
-        if case['status']=='active' or row['child_id'] not in child_projections:child_projections[row['child_id']]=child
-        cats=['general','social','psychological','educational','assessment','roadmap','administrative']
-        access[row['id']]={'categories':{cat:{act:policy.can_access_case(row['id'],cat,act) for act in ['read','write']} for cat in cats}}
-        form_access={}
-        for form in forms:
-            form_access[form['id']]=one(c,"""SELECT authz.record_allowed(:case,:category,:sensitivity,:document,'read') AS readable,
-                :case_active AND authz.record_allowed(:case,:category,:sensitivity,:document,'write') AND (:form_active OR
-                EXISTS(SELECT 1 FROM (SELECT DISTINCT ON (COALESCE(payload->>'stage',:first_stage)) status,author_id
-                    FROM document_versions WHERE document_id=:document AND COALESCE(payload->>'cycle','1')=:cycle
-                    ORDER BY COALESCE(payload->>'stage',:first_stage),version DESC) latest
-                    WHERE latest.status='draft' AND latest.author_id=:employee)) AS writable""",
-                case=row['id'],category=form['category'],sensitivity=3 if form['category']=='psychological' else 1,
-                document=row['id']+'-'+form['id'],case_active=case['status']=='active',form_active=form['active'],employee=e.employee_id,
-                first_stage=str(form['payload']['stages'][0]),cycle=str(case.get('cycle',1)))
-        access[row['id']]['forms']={key:bool(value['readable']) for key,value in form_access.items()}
-        access[row['id']]['formWrites']={key:bool(value['writable']) for key,value in form_access.items()}
-        identity={op:bool(one(c,'SELECT authz.identity_permitted(:case,:operation) AS ok',case=row['id'],operation=op)['ok']) for op in ('read','write')}
-        access[row['id']]['identity']={'display':identity['read'],'read':identity['read'] and detailed_identity,'write':identity['write']}
-        templates[row['id']]=[t['payload'] for t in rows(c,'SELECT * FROM recommendation_templates ORDER BY id') if policy.can_use_recommendation_template(row['id'],t)]
-    children=list(child_projections.values())
-    case_ids=[x['id'] for x in cases]
+def _case_projection(c,row):
+    case=dict(row['payload']);case['goals']=[];case['projectNotes']='';case['decisions']=[]
+    child={k:'' for k in ['address','phone','school','education','father','mother']};child.update(row['child']);child['familyId']='';child['preferences']=[]
+    for p in rows(c,'SELECT payload FROM case_profiles WHERE case_id=:id',id=row['id']):child.update(p['payload'])
+    child.update(asdict(ChildSummaryDTO(row['child_id'],row['child_code'])))
+    child.update(name=bi(row['child_code'],row['child_code']),birthDate='',birthplace='',gender='',address='',phone='',father='',mother='',school='')
+    case['goals']=[goal['payload'] for goal in rows(c,'SELECT payload FROM roadmap_objectives WHERE case_id=:id ORDER BY id',id=row['id'])]
+    roadmap=one(c,'SELECT payload,version FROM roadmaps WHERE case_id=:id',id=row['id'])
+    if roadmap:case['projectNotes']=roadmap['payload'].get('notes','');case['roadmapVersion']=roadmap['version']
+    return case,child
+
+
+def _case_events(c,stages,case_id=None):
     events=[]
     for table in ['observations','initial_assessments','professional_notes','intervention_events','case_status_history']:
-        for row in rows(c,f'SELECT id,case_id,author_id,created_at,payload FROM {table} ORDER BY created_at'):
+        filters='WHERE case_id=:case_id' if case_id else ''
+        for row in rows(c,f'SELECT id,case_id,author_id,created_at,payload FROM {table} {filters} ORDER BY created_at',case_id=case_id):
             if not one(c,'SELECT authz.journey_source_allowed(:case,:kind,:id) AS ok',case=row['case_id'],kind=table,id=row['id'])['ok']:continue
             p=row['payload']
-            events.append(p if 'type' in p and 'title' in p else {'id':row['id'],'caseId':row['case_id'],'professionalId':row['author_id'],'date':row['created_at'].isoformat(),'type':'observation','title':bi('مساهمة مهنية','Contribution professionnelle'),'note':p.get('note',''),'stage':next(x['stage'] for x in cases if x['id']==row['case_id'])})
+            events.append(p if 'type' in p and 'title' in p else {'id':row['id'],'caseId':row['case_id'],'professionalId':row['author_id'],'date':row['created_at'].isoformat(),'type':'observation','title':bi('مساهمة مهنية','Contribution professionnelle'),'note':p.get('note',''),'stage':stages[row['case_id']]})
+    return events
+
+
+def case_folder(c,e,case_id):
+    policy=AuthorizationService(c,e)
+    policy.require_case(case_id)
+    row=one(c,'''SELECT ca.id,ca.child_id,ca.payload,ch.payload AS child,ch.child_code
+        FROM cases ca JOIN children ch ON ch.id=ca.child_id WHERE ca.id=:case_id''',case_id=case_id)
+    if not row:
+        policy.deny('case')
+    case,child=_case_projection(c,row)
+    events=_case_events(c,{case_id:case['stage']},case_id)
+    submissions=[r['payload'] for r in rows(c,'''SELECT v.payload FROM document_versions v
+        JOIN documents d ON d.id=v.document_id WHERE d.case_id=:case_id AND v.form_id IS NOT NULL ORDER BY v.id''',case_id=case_id)]
+    audit(c,e.employee_id,'case.read','case',case_id)
+    projected=ChildPrivacyService(c).project(dict(cases=[case],children=[child],events=events,submissions=submissions))
+    return {'case':projected['cases'][0],'child':projected['children'][0],
+            'observations':projected['events'],'documents':projected['submissions']}
+
+
+def workspace(c,e,*,export=False):
+    """Assemble the workspace for the API privacy boundary."""
+    policy=AuthorizationService(c,e)
+    cases=[];child_projections={};access={};templates={}
+    recommendation_templates=rows(c,'SELECT * FROM recommendation_templates ORDER BY id')
+    for row in rows(c,'SELECT ca.id,ca.child_id,ca.payload,ch.payload AS child,ch.child_code FROM cases ca JOIN children ch ON ch.id=ca.child_id ORDER BY ca.id'):
+        case,child=_case_projection(c,row)
+        cases.append(case)
+        if case['status']=='active' or row['child_id'] not in child_projections:child_projections[row['child_id']]=child
+        categories=rows(c,"""SELECT category,authz.case_allowed(:case,category,'read') AS readable,
+            authz.case_allowed(:case,category,'write') AS writable
+            FROM unnest(CAST(:categories AS text[])) AS category""",case=row['id'],
+            categories=['general','social','psychological','educational','assessment','roadmap','administrative'])
+        access[row['id']]={'categories':{value['category']:{'read':bool(value['readable']),'write':bool(value['writable'])}
+                                          for value in categories}}
+        form_access=rows(c,"""WITH forms AS (
+            SELECT id,category,active,(:case || '-' || id) AS document, payload->'stages'->>0 AS first_stage,
+                   CASE WHEN category='psychological' THEN 3 ELSE 1 END AS sensitivity FROM form_definitions
+            ) SELECT f.id,authz.record_allowed(:case,f.category,f.sensitivity,f.document,'read') AS readable,
+                :case_active AND authz.record_allowed(:case,f.category,f.sensitivity,f.document,'write') AND (f.active OR
+                EXISTS(SELECT 1 FROM (SELECT DISTINCT ON (COALESCE(payload->>'stage',f.first_stage)) status,author_id
+                    FROM document_versions WHERE document_id=f.document AND COALESCE(payload->>'cycle','1')=:cycle
+                    ORDER BY COALESCE(payload->>'stage',f.first_stage),version DESC) latest
+                    WHERE latest.status='draft' AND latest.author_id=:employee)) AS writable FROM forms f ORDER BY f.id""",
+                case=row['id'],case_active=case['status']=='active',employee=e.employee_id,cycle=str(case.get('cycle',1)))
+        access[row['id']]['forms']={value['id']:bool(value['readable']) for value in form_access}
+        access[row['id']]['formWrites']={value['id']:bool(value['writable']) for value in form_access}
+        identity={op:bool(one(c,'SELECT authz.identity_permitted(:case,:operation) AS ok',case=row['id'],operation=op)['ok']) for op in ('read','write')}
+        access[row['id']]['identity']={'display':identity['read'],'read':can_read_identity_details(c,row['id']),'write':identity['write']}
+        templates[row['id']]=[t['payload'] for t in recommendation_templates if policy.can_use_recommendation_template(
+            row['id'],t,case_status=case['status'],case_access=access[row['id']]['categories'])]
+    children=list(child_projections.values())
+    case_ids=[x['id'] for x in cases]
+    events=_case_events(c,{case['id']:case['stage'] for case in cases})
     sessions=[]
     for s in rows(c,'SELECT id,payload FROM activity_sessions ORDER BY id'):
         sessions.append({**s['payload'],'participants':[p['payload'] for p in rows(c,'SELECT payload FROM session_participants WHERE session_id=:id ORDER BY case_id',id=s['id'])]})
@@ -81,8 +113,7 @@ def workspace(c,e,*,export=False):
         ORDER BY id""",employee=e.employee_id)
     form_catalogue = [dict(row) for row in rows(c,'''SELECT v.definition, coalesce(f.active AND f.version=v.version,false) AS current
         FROM form_definition_versions v LEFT JOIN form_definitions f ON f.id=v.form_id ORDER BY v.form_id,v.version DESC''')]
-    result=dict(schemaVersion=1,demoDate='2026-11-16',children=children,families=payloads(c,'families'),centers=payloads(c,'centres'),professionals=[r['payload'] for r in professionals],assignments=[{'caseId':i,'professionalId':e.employee_id} for i in case_ids],cases=cases,events=events,submissions=submissions,activities=[r['payload'] for r in catalogue if r['kind']=='activity'],resources=[r['payload'] for r in catalogue if r['kind']=='resource'],partners=payloads(c,'partner_structures'),sessions=sessions,recommendations=recommendations,appointments=payloads(c,'appointments'),tasks=payloads(c,'tasks'),integrations=[],transfers=[],posts=[],conversations=[],searchHistory=[],searchHistories={},backend={'access':access,'templates':templates,'formCatalogue':form_catalogue,'fingerprint':fingerprint,'authority':'server','roadmapHistory':roadmap_history,'plannedInterventions':planned,'documentMetadata':[dict(r) for r in rows(c,'SELECT * FROM authz.document_metadata()')]})
-    return ChildPrivacyService(c).project(result)
+    return dict(schemaVersion=1,demoDate='2026-11-16',children=children,families=payloads(c,'families'),centers=payloads(c,'centres'),professionals=[r['payload'] for r in professionals],assignments=[{'caseId':i,'professionalId':e.employee_id} for i in case_ids],cases=cases,events=events,submissions=submissions,activities=[r['payload'] for r in catalogue if r['kind']=='activity'],resources=[r['payload'] for r in catalogue if r['kind']=='resource'],partners=payloads(c,'partner_structures'),sessions=sessions,recommendations=recommendations,appointments=payloads(c,'appointments'),tasks=payloads(c,'tasks'),integrations=[],transfers=[],posts=[],conversations=[],searchHistory=[],searchHistories={},backend={'access':access,'templates':templates,'formCatalogue':form_catalogue,'fingerprint':fingerprint,'authority':'server','roadmapHistory':roadmap_history,'plannedInterventions':planned,'documentMetadata':[dict(r) for r in rows(c,'SELECT * FROM authz.document_metadata()')]})
 
 def event(c,e,case_id,kind,title,note='',source=None,category='educational'):
     case=one(c,'SELECT payload FROM cases WHERE id=:id',id=case_id)
@@ -116,15 +147,16 @@ def create_case(c, e, body):
     code = result['child_code']
     return {**result, 'child_code_pending': not (len(code) == 8 and code.isascii() and code.isdigit())}
 
-def save_form(c,e,body):
+def form_write_context(c,e,body,*,lock=False):
     case_id=body['caseId'];form_id=body['formId'];policy=AuthorizationService(c,e)
     form=one(c,'SELECT category FROM form_definitions WHERE id=:id',id=form_id)
     if not form:policy.deny('form')
     category=form['category'];did=case_id+'-'+form_id
     if not one(c,"SELECT authz.record_allowed(:case,:cat,:s,:id,'write') AS ok",case=case_id,cat=category,s=3 if category=='psychological' else 1,id=did)['ok']:policy.deny('form')
     # Serialize the document write with other edits, and pin new versions to the publication read here.
-    c.execute(text('SELECT pg_advisory_xact_lock(hashtextextended(:id,0))'),{'id':did})
-    c.execute(text('SELECT pg_advisory_xact_lock_shared(hashtextextended(:id,0))'),{'id':'template:'+form_id})
+    if lock:
+        c.execute(text('SELECT pg_advisory_xact_lock(hashtextextended(:id,0))'),{'id':did})
+        c.execute(text('SELECT pg_advisory_xact_lock_shared(hashtextextended(:id,0))'),{'id':'template:'+form_id})
     case=one(c,'SELECT payload,centre_id FROM cases WHERE id=:id',id=case_id)
     if not case:policy.deny('form')
     if case['payload']['status']!='active':error('INACTIVE_CASE',409)
@@ -154,6 +186,11 @@ def save_form(c,e,body):
     definition=form['payload']
     if stage not in definition['stages']:error('FORM_CONTEXT_CONFLICT',409)
     if body.get('definitionVersion') not in (None,definition['version']):error('FORM_TEMPLATE_VERSION_CONFLICT',409)
+    return case, category, did, stage, cycle, prior, updating, definition
+
+def save_form(c,e,body):
+    case_id=body['caseId'];form_id=body['formId']
+    case,category,did,stage,cycle,prior,updating,definition=form_write_context(c,e,body,lock=True)
     fields=[f for section in definition['sections'] for f in section['fields']];values=dict(body['values'])
     protected={'name','birthDate','birthplace','gender','address','phone','father','mother','school'}
     code=one(c,'SELECT ch.child_code FROM children ch JOIN cases ca ON ca.child_id=ch.id WHERE ca.id=:id',id=case_id)['child_code']
@@ -212,6 +249,46 @@ def update_roadmap(c,e,case_id,goals,notes,expected_version):
     event(c,e,case_id,'goal',bi('مراجعة مهنية للخطة','Révision professionnelle du plan'),source=row['id'],category='roadmap')
     publish(c,e.employee_id,'ROADMAP_UPDATED',row['id'],version);audit(c,e.employee_id,'roadmap.update','roadmap',row['id'],version=version)
     return {'version':version}
+
+def editable_roadmap(c,e,case_id):
+    policy=AuthorizationService(c,e)
+    policy.require_case(case_id,'roadmap','write')
+    case=one(c,"SELECT payload FROM cases WHERE id=:id AND payload->>'status'='active'",id=case_id)
+    if not case:
+        error('INACTIVE',409)
+    roadmap=one(c,'SELECT payload,version FROM roadmaps WHERE case_id=:id FOR UPDATE',id=case_id)
+    if not roadmap:
+        policy.deny('roadmap')
+    return case['payload'],roadmap,roadmap_goals(c,case_id)
+
+def roadmap_goals(c,case_id):
+    return [r['payload'] for r in rows(c,'SELECT payload FROM roadmap_objectives WHERE case_id=:id ORDER BY id',id=case_id)]
+
+def roadmap_result(c,goals,notes,version):
+    return ChildPrivacyService(c).project({'goals':goals,'projectNotes':notes,'roadmapVersion':version})
+
+def confirm_goal(c,e,case_id,goal_id,confirmed):
+    _,roadmap,goals=editable_roadmap(c,e,case_id)
+    target=next((goal for goal in goals if goal['id']==goal_id),None)
+    if target is None:
+        AuthorizationService(c,e).deny('roadmap_goal')
+    version=roadmap['version']
+    notes=roadmap['payload'].get('notes','')
+    if target['confirmed'] != confirmed:
+        target['confirmed']=confirmed
+        version=update_roadmap(c,e,case_id,goals,notes,version)['version']
+        goals=roadmap_goals(c,case_id)
+    return roadmap_result(c,goals,notes,version)
+
+def add_goal(c,e,case_id,skill,description):
+    case,roadmap,goals=editable_roadmap(c,e,case_id)
+    if len(goals)>=50 or any(goal['skill']==skill for goal in goals):
+        error('OBJECTIVE_ALREADY_PRESENT_OR_LIMIT',409)
+    goals.append({'id':uid('goal'),'skill':skill,'description':description,'confirmed':False,
+                  'dueDate':case.get('nextDue','')})
+    notes=roadmap['payload'].get('notes','')
+    version=update_roadmap(c,e,case_id,goals,notes,roadmap['version'])['version']
+    return roadmap_result(c,roadmap_goals(c,case_id),notes,version)
 
 def add_observation(c,e,case_id,note,category):
     policy=AuthorizationService(c,e);policy.require_case(case_id,category,'write')

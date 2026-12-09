@@ -15,7 +15,7 @@ export interface JourneyEvent {
 export interface JourneyDocument {
   id: string;
   documentId: string;
-  formId: string;
+  formId: string | null;
   title: Bi;
   version: number;
   status: string;

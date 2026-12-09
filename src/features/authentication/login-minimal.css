@@ -1,0 +1,22 @@
+.minimal-login { min-height: 100dvh; display: grid; grid-template-rows: auto 1fr auto; background: #f5faf8; color: var(--text); }
+.minimal-login header { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 18px clamp(18px, 4vw, 50px); }
+.minimal-login-brand { display: inline-flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font-size: 1.2rem; font-weight: 800; }
+.minimal-login-brand img { width: 42px; height: 42px; }
+.minimal-login-ministry { width: min(248px, 30vw); margin: 0; }
+.minimal-login main { display: grid; place-items: center; padding: 22px; }
+.minimal-login form { display: grid; gap: 18px; width: min(100%, 440px); padding: clamp(24px, 4vw, 42px); border: 1px solid var(--border); border-radius: 20px; background: var(--surface); box-shadow: 0 14px 44px #16304413; }
+.minimal-login h1 { margin: 0; font-size: clamp(2rem, 3vw, 2.5rem); }
+.minimal-login form > p { margin: 0; font-size: 1rem; line-height: 1.5; }
+.minimal-login .field { margin: 0; }
+.minimal-login-field { display: grid; gap: 7px; }
+.minimal-login-field label { font-size: 0.95rem; font-weight: 650; }
+.minimal-login :is(input, .button) { min-height: 50px; font-size: 1rem; }
+.minimal-login input { width: 100%; }
+.minimal-login-password { display: flex; align-items: center; border: 1px solid var(--border); border-radius: 9px; }
+.minimal-login-password input { border: 0; background: transparent; }
+.minimal-login-password button { display: grid; place-items: center; width: 48px; height: 48px; flex: 0 0 auto; border: 0; background: transparent; color: var(--primary); cursor: pointer; }
+.minimal-login-password:focus-within { outline: 3px solid #8dcbb9; }
+.minimal-login-error { color: #8c342c; font-weight: 650; }
+.minimal-login footer { padding: 16px; text-align: center; color: var(--muted); font-size: 0.9rem; }
+@media (max-width: 700px) { .minimal-login header { flex-wrap: wrap; } .minimal-login-ministry { order: 3; width: min(220px, 70vw); margin-inline: auto; } }
+@media (max-width: 480px) { .minimal-login header { padding: 14px; } .minimal-login-brand span { font-size: 1rem; } .minimal-login form { padding: 22px; } }

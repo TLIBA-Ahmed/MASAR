@@ -1,16 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Check, Clock, SlidersHorizontal, Sparkles, Target, X, ArrowUpRight } from 'lucide-react';
+import { SlidersHorizontal, Sparkles, Target } from 'lucide-react';
 import { useWorkspace } from '../../hooks/useWorkspace';
 import { useLocale } from '../../i18n';
 import { api } from '../../services/api';
 import { aiMessage } from '../../services/aiMessages';
 import { materialLabels, stages } from '../../config/workflow';
-import { centralRecommendationEngine, type GeneratedRecommendations } from '../../services/recommendations';
-import {
-  StageRecommendationCards,
-  useStageRecommendations,
-} from './StageContextualRecommendations';
+import { centralRecommendationEngine, type GeneratedRecommendations, type StageRecommendations } from '../../services/recommendations';
+import { useActivityProposalJobs } from './ActivityProposals';
+import { RecommendationDocument } from './RecommendationDocument';
+import { useStageRecommendations } from './StageContextualRecommendations';
 import type { AssignedGroup } from '../assigned-children/AssignedChildren';
 import {
   Badge,
@@ -102,9 +101,6 @@ export function Recommendations() {
           </>
         )}
       </div>
-      {stage && caseId && (
-        <StageRecommendationCards {...stageState} caseId={caseId} stage={stage} compact={false} />
-      )}
       <div className="studio-contexts">
         {contexts.map((c) => (
           <button
@@ -137,8 +133,8 @@ export function Recommendations() {
           <Empty
             title={l('اختر مجال التوصيات', 'Choisissez le domaine de recommandation')}
             description={l(
-              'لا حاجة إلى كتابة طلب. اختر أحد السياقات المتاحة.',
-              'Aucun prompt obligatoire. Choisissez l’un des contextes disponibles.',
+              'اختر مجال الوثيقة، ثم صف ما تريد اقتراحه.',
+              'Choisissez le domaine du document, puis décrivez votre intention.',
             )}
           />
         </Panel>
@@ -154,17 +150,25 @@ export function RecommendationStudio({
   stage,
   selectionParams,
   inline = false,
+  activitySetup,
+  onDraftChange,
+  projectLanguageHint,
+  savingObjectives = false,
 }: {
   context: RecommendationContext;
   caseId: string;
   stage: Stage | null;
   selectionParams?: URLSearchParams;
   inline?: boolean;
+  activitySetup?: StageRecommendations['activitySetup'];
+  onDraftChange?: () => void;
+  projectLanguageHint?: 'ar' | 'fr';
+  savingObjectives?: boolean;
 }) {
   const { data, session, refresh } = useWorkspace();
   const { l, b, t, lang } = useLocale();
   const toast = useToast();
-  const c = data.cases.find((c) => c.id === caseId)!;
+  const c = data.cases.find((c) => c.id === caseId);
   const [routeParams] = useSearchParams();
   const params = inline ? null : (selectionParams ?? routeParams);
   const [groups, setGroups] = useState<AssignedGroup[]>([]),
@@ -185,7 +189,8 @@ export function RecommendationStudio({
     return () => abort.abort();
   }, [inline]);
   const fields = [...context.requiredInputs, ...context.optionalInputs];
-  const goals = c.goals.filter((g) => g.confirmed && g.confirmedBy && g.confirmedAt);
+  const goals = activitySetup?.goals ?? c?.goals.filter((g) => g.confirmed && g.confirmedBy && g.confirmedAt) ?? [];
+  const needsConfirmedGoals = !['documents', 'deadlines', 'coordination'].includes(context.recommendationStrategy);
   const [goalIds, setGoals] = useState(goals.map((g) => g.id)),
     [project, setProject] = useState(''),
     [workshop, setWorkshop] = useState(params?.get('workshop') ?? '');
@@ -195,9 +200,11 @@ export function RecommendationStudio({
     participants: 1,
     materials: [],
   });
+  const selectedGoals = inline ? goals.map((goal) => goal.id) : goalIds;
   const [request, setRequest] = useState(''),
     [additional, setAdditional] = useState(''),
     [generated, setGenerated] = useState<GeneratedRecommendations | null>(null),
+    [reportOpen, setReportOpen] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(false);
   const [review, setReview] = useState<{
@@ -215,7 +222,7 @@ export function RecommendationStudio({
     data.backend?.fingerprint,
     caseId,
     context.contextId,
-    goalIds,
+    selectedGoals,
     project,
     workshop,
     groupId,
@@ -225,14 +232,42 @@ export function RecommendationStudio({
     request,
     additional,
     lang,
+    projectLanguageHint,
   ]);
   current.current = formKey;
   const [resultKey, setResultKey] = useState('');
   const visible = generated && resultKey === formKey ? generated : null;
-  const materials = inline ? [] : [...new Set(data.activities.flatMap((a) => a.materials))];
+  const outputLanguage = visible?.language ?? lang;
+  const jobsState = useActivityProposalJobs(caseId, visible?.draftJobs ?? []);
+  const materials = (activitySetup?.materials ?? [...new Set(data.activities.flatMap((a) => a.materials))])
+    .filter((material) => material !== 'none');
+  const materialSelection = (
+    <details>
+      <summary>{l('المواد المتاحة', 'Matériel disponible')}</summary>
+      {materials.map((material) => (
+        <label className="studio-goal" key={material}>
+          <input
+            type="checkbox"
+            checked={constraints.materials.includes(material)}
+            onChange={(event) => {
+              const checked = event.currentTarget.checked;
+              setConstraints((previous) => ({
+                ...previous,
+                materials: checked
+                  ? [...previous.materials, material]
+                  : previous.materials.filter((value) => value !== material),
+              }));
+            }}
+          />
+          {materialLabels[material] ? b(materialLabels[material]) : material}
+        </label>
+      ))}
+    </details>
+  );
   const generate = async () => {
     setBusy(true);
     setGenerated(null);
+    setReportOpen(false);
     setError(false);
     const key = formKey;
     try {
@@ -241,7 +276,8 @@ export function RecommendationStudio({
         contextId: context.contextId,
         ...(stage ? { stageId: stage } : {}),
         language: lang,
-        goalIds,
+        goalIds: selectedGoals,
+        ...(projectLanguageHint ? { projectLanguageHint } : {}),
         ...(project ? { projectId: project } : {}),
         ...(workshop ? { workshopId: workshop } : {}),
         ...(groupId ? { groupId } : {}),
@@ -253,6 +289,8 @@ export function RecommendationStudio({
       if (current.current === key) {
         setGenerated(result);
         setResultKey(key);
+        setReportOpen(result.recommendations.length > 0);
+        if (result.draftJobs?.length) onDraftChange?.();
       }
     } catch {
       if (current.current === key) setError(true);
@@ -293,7 +331,7 @@ export function RecommendationStudio({
             }
           : null,
       );
-      await refresh();
+      void refresh();
     } catch {
       toast(
         l(
@@ -304,8 +342,19 @@ export function RecommendationStudio({
       );
     }
   };
-  const form =
-    !inline && (
+  const form = inline ? (
+    <Panel className="studio-form studio-intent">
+      <Field label={l('ما الذي تريد اقتراحه؟', 'Quelle est votre intention ?')}>
+        <textarea required minLength={3} maxLength={500} value={request}
+          onChange={(event) => setRequest(event.target.value)} dir="auto"
+          placeholder={l('صف النشاط أو الوثيقة التي تحتاجها', 'Décrivez l’activité ou le document souhaité')} />
+      </Field>
+      {fields.includes('constraints') && <Field label={l('توضيحات إضافية، اختيارية', 'Précisions complémentaires, facultatives')}>
+        <textarea maxLength={500} value={additional} onChange={(event) => setAdditional(event.target.value)} dir="auto" />
+      </Field>}
+    </Panel>
+  ) : (
+
       <aside>
         <Panel className="studio-form">
           <h2>{l(context.labelAr, context.labelFr)}</h2>
@@ -444,34 +493,17 @@ export function RecommendationStudio({
               />
             </Field>
           )}
-          {fields.includes('materials') && (
-            <details>
-              <summary>{l('المواد المتاحة', 'Matériel disponible')}</summary>
-              {materials.map((m) => (
-                <label className="studio-goal" key={m}>
-                  <input
-                    type="checkbox"
-                    checked={constraints.materials.includes(m)}
-                    onChange={() =>
-                      setConstraints({
-                        ...constraints,
-                        materials: constraints.materials.includes(m)
-                          ? constraints.materials.filter((v) => v !== m)
-                          : [...constraints.materials, m],
-                      })
-                    }
-                  />
-                  {materialLabels[m] ? b(materialLabels[m]) : m}
-                </label>
-              ))}
-            </details>
-          )}
-          {fields.includes('request') && (
-            <Field label={l('طلب إضافي، اختياري', 'Demande complémentaire, facultative')}>
+          {fields.includes('materials') && materialSelection}
+          {(
+            <Field label={l('ما الذي تريد اقتراحه؟', 'Votre intention')}>
               <textarea
+                required
+                minLength={3}
                 maxLength={500}
                 value={request}
                 onChange={(e) => setRequest(e.target.value)}
+                dir="auto"
+                placeholder={l('ما الذي تريد اقتراحه؟', 'Que souhaitez-vous proposer ?')}
               />
             </Field>
           )}
@@ -492,13 +524,10 @@ export function RecommendationStudio({
         </Panel>
       </aside>
     );
-  const resultsTitle = l('الأنشطة والموارد المقترحة', 'Activités et ressources proposées');
-  const busyLabel = l('جارٍ إعداد المقترحات…', 'Préparation des propositions…');
+  const resultsTitle = l('وثيقة التوصية', 'Document de recommandation');
+  const busyLabel = l('جاري إعداد الوثيقة…', 'Préparation du document…');
   const proposalCount = visible?.recommendations.length ?? 0;
-  const ProposalTitle = inline ? 'h4' : 'h2';
-  const generateLabel = inline
-    ? l('اقتراح أنشطة ملائمة', 'Recommander des activités')
-    : l('توليد التوصيات', 'Générer les recommandations');
+  const generateLabel = l('إنشاء وثيقة التوصية', 'Créer le document de recommandation');
   const results =
     (!inline || busy || error || visible) && (
       <div className="studio-results" role={inline ? 'region' : undefined} aria-label={inline ? resultsTitle : undefined}>
@@ -512,8 +541,8 @@ export function RecommendationStudio({
         {(!inline || proposalCount > 0) && (
           <Info>
             {l(
-              'مقترحات استشارية. القبول أو التكييف يسجل رأيك فقط؛ تُخطط التدخلات بإجراء مستقل داخل الملف.',
-              'Propositions consultatives. Accepter ou adapter enregistre seulement votre avis ; la planification se fait séparément dans le dossier.',
+              'وثيقة استشارية. القبول أو التكييف يسجل رأيك فقط؛ تُخطط التدخلات بإجراء مستقل داخل الملف.',
+              'Document consultatif. Accepter ou adapter enregistre seulement votre avis ; la planification se fait séparément dans le dossier.',
             )}
           </Info>
         )}
@@ -534,66 +563,39 @@ export function RecommendationStudio({
             ))}
           </div>
         )}
-        {visible?.recommendations.length ? (
-          visible.recommendations.map((rec) => (
-            <Panel className="proposal-card" key={rec.id}>
-              <div className="section-heading">
-                <Badge tone="green">
-                  {l('أهلية المورد متحققة', 'Éligibilité de la ressource vérifiée')}
-                </Badge>
-                <Badge>
-                  {rec.score}% · {l('ملاءمة المورد', 'pertinence de la ressource')}
-                </Badge>
-              </div>
-              <ProposalTitle>{b(rec.title!)}</ProposalTitle>
-              <p>{b(rec.summary!)}</p>
-              <div className="proposal-reasons">
-                {rec.reasons.map((r, i) => (
-                  <div key={i}>{b(r)}</div>
-                ))}
-                {rec.modelExplanation && <p>{rec.modelExplanation}</p>}
-              </div>
-              <div className="ai-source-list">
-                {rec.sources?.map((s) => (
-                  <Link key={s.id} to={s.path}>
-                    {b(s.label)}
-                    <ArrowUpRight size={12} />
-                  </Link>
-                ))}
-              </div>
-              {rec.status === 'suggested' ? (
-                <div className="proposal-actions">
-                  {(
-                    [
-                      { status: 'ACCEPTED', ar: 'قبول', fr: 'Accepter', icon: Check },
-                      { status: 'MODIFIED', ar: 'تكييف', fr: 'Adapter', icon: SlidersHorizontal },
-                      { status: 'REJECTED', ar: 'رفض', fr: 'Refuser', icon: X },
-                      { status: 'DEFERRED', ar: 'تأجيل', fr: 'Reporter', icon: Clock },
-                    ] as const
-                  ).map((action) => (
-                    <Button
-                      variant={action.status === 'ACCEPTED' ? 'primary' : 'secondary'}
-                      key={action.status}
-                      onClick={() => {
-                        setReason('');
-                        setReview({ rec, status: action.status });
-                      }}
-                    >
-                      <action.icon size={15} />
-                      {l(action.ar, action.fr)}
-                    </Button>
-                  ))}
-                </div>
-              ) : (
-                <p>
-                  <Badge tone="green">
-                    {l('حُفظ الرأي المهني', 'Avis professionnel enregistré')}
-                  </Badge>
-                </p>
-              )}
-            </Panel>
-          ))
-        ) : inline ? (
+        {visible?.recommendations.length ? (() => {
+          const rec = visible.recommendations[0];
+          const job = jobsState.data?.jobs.find((item) => item.activityId === rec.activityId
+            && visible.draftJobs?.includes(item.id));
+          const draft = job?.status === 'ready' && job.versions[0]?.status !== 'rejected'
+            ? job.versions[0]?.payload : undefined;
+          const draftPending = Boolean(rec.activityDraft && visible.draftJobs?.length
+            && (!job || job.status === 'queued' || job.status === 'running'));
+          const draftUnavailable = Boolean(job && ['failed', 'model_unavailable', 'stale'].includes(job.status));
+          return <>
+            {draftPending ? <p role="status" className="backend-status">
+              {l('يجري إعداد الوثيقة المفصلة محلياً. ستظهر بعد اكتمالها.',
+                'Le document détaillé est en préparation locale. Il apparaîtra une fois prêt.')}
+            </p> : draftUnavailable && rec.activityDraft ? <p role="alert" className="backend-status">
+              {l('تعذّر إعداد الوثيقة المفصلة. راجع حالة النموذج المحلي أو أعد المحاولة.',
+                'Le document détaillé est indisponible. Vérifiez le modèle local ou réessayez.')}
+            </p> : <RecommendationDocument recommendation={rec} context={context} language={outputLanguage}
+              intent={request} goals={goals.filter((goal) => selectedGoals.includes(goal.id)).map((goal) => goal.description)}
+              constraints={constraints} draft={draft} draftPending={draftPending} draftUnavailable={draftUnavailable} />}
+            {rec.status === 'suggested' && !draftPending && !(draftUnavailable && rec.activityDraft) ? <div className="proposal-actions recommendation-document-actions">
+              {([
+                { status: 'ACCEPTED', ar: 'قبول', fr: 'Accepter' },
+                { status: 'MODIFIED', ar: 'تكييف', fr: 'Adapter' },
+                { status: 'REJECTED', ar: 'رفض', fr: 'Refuser' },
+                { status: 'DEFERRED', ar: 'تأجيل', fr: 'Reporter' },
+              ] as const).map((action) => <Button key={action.status}
+                variant={action.status === 'ACCEPTED' ? 'primary' : 'secondary'}
+                onClick={() => { setReportOpen(false); setReason(''); setReview({ rec, status: action.status }); }}>
+                {l(action.ar, action.fr)}
+              </Button>)}
+            </div> : rec.status !== 'suggested' ? <p className="backend-status">{l('تم تسجيل الرأي المهني بشأن الوثيقة', 'Avis professionnel enregistré sur le document')}</p> : null}
+          </>;
+        })() : inline ? (
           (busy || (visible && !visible.limitations.length)) && (
             <p className="backend-status" role="status">
               {busy ? busyLabel : l('لا توجد مقترحات قابلة للعرض', 'Aucune proposition à afficher')}
@@ -613,8 +615,8 @@ export function RecommendationStudio({
                 description={
                   busy
                     ? l(
-                        'قد يستغرق الحساب المحلي بعض الوقت. ستظهر المقترحات عند اكتماله.',
-                        'Le calcul local peut prendre un peu de temps. Les propositions s’afficheront une fois terminé.',
+                        'قد يستغرق الحساب المحلي بعض الوقت. ستظهر الوثيقة عند اكتمال إعدادها.',
+                        'Le calcul local peut prendre un peu de temps. Le document apparaîtra une fois prêt.',
                       )
                     : visible
                       ? l(
@@ -622,8 +624,8 @@ export function RecommendationStudio({
                           'Toute intervention reste soumise au jugement professionnel.',
                         )
                       : l(
-                          'راجع الأهداف والمعايير، ثم استخدم زر «توليد التوصيات» أعلاه.',
-                          'Vérifiez les objectifs et les paramètres, puis utilisez le bouton « Générer les recommandations » ci-dessus.',
+                          'صف ما تريد اقتراحه، راجع الأهداف، ثم أنشئ الوثيقة.',
+                          'Décrivez votre intention, vérifiez les objectifs et créez le document.',
                         )
                 }
               />
@@ -634,32 +636,41 @@ export function RecommendationStudio({
     );
   return (
     <div className={`recommendation-studio${inline ? ' recommendation-studio-inline' : ''}`}>
+      {form}
       <div className="studio-generation-actions">
         {!inline && (
           <p>
             {l(
-              'راجع الأهداف والمعايير، ثم اضغط على «توليد التوصيات».',
-              'Vérifiez les objectifs et les paramètres, puis cliquez sur « Générer les recommandations ».',
+              'صف ما تريد اقتراحه، راجع الأهداف والمعايير، ثم أنشئ الوثيقة.',
+              'Décrivez votre intention, vérifiez les objectifs et les paramètres, puis créez le document.',
             )}
           </p>
         )}
-        <Button type="button" onClick={() => void generate()} disabled={busy}>
+        {inline && stage === 3 && materials.length > 0 && materialSelection}
+        {needsConfirmedGoals && !goals.length && <p className="backend-status" role="status">
+          {l('أكد الأهداف المهنية في المشروع الفردي قبل إنشاء الوثيقة.',
+            'Confirmez les objectifs professionnels dans le projet individualisé avant de créer le document.')}
+          {' '}<Link to={`/cases/${encodeURIComponent(caseId)}?tab=project`}>
+            {l('فتح الأهداف', 'Ouvrir les objectifs')}
+          </Link>
+        </p>}
+        <Button type="button" onClick={() => void generate()} disabled={busy || savingObjectives || request.trim().length < 3 || (needsConfirmedGoals && !goals.length)}>
           <Sparkles size={17} />
           {busy ? busyLabel : generateLabel}
         </Button>
       </div>
-      {form}
-      {results}
-      {inline && (
-        <Link className="text-link" to={`/recommendations?${new URLSearchParams({ case: caseId, context: context.contextId })}`}>
-          {l('ضبط معايير التوصية', 'Ajuster les critères de recommandation')}
-          <ArrowUpRight size={14} />
-        </Link>
-      )}
+      {inline && visible?.recommendations.length ? <>
+        <Button variant="secondary" onClick={() => setReportOpen(true)}>
+          {l('قراءة الوثيقة', 'Lire le document')}
+        </Button>
+        <Modal open={reportOpen} wide onClose={() => setReportOpen(false)} title={resultsTitle}>
+          {results}
+        </Modal>
+      </> : results}
       <Modal
         open={Boolean(review)}
         onClose={() => setReview(null)}
-        title={l('رأيك المهني حول المقترح', 'Votre avis professionnel sur la proposition')}
+        title={l('رأيك المهني حول الوثيقة', 'Votre avis professionnel sur le document')}
       >
         <form
           onSubmit={(e) => {

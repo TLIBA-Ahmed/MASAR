@@ -1,5 +1,7 @@
 # Architecture MASAR — PoC du 16 novembre 2026, enrichi le 17 novembre
 
+L’étape 3 peut préparer des fiches à partir des recommandations du même moteur central. La file et les versions sont dans PostgreSQL. Le worker traite une demande à la fois et reprend les droits de la session à l’origine de la demande. Le Model Gateway reçoit le catalogue et un contexte structuré limité, puis renvoie un classement expérimental KEV ou une sélection de passages Gemma selon la configuration. Les propositions s’ouvrent et se revoient dans la page d’étape.
+
 ## Parcours, administration et accès documentaire
 
 `/child-journey` présente la recherche et la route horizontale. Les liens professionnels ouvrent `/cases/:caseId` et les repères ouvrent `/cases/:caseId/stages/:stageId`. Les repères collectifs ouvrent `/child-journey/stages/:stageId`. La création canonique part de l’étape collective 1. Un registre administratif par code s’ouvre sous `/administration/cases/:childCode`. Les anciennes URL individuelles passent par la garde de dossier et redirigent vers le dossier ou l’étape. [Navigation et routes](JOURNEY_CENTRIC_NAVIGATION.md).

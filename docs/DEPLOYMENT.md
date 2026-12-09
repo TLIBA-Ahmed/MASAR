@@ -15,6 +15,26 @@ powershell -ExecutionPolicy Bypass -File scripts/setup-local.ps1
 
 ## Commandes séparées
 
+### Fiches d’activité de l’étape 3
+
+Appliquer la migration additive `030_activity_proposals` sur la base locale avec `python -m alembic upgrade head` depuis le dépôt. Pour essayer le parcours déterministe, lancer dans un terminal neuf depuis la racine du projet.
+
+```powershell
+$env:ACTIVITY_DRAFT_MODEL = 'demo'
+$env:RECOMMENDATION_RANKER = 'existing'
+.\scripts\start-local.ps1 -AiMode demo -ActivityDraftWorker
+```
+
+Avec un modèle Gemma installé et testé localement, sélectionner `ACTIVITY_DRAFT_MODEL=gemma4` et démarrer en mode `local`. Le classement Laya reste le réglage par défaut. Réserver `RECOMMENDATION_RANKER=kev_pilot` à un lot ayant passé le contrôle bilingue. Les valeurs doivent être reçues au démarrage de l’API et du worker. Sur une instance déjà ouverte, redémarrer ses processus avec la configuration choisie.
+
+Le worker peut aussi être lancé avec `python -m backend.workers.activity_drafts`. Il traite une fiche à la fois, reprend un bail expiré et s’arrête en mode `--once` après épuisement de la file accessible. En cas de panne, relancer le worker contre la même base. Les demandes récentes conservent leur identifiant et le worker vérifie à nouveau la session et les références. En cas de session expirée, ouvrir une session et relancer la génération depuis l’étape 3.
+
+Pour la préparation différée locale, renseigner `ACTIVITY_PREGENERATION_ENABLED=true` et `ACTIVITY_PREGENERATION_CASES` avec les identifiants des seuls dossiers synthétiques inclus. Un appel authentifié à la génération existante avec `offPeak: true` prépare ces demandes à priorité basse. Une demande interactive du même contexte reprend la place en priorité normale. Exécuter le worker avec `--off-peak` pendant la fenêtre choisie. Le mode local exige KEV autorisé pour la préparation différée. Aucun planificateur institutionnel n’est installé.
+
+Avec Compose, utiliser les profils `fullstack` et `activity-drafts`. La mémoire du gateway est configurable par `MODEL_GATEWAY_MEMORY`. La configuration Docker Gemma doit être mesurée sur son hôte.
+
+Pour revenir au réglage existant, sélectionner `ACTIVITY_DRAFT_MODEL=disabled`, `RECOMMENDATION_RANKER=existing` et `ACTIVITY_PREGENERATION_ENABLED=false`, puis redémarrer l’API. Les données de revue restent en PostgreSQL.
+
 ```powershell
 docker compose up -d --wait db
 .venv\Scripts\python.exe -m backend.bootstrap
@@ -60,3 +80,5 @@ Pour un environnement cible, retirer l'accès DB de développement, terminer TLS
 ```
 
 Saisir une phrase de chiffrement d'au moins 16 caractères, conservée séparément. Le fichier chiffré est dans `.local-data/backups`. Le test restaure le dump dans un nom temporaire généré, vérifie effectifs et empreintes puis supprime uniquement cette base de test. Il ne remplace jamais la base de démonstration. La stratégie institutionnelle de rotation, rétention, conservation des clés et restauration complète d'hôte reste à valider.
+
+La [configuration de la dictée CPU](VOICE_INPUT.md) décrit l’installation des artefacts et les essais de transcription locale.

@@ -1,0 +1,38 @@
+.recommendation-document {
+  max-width: 76ch;
+  margin-inline: auto;
+  padding: clamp(20px, 3vw, 42px);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  font-size: 1rem;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.recommendation-document > :is(section, footer) { margin-block-start: 1.6rem; }
+.recommendation-document > :is(section, footer) + :is(section, footer) {
+  border-block-start: 1px solid var(--border);
+  padding-block-start: 1.5rem;
+}
+.recommendation-document h2 { font-size: clamp(1.45rem, 2vw, 1.9rem); line-height: 1.35; }
+.recommendation-document h3 { margin-block-end: 0.6rem; font-size: 1.12rem; font-weight: 700; }
+.recommendation-document p + p { margin-block-start: 0.65rem; }
+.recommendation-document :is(ul, ol) { margin: 0.5rem 0; padding-inline-start: 1.5rem; }
+.recommendation-document li { margin-block: 0.5rem; }
+.recommendation-document a { color: var(--teal-dark); text-decoration: underline; }
+.recommendation-document-kicker { color: var(--teal-dark); font-weight: 750; }
+.recommendation-document header > p:last-child { color: var(--muted); }
+.recommendation-document .activity-guide { margin: 0; padding: 0; border: 0; background: none; }
+.recommendation-document .activity-guide h4 { display: none; }
+.recommendation-document .activity-guide dl { gap: 1rem; }
+.recommendation-document .activity-guide dt { font-size: 1.05rem; }
+.recommendation-document .activity-guide dd { font-size: 1rem; }
+.recommendation-document-actions {
+  max-width: 76ch;
+  margin-inline: auto;
+  padding-block: 1rem;
+  justify-content: center;
+}
+.recommendation-document-actions .button { min-width: 110px; }

@@ -117,6 +117,7 @@ export interface Case {
   subStages: Record<string, SubStageStatus>;
   supervised: boolean;
   projectNotes: string;
+  historicalDemo?: boolean;
   access?: ResourcePolicy;
 }
 export interface JourneyEvent {
@@ -264,8 +265,19 @@ export interface ActivitySession {
   recommendationId?: string;
 }
 export interface Recommendation {
+  activityRank?: number;
+  activityDraft?: boolean;
   runId?: string;
   modelExplanation?: string | null;
+  document?: {
+    title: Bi;
+    kind: string;
+    mode: 'deterministic' | 'local' | 'manual';
+    childCode: string;
+    stage: Stage;
+    sections: { key: string; heading: Bi; paragraphs: Bi[]; bullets: Bi[] }[];
+  };
+  activityCategory?: string;
   id: string;
   caseId: string;
   activityId: string;

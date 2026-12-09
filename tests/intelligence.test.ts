@@ -42,7 +42,7 @@ beforeEach(() => {
 
 describe('Politique hybride partagée', () => {
   it('croise identité, métier, centre, affectation, permissions et attributs', () => {
-    expect(authorizedCases(data, educator)).toHaveLength(32);
+    expect(authorizedCases(data, educator)).toHaveLength(132);
     expect(authorizedCases(data, createDemoSession('p6', data)).map((c) => c.id)).toEqual([
       'CDIS-024',
     ]);
@@ -55,7 +55,7 @@ describe('Politique hybride partagée', () => {
     data.assignments = data.assignments.filter((a) => a.professionalId !== educator.userId);
     expect(authorizedCases(data, educator)).toHaveLength(0);
     const admin = createDemoSession('p4', data);
-    expect(authorizedCases(data, admin)).toHaveLength(32);
+    expect(authorizedCases(data, admin)).toHaveLength(132);
     expect(
       authorizedCases(data, {
         ...admin,
@@ -483,7 +483,7 @@ describe('Validation humaine, dossier et persistance', () => {
     expect(migrated.submissions).toEqual(data.submissions);
     expect(migrated.children).toEqual(data.children);
     expect(migrated.resources.length).toBeGreaterThan(0);
-    expect(migrated.cases).toHaveLength(40);
+    expect(migrated.cases).toHaveLength(140);
     expect(forms.slice(0, 15).map((form) => form.id)).toEqual(
       Array.from({ length: 15 }, (_, index) => `F${String(index + 1).padStart(2, '0')}`),
     );

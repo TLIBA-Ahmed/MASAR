@@ -27,5 +27,64 @@
       "body": "Merci à toutes les deux. Je mets la préparation des cartes et de la fiche à l’ordre du jour de notre réunion.",
       "date": "2026-11-14T09:55:00"
     }
+  ],
+  "private_conversations": [
+    {
+      "id": "conv-demo-khaled-amina",
+      "title": { "ar": "محادثة خاصة", "fr": "Conversation privée" },
+      "members": ["p3", "p1"],
+      "messages": [
+        {
+          "id": "msg-demo-khaled-amina-1",
+          "authorId": "p3",
+          "body": "Amina, as-tu un créneau pour revoir la fiche d’information destinée aux familles ?",
+          "date": "2026-11-14T10:05:00"
+        },
+        {
+          "id": "msg-demo-khaled-amina-2",
+          "authorId": "p1",
+          "body": "Je suis disponible à 14 h. On pourra vérifier ensemble les horaires et le contact du centre.",
+          "date": "2026-11-14T10:12:00"
+        }
+      ]
+    },
+    {
+      "id": "conv-demo-khaled-nadia",
+      "title": { "ar": "محادثة خاصة", "fr": "Conversation privée" },
+      "members": ["p3", "p2"],
+      "messages": [
+        {
+          "id": "msg-demo-khaled-nadia-1",
+          "authorId": "p3",
+          "body": "Nadia, peux-tu relire la consigne pour les cartes d’émotions avant l’atelier ?",
+          "date": "2026-11-14T10:10:00"
+        },
+        {
+          "id": "msg-demo-khaled-nadia-2",
+          "authorId": "p2",
+          "body": "Oui. Je proposerai une consigne courte avec un exemple pour lancer l’activité.",
+          "date": "2026-11-14T10:16:00"
+        }
+      ]
+    },
+    {
+      "id": "conv-demo-khaled-sana",
+      "title": { "ar": "محادثة خاصة", "fr": "Conversation privée" },
+      "members": ["p3", "p4"],
+      "messages": [
+        {
+          "id": "msg-demo-khaled-sana-1",
+          "authorId": "p3",
+          "body": "Sana, la salle polyvalente est-elle libre à 10 h pour l’atelier ?",
+          "date": "2026-11-14T10:18:00"
+        },
+        {
+          "id": "msg-demo-khaled-sana-2",
+          "authorId": "p4",
+          "body": "Oui, elle est réservée pour l’équipe. Le matériel sera disponible à l’accueil.",
+          "date": "2026-11-14T10:25:00"
+        }
+      ]
+    }
   ]
 }

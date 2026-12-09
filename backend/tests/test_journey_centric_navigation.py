@@ -1,3 +1,6 @@
+import hashlib
+import json
+from io import BytesIO
 from uuid import uuid4
 
 import pytest
@@ -155,6 +158,56 @@ def test_registration_is_scoped_to_the_registrar_and_verified_centre(client, emp
         assert record['centre_id'] == centre
         assert record['role_id'] == (None if role == 'regional_admin' else role)
         assert one(connection, "SELECT 1 FROM audit_events WHERE action='case.create' AND resource_id=:id", id=registration['id'])
+
+
+@pytest.mark.parametrize('media_type', ['text/plain','application/pdf'])
+def test_registration_attachment_is_optional_private_and_visible_in_stage_one(client, media_type):
+    from pypdf import PdfWriter
+    from backend.documents import private_file
+
+    if media_type=='application/pdf':
+        pdf=PdfWriter()
+        pdf.add_blank_page(width=200,height=200)
+        stream=BytesIO()
+        pdf.write(stream)
+        filename,raw='synthetic.pdf',stream.getvalue()
+    else:
+        filename,raw='synthetic.txt',b'Document fictif pour tester le parcours.'
+
+    path='/api/v1/cases/with-document'
+    label='Synthetic attachment '+uuid4().hex
+    form={'registration':json.dumps({'name':{'ar':label,'fr':label},'birthDate':'2013-05-01'}),'language':'fr'}
+    login(client,'p3')
+    with transaction(principal='admin') as c:
+        count=one(c,'SELECT count(*) AS total FROM cases')['total']
+    bad=client.post(path,data=form,files={'file':(filename,b'\xff\x00unreadable',media_type)})
+    assert bad.status_code==422
+    with transaction(principal='admin') as c:
+        assert one(c,'SELECT count(*) AS total FROM cases')['total']==count
+    result=client.post(path,data=form,files={'file':(filename,raw,media_type)})
+    assert result.status_code==200,result.text
+    assert label not in result.text and filename not in result.text
+    case=result.json()
+    assert case['child_code_pending'] and case['child_code'].startswith('CH-')
+    version=case['attachment']['version_id']
+    assert case['attachment']['status']=='draft'
+    case_path='/api/v1/cases/'+case['id']
+    with transaction(principal='admin') as c:
+        original=one(c,'SELECT storage_reference,sha256 FROM protected_originals WHERE version_id=:id',id=version)
+    assert original['sha256']==hashlib.sha256(raw).hexdigest()
+    assert private_file(original['storage_reference']).read_bytes()==raw
+    stage=client.get(case_path+'/journey/stages/1').json()['checkpoint']
+    doc=next(item for item in stage['documents'] if item['id']==version)
+    assert doc['title']['fr']=='Document joint à l’enregistrement' and doc['formId'] is None
+    opened=client.get(f'{case_path}/journey/documents/{version}/open')
+    assert opened.status_code==200,opened.text
+    original_path=opened.json()['path']
+    assert client.get(original_path).status_code==200
+    login(client,'p5')
+    assert client.get(original_path).status_code==404
+    login(client,'demo-regional-admin')
+    assert client.post(path,data=form,files={'file':(filename,raw,media_type)}).status_code==404
+    assert client.get(original_path).status_code==404
 
 
 def test_national_role_denies_registration_even_with_another_active_role(client):

@@ -21,13 +21,13 @@ export async function chooseDemoWorkplace(page: Page, profile = 'p3') {
   await page.locator('.login-content select').selectOption(profile);
   await page.getByLabel(/Code d’accès de démo/).fill(demoCode(profile));
 }
-export async function enterDemo(page: Page, profile = 'p3') {
+export async function enterDemo(page: Page, profile = 'p3', workspaceTimeout = 30000) {
   await page.goto('/');
   await chooseDemoWorkplace(page, profile);
   await page.getByRole('button', { name: demoLoginButton, exact: true }).click();
   await expect(
     page.getByRole('heading', { name: "Suivi du parcours de l'enfant", exact: true }),
-  ).toBeVisible({ timeout: 30000 });
+  ).toBeVisible({ timeout: workspaceTimeout });
 }
 
 export async function leaveDemo(page: Page) {

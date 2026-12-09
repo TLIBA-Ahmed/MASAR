@@ -29,12 +29,20 @@ services:
       POSTGRES_PORT: 5432
       POSTGRES_DB: ${POSTGRES_DB:-masar}
       POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD}
+      POSTGRES_APP_POOL_SIZE: ${POSTGRES_APP_POOL_SIZE:-8}
+      POSTGRES_APP_POOL_OVERFLOW: ${POSTGRES_APP_POOL_OVERFLOW:-4}
       SESSION_SECRET: ${SESSION_SECRET}
       IDENTITY_MODE: demo
       ENABLE_PROFESSIONAL_NETWORK: ${ENABLE_PROFESSIONAL_NETWORK:-true}
       AI_MODE: ${AI_MODE:-demo}
+      RECOMMENDATION_RANKER: ${RECOMMENDATION_RANKER:-existing}
+      ACTIVITY_DRAFT_MODEL: ${ACTIVITY_DRAFT_MODEL:-disabled}
+      ACTIVITY_PREGENERATION_ENABLED: ${ACTIVITY_PREGENERATION_ENABLED:-false}
+      ACTIVITY_PREGENERATION_WINDOW: ${ACTIVITY_PREGENERATION_WINDOW:-22:00-06:00}
+      ACTIVITY_PREGENERATION_CASES: ${ACTIVITY_PREGENERATION_CASES:-}
       MODEL_GATEWAY_URL: http://model-gateway:8001
       MODEL_GATEWAY_TOKEN: ${MODEL_GATEWAY_TOKEN}
+      MASAR_VOICE_MAX_SECONDS: ${MASAR_VOICE_MAX_SECONDS:-60}
       ALLOWED_ORIGINS: http://127.0.0.1:${MASAR_HTTP_PORT:-5180},http://localhost:${MASAR_HTTP_PORT:-5180}
     volumes:
       - ./.local-data/private:/app/.local-data/private
@@ -51,11 +59,14 @@ services:
     environment:
       MODEL_GATEWAY_TOKEN: ${MODEL_GATEWAY_TOKEN}
       MODEL_THREADS: 4
+      GEMMA_CPU_TIMEOUT_SECONDS: ${GEMMA_CPU_TIMEOUT_SECONDS:-100}
+      ACTIVITY_DRAFT_MODEL: ${ACTIVITY_DRAFT_MODEL:-disabled}
+      MASAR_VOICE_MAX_SECONDS: ${MASAR_VOICE_MAX_SECONDS:-60}
       USER: masar-cpu
     volumes:
       - ./infrastructure/model_artifacts:/app/infrastructure/model_artifacts:ro
     networks: [inference]
-    mem_limit: 4g
+    mem_limit: ${MODEL_GATEWAY_MEMORY:-4g}
     cpus: 4
     pids_limit: 128
   worker:
@@ -74,6 +85,18 @@ services:
       MODEL_GATEWAY_TOKEN: ${MODEL_GATEWAY_TOKEN}
     volumes:
       - ./.local-data/private:/app/.local-data/private
+    networks: [data, inference]
+    depends_on:
+      db:
+        condition: service_healthy
+    mem_limit: 512m
+  activity-drafts:
+    profiles: [activity-drafts]
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: [python, -m, backend.workers.activity_drafts, --off-peak]
+    environment: *api-environment
     networks: [data, inference]
     depends_on:
       db:

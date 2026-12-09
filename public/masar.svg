@@ -1,1 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><rect width="64" height="64" rx="18" fill="#123e53"/><path d="M16 45V30c0-12 20-12 20 0v8c0 9 12 9 12 0V19" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/><circle cx="48" cy="18" r="5" fill="#f6ad16"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="24 24 208 208" fill="none" role="img" aria-labelledby="masar-logo-title">
+  <title id="masar-logo-title">MASAR — passage ouvert</title>
+  <path d="M40 184V40H168V88H144V64H64V184H40Z" fill="#123E53"/>
+  <path d="M88 216V88H216V216H192V112H112V216H88Z" fill="#24765E"/>
+  <path d="M40 184H64V200H40V184Z" fill="#F4B942"/>
+</svg>

@@ -15,7 +15,6 @@ import {
 } from '../../components/ui';
 import { recordEvent } from '../../services/actions';
 import { requireCase } from '../../services/auth';
-import { RecommendationLink } from '../../components/recommendations/RecommendationLink';
 import { bi } from '../../types';
 export function Interventions() {
   const { l, b, t, date } = useLocale();
@@ -44,12 +43,6 @@ export function Interventions() {
         )}
         actions={
           <div className="heading-actions">
-            <RecommendationLink
-              contexts={['social-intervention', 'support-activities']}
-              caseId={caseId || undefined}
-            >
-              {t('recommendations')}
-            </RecommendationLink>
             <Button onClick={() => setOpen(true)}>
               <Plus size={16} />
               {l('تدخل جديد', 'Nouvelle intervention')}

@@ -42,6 +42,10 @@
 
 ## Activités et intelligence
 
+- Valider séparément en arabe et en français la qualité de classement et d’abstention de KEV. Fournir un jeu d’annotations professionnelles et des seuils sur des dossiers ou scénarios distincts. Les exemples synthétiques servent aux essais techniques.
+- Valider la structure des fiches, les objectifs présentés, la qualité des passages choisis par Gemma, le temps de correction et le circuit professionnel d’approbation.
+- Définir le périmètre pilote, l’identité de service autorisée, les heures creuses, la conservation, et les règles de pré-génération et d’export avant activation institutionnelle.
+
 - Fournir le Kit ADO et les référentiels autorisés, licences, catégories, critères de validation et consignes de sécurité.
 - Valider les tranches d’âge, formats, matériels et conditions des activités ; les valeurs actuelles sont des exemples.
 - Confirmer la liste des compétences, la formulation des objectifs et les critères de rapprochement.
@@ -59,7 +63,7 @@ Les durées, affectations de formulaires et conditions du prototype sont modifia
 
 - Accueil géographique : fournir le registre officiel des CDIS et leurs rattachements ; valider les frontières de référence pour l'usage institutionnel (la carte locale provient du jeu geoBoundaries représentant 2017). Les trois centres conservés sont synthétiques et signalés comme tels. Confirmer le parcours e-Houwiya officiel, le circuit multi-centres et la matrice d'affectations avant toute intégration réelle.
 
-- Identité : confirmer la matrice `child.identity.read/write`, la séparation prénom/nom des héritages sans découpe arbitraire, la conservation des alias et le rapprochement humain entre prises en charge successives. Aucun rapprochement par nom, famille ou adresse n'est automatisé.
+- Identité : confirmer la matrice `child.identity.read/write`, notamment la lecture détaillée provisoire accordée à l’éducateur ou psychologue qui a enregistré le dossier et reste son référent directement affecté. La révocation du scope ou de l’affectation retire cette lecture. Confirmer aussi la séparation prénom/nom des héritages sans découpe arbitraire, la conservation des alias et le rapprochement humain entre prises en charge successives. Aucun rapprochement par nom, famille ou adresse n'est automatisé.
 - Synthèses : confirmer les métiers/auteurs de revue, l'éventuelle règle de double validation, la périodicité de revue, la conservation des versions et les modalités de traduction professionnelle des récits. La démo autorise la revue par l'auteur, conserve les citations dans leur langue de saisie et ne certifie pas une synthèse clinique.
 - Documents : confirmer les modalités d'une éventuelle consultation d'originaux identifiants, limitée à une rubrique et une finalité dédiées. Le circuit général livré ne fournit que des vues textuelles pseudonymisées ; l'OCR de scans n'est pas ajouté.
 

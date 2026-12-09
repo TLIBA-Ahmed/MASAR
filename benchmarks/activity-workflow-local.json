@@ -1,0 +1,274 @@
+{
+  "scope": "isolated synthetic PostgreSQL, deterministic mode, independent sessions of one authorized synthetic employee, in-process HTTP",
+  "host_cpu_threads": 16,
+  "host_ram_gib": 15.6,
+  "ranking_and_enqueue": {
+    "wall_seconds": 4.554,
+    "peak_process_tree_mib": 150.7
+  },
+  "queue_wait": [
+    {
+      "wait_seconds": 1.875738,
+      "status": "ready"
+    },
+    {
+      "wait_seconds": 3.640337,
+      "status": "ready"
+    },
+    {
+      "wait_seconds": 4.872951,
+      "status": "ready"
+    }
+  ],
+  "worker": {
+    "wall_seconds": 4.472,
+    "peak_process_tree_mib": 150.7
+  },
+  "reads": [
+    {
+      "parallel_reads": 1,
+      "http_errors": 0,
+      "median_ms": 2308.3,
+      "max_ms": 39835.0,
+      "operations": [
+        [
+          "roadmap",
+          200,
+          2364.5
+        ],
+        [
+          "case",
+          200,
+          2223.6
+        ],
+        [
+          "catalogue_workspace",
+          200,
+          39835.0
+        ],
+        [
+          "stage_recommendations",
+          200,
+          2638.3
+        ],
+        [
+          "job_and_draft",
+          200,
+          1215.3
+        ],
+        [
+          "draft_list",
+          200,
+          2252.1
+        ]
+      ],
+      "wall_seconds": 50.53,
+      "peak_process_tree_mib": 176.9
+    },
+    {
+      "parallel_reads": 5,
+      "http_errors": 0,
+      "median_ms": 6678.0,
+      "max_ms": 87967.0,
+      "operations": [
+        [
+          "roadmap",
+          200,
+          6678.0
+        ],
+        [
+          "case",
+          200,
+          6679.6
+        ],
+        [
+          "catalogue_workspace",
+          200,
+          87967.0
+        ],
+        [
+          "stage_recommendations",
+          200,
+          5817.2
+        ],
+        [
+          "job_and_draft",
+          200,
+          3245.3
+        ]
+      ],
+      "wall_seconds": 87.972,
+      "peak_process_tree_mib": 181.3
+    },
+    {
+      "parallel_reads": 10,
+      "http_errors": 0,
+      "median_ms": 15589.55,
+      "max_ms": 87953.4,
+      "operations": [
+        [
+          "roadmap",
+          200,
+          15142.7
+        ],
+        [
+          "case",
+          200,
+          15830.9
+        ],
+        [
+          "catalogue_workspace",
+          200,
+          87953.4
+        ],
+        [
+          "stage_recommendations",
+          200,
+          13594.7
+        ],
+        [
+          "job_and_draft",
+          200,
+          6712.6
+        ],
+        [
+          "draft_list",
+          200,
+          10969.9
+        ],
+        [
+          "roadmap",
+          200,
+          17467.6
+        ],
+        [
+          "case",
+          200,
+          16710.8
+        ],
+        [
+          "catalogue_workspace",
+          200,
+          86936.4
+        ],
+        [
+          "stage_recommendations",
+          200,
+          15348.2
+        ]
+      ],
+      "wall_seconds": 87.959,
+      "peak_process_tree_mib": 195.7
+    },
+    {
+      "parallel_reads": 20,
+      "http_errors": 0,
+      "median_ms": 9597.25,
+      "max_ms": 57487.4,
+      "operations": [
+        [
+          "roadmap",
+          200,
+          8191.0
+        ],
+        [
+          "case",
+          200,
+          8974.5
+        ],
+        [
+          "catalogue_workspace",
+          200,
+          54419.1
+        ],
+        [
+          "stage_recommendations",
+          200,
+          7393.0
+        ],
+        [
+          "job_and_draft",
+          200,
+          6381.5
+        ],
+        [
+          "draft_list",
+          200,
+          6943.6
+        ],
+        [
+          "roadmap",
+          200,
+          9465.1
+        ],
+        [
+          "case",
+          200,
+          8299.6
+        ],
+        [
+          "catalogue_workspace",
+          200,
+          54786.8
+        ],
+        [
+          "stage_recommendations",
+          200,
+          9271.5
+        ],
+        [
+          "job_and_draft",
+          200,
+          6263.1
+        ],
+        [
+          "draft_list",
+          200,
+          7261.3
+        ],
+        [
+          "roadmap",
+          200,
+          14751.1
+        ],
+        [
+          "case",
+          200,
+          10686.7
+        ],
+        [
+          "catalogue_workspace",
+          200,
+          57487.4
+        ],
+        [
+          "stage_recommendations",
+          200,
+          10086.3
+        ],
+        [
+          "job_and_draft",
+          200,
+          11817.1
+        ],
+        [
+          "draft_list",
+          200,
+          11509.0
+        ],
+        [
+          "roadmap",
+          200,
+          9729.4
+        ],
+        [
+          "case",
+          200,
+          9768.0
+        ]
+      ],
+      "wall_seconds": 57.531,
+      "peak_process_tree_mib": 209.6
+    }
+  ]
+}

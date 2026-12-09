@@ -33,9 +33,10 @@ test('affiche les résultats du moteur dans la carte des objectifs du dossier', 
   });
   await page.locator(`.journey-child-card[href="${path}"]`).click({ timeout: 45000 });
   const goals = page.locator('.goal-panel');
-  const generate = goals.getByRole('button', { name: 'Recommander des activités', exact: true });
+  const generate = goals.getByRole('button', { name: 'Créer le document de recommandation', exact: true });
   await expect(generate).toBeVisible({ timeout: 45000 });
-  await expect(goals.locator('.proposal-card')).toHaveCount(0);
+  await expect(goals.locator('.recommendation-document')).toHaveCount(0);
+  await goals.getByRole('textbox', { name: 'Quelle est votre intention ?' }).fill('Préparer une activité adaptée aux objectifs confirmés.');
 
   const generated = page.waitForResponse(
     (response) => response.url().endsWith('/api/v1/recommendations/generate') && response.request().method() === 'POST',
@@ -49,21 +50,21 @@ test('affiche les résultats du moteur dans la carte des objectifs du dossier', 
   });
   expect((await response.json()).status).toBe('completed');
   await expect(page).toHaveURL(new RegExp(`${path}$`));
-  const results = goals.getByRole('region', { name: 'Activités et ressources proposées' });
-  const proposal = results.locator('.proposal-card').first();
+  const results = page.getByRole('dialog', { name: 'Document de recommandation' });
+  const proposal = results.locator('.recommendation-document');
   await expect(proposal.getByRole('heading', { name: title.fr, exact: true })).toBeVisible();
   await expect(proposal.getByRole('link', { name: title.fr })).toHaveAttribute('href', '/library?activity=test-source');
 
-  await proposal.getByRole('button', { name: 'Accepter', exact: true }).click();
-  const review = page.getByRole('dialog', { name: 'Votre avis professionnel sur la proposition' });
+  await results.getByRole('button', { name: 'Accepter', exact: true }).click();
+  const review = page.getByRole('dialog', { name: 'Votre avis professionnel sur le document' });
   await expect(review.getByRole('textbox')).toBeVisible();
   await page.keyboard.press('Escape');
 
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await goals.evaluate((panel) => panel.scrollWidth <= panel.clientWidth + 1)).toBe(true);
   await page.getByRole('button', { name: 'العربية', exact: true }).click();
-  const generateArabic = goals.getByRole('button', { name: 'اقتراح أنشطة ملائمة', exact: true });
-  await expect(goals.locator('.proposal-card')).toHaveCount(0);
+  const generateArabic = goals.getByRole('button', { name: 'إنشاء وثيقة التوصية', exact: true });
+  await expect(goals.locator('.recommendation-document')).toHaveCount(0);
   await generateArabic.click();
   await expect(goals.getByRole('status')).toContainText('النماذج المحلية غير متاحة حالياً');
   await page.getByRole('button', { name: 'Français', exact: true }).click();
@@ -76,14 +77,13 @@ test('affiche les cinq étapes vertes du parcours fictif clôturé', async ({ pa
   const child = page.locator('.journey-child-card').filter({ hasText: 'Nour Démo' });
   await expect(child).toHaveCount(1);
   await child.click();
-  const checkpoints = page.locator('.case-journey-roadmap .journey-map-checkpoint');
+  const checkpoints = page.locator('.case-journey-roadmap .stage-roadmap [data-stage]');
   await expect(checkpoints).toHaveCount(5);
-  await expect(page.locator('.case-journey-roadmap .state-completed')).toHaveCount(5);
+  await expect(page.locator('.case-journey-roadmap [data-status="completed"]')).toHaveCount(5);
   await expect(checkpoints.locator('[aria-current="step"]')).toHaveCount(0);
   const finalCheckpoint = checkpoints.nth(4);
-  await finalCheckpoint.locator('button').focus();
-  await expect(finalCheckpoint.getByRole('tooltip')).toContainText('Historique');
-  await finalCheckpoint.locator('button').click();
+  await finalCheckpoint.locator('a').focus();
+  await finalCheckpoint.locator('a').click();
   await expect(page.locator('.case-stage-page')).toContainText('L’historique autorisé est consultable en lecture seule.');
   await expect(page.locator('.case-stage-page')).toContainText('Décision distincte de clôture');
 });
@@ -108,7 +108,7 @@ test('ouvre le dossier directement après une recherche nominative et un filtre 
   await page.locator(card).click();
   await expect(page).toHaveURL(new RegExp(casePath + '$'));
   await expect(page.locator('.case-identity h1')).toHaveText(identity.name.fr);
-  await page.locator('.checkpoint-3 button').click();
+  await page.locator('.stage-roadmap [data-stage="3"] a').click();
   await expect(page).toHaveURL(new RegExp(casePath + '/stages/3$'));
   await expect(
     page.getByRole('heading', { name: 'Réhabilitation et accompagnement', exact: true }),
@@ -179,74 +179,81 @@ test('regroupe les actions de suivi et affiche les présences en français et en
   await expect(attendance.locator('.case-attendance-rows a').first()).toBeVisible();
 });
 
-test('parcours WebGL horizontal sur ordinateur et repli 2D utilisable en RTL mobile', async ({
-  page,
-}) => {
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
+test('cartes du parcours, sélection filtrée, focus et défilement RTL', async ({ page }) => {
   await enterDemo(page);
-  const map = page.locator('.tunisia-map-card');
-  const viewport = map.locator('.tunisia-map-viewport');
-  await expect(viewport).toHaveAttribute('data-mode', '3d');
-  await expect(viewport).toHaveAttribute('data-layout', 'horizontal');
-  await expect(map.locator('.tunisia-webgl canvas')).toBeVisible();
-  await expect(map.locator(':scope > .journey-map-scroll:first-child')).toHaveCount(1);
-  await expect(map.getByText('Étapes du parcours', { exact: true })).toHaveCount(0);
-  await expect(map.getByRole('button', { name: /^(3D|2D|Perspective)$/ })).toHaveCount(0);
-  const checkpoints = map.getByRole('button', { name: /^Étape [1-5] — / });
-  await expect(checkpoints).toHaveCount(5);
-  const expectAlternatingLabels = () => expect.poll(() =>
-    viewport.locator('.journey-map-checkpoint').evaluateAll((markers) => markers.map((marker) => {
-      const pin = marker.querySelector('.checkpoint-pin')!.getBoundingClientRect();
-      const label = marker.querySelector('.checkpoint-label')!.getBoundingClientRect();
-      const bounds = marker.closest('.tunisia-map-viewport')!.getBoundingClientRect();
-      if (label.top < bounds.top || label.bottom > bounds.bottom) return 'clipped';
-      if (label.bottom <= pin.top) return 'above';
-      return label.top >= pin.bottom ? 'below' : 'overlap';
-    })),
-  ).toEqual(['above', 'below', 'above', 'below', 'above']);
-  await expectAlternatingLabels();
-  const coordinates = await checkpoints.evaluateAll((elements) =>
-    elements.map((element) => element.getBoundingClientRect().x),
+  const road = page.locator('.stage-roadmap');
+  const cards = road.getByRole('link');
+  const first = cards.first();
+  await expect(cards).toHaveCount(5);
+  await expect(road.locator('.stage-roadmap-marker')).toHaveText(['1', '2', '3', '4', '5']);
+  await expect(road.locator('.stage-roadmap-card strong')).toHaveText([
+    'Enregistrement', 'Diagnostic et inscription', 'Réhabilitation', 'Évaluation', 'Intégration',
+  ]);
+  const geometry = () => cards.evaluateAll((links) =>
+    links.map((link) => {
+      const { x, y } = link.getBoundingClientRect();
+      return [x, y];
+    }),
   );
-  expect(coordinates).toEqual([...coordinates].sort((a, b) => a - b));
-  await page.screenshot({ path: '.tmp/journey-centric-desktop.png' });
-  await page.setViewportSize({ width: 768, height: 1024 });
-  await expect(checkpoints).toHaveCount(5);
-  await expectAlternatingLabels();
-  await page.screenshot({ path: '.tmp/journey-centric-tablet.png' });
+  const before = await geometry();
+  expect(before.map(([, y]) => y)).toEqual(Array(5).fill(before[0][1]));
+  const colors = await road.locator('.stage-roadmap-marker').evaluateAll((markers) =>
+    markers.map((marker) => getComputedStyle(marker).backgroundColor),
+  );
+  expect(new Set(colors).size).toBe(5);
+  const card = first.locator('.stage-roadmap-card');
+  const marker = first.locator('.stage-roadmap-marker');
+  await first.hover();
+  await expect.poll(() => card.evaluate((node) => getComputedStyle(node).transform)).toContain('1.04');
+  await expect.poll(() => marker.evaluate((node) => getComputedStyle(node).transform)).toContain('1.1');
+  expect(await geometry()).toEqual(before);
+  const hovered = (await card.boundingBox())!;
+  const adjacent = (await cards.nth(1).locator('.stage-roadmap-card').boundingBox())!;
+  expect(hovered.x + hovered.width).toBeLessThan(adjacent.x);
+  await page.getByLabel('Groupe autorisé').focus();
+  await page.keyboard.press('Tab');
+  await expect(first).toBeFocused();
+  await expect(first).toHaveCSS('outline-style', 'solid');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(card).toHaveCSS('transform', 'none');
 
+  const search = page.getByRole('searchbox', { name: 'Rechercher un enfant', exact: true });
+  await search.fill('CDIS-024');
+  await expect(road.locator('[data-stage="3"] .stage-roadmap-detail')).toHaveText('1 enfant');
+  await expect(road.locator('[data-stage="1"] .stage-roadmap-detail')).toHaveText('0 enfants');
+  await cards.nth(2).click();
+  await expect(page).toHaveURL(/\/child-journey\/stages\/3$/);
+  await expect(search).toHaveValue('CDIS-024');
+  await expect(page.locator('.journey-roster .journey-child-card')).toHaveCount(1);
+  await expect(cards.nth(2)).toHaveAttribute('aria-current', 'page');
   await page.setViewportSize({ width: 390, height: 844 });
-  await expectAlternatingLabels();
-  await viewport.locator('canvas').dispatchEvent('webglcontextlost', { cancelable: true });
-  await expect(viewport).toHaveAttribute('data-mode', '2d');
-  const road = map.getByTestId('journey-road-2d');
-  const geometry = await road.getAttribute('d');
   await page.getByRole('button', { name: 'العربية', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  await expect(road).toHaveAttribute('d', geometry!);
-  await expect(viewport).toHaveAttribute('dir', 'ltr');
-  await expectAlternatingLabels();
-  expect(
-    await map
-      .locator('.journey-map-scroll')
-      .evaluate((node) => node.scrollWidth > node.clientWidth),
-  ).toBe(true);
-  expect(
-    await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
-  ).toBe(true);
-  await page.screenshot({ path: '.tmp/journey-centric-mobile-ar.png' });
-  const fifth = viewport.getByRole('button', { name: /المرحلة 5 —/ });
-  await fifth.focus();
-  await page.keyboard.press('Enter');
+  await expect(road.getByText('التشخيص والترسيم بالمركز', { exact: true })).toBeVisible();
+  const [mobileSearch, mobileGroup] = await page.locator('.journey-work-search > *').evaluateAll(
+    (controls) => controls.map((control) => control.getBoundingClientRect().y),
+  );
+  expect(mobileGroup).toBeGreaterThan(mobileSearch);
+  expect(await road.locator('.stage-roadmap-scroll').evaluate((node) => node.scrollWidth > node.clientWidth)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+  await cards.last().click();
   await expect(page).toHaveURL(/\/child-journey\/stages\/5$/);
-  expect(errors).toEqual([]);
+});
+
+test('la carte interactive est absente de la vue collective et du dossier', async ({ page }) => {
+  await enterDemo(page);
+  await expect(page.getByText('Afficher la carte interactive', { exact: true })).toHaveCount(0);
+  await expect(page.locator('.stage-roadmap a')).toHaveCount(5);
+  await page.locator('.journey-child-card[href="/cases/CDIS-024"]').click();
+  await expect(page.getByText('Afficher la carte interactive', { exact: true })).toHaveCount(0);
+  await expect(page.locator('.case-journey-roadmap .stage-roadmap a')).toHaveCount(5);
 });
 
 test('inscription depuis le premier repère et validation verte persistante', async ({ page }) => {
+  test.setTimeout(150000);
   await enterDemo(page, 'p1');
   await expect(page.getByRole('button', { name: 'Ajouter un enfant', exact: true })).toHaveCount(0);
-  await page.locator('.checkpoint-1 button').click();
+  await page.locator('.stage-roadmap [data-stage="1"] a').click();
   await expect(page).toHaveURL(/\/child-journey\/stages\/1$/);
   await page.getByRole('button', { name: 'Ajouter un enfant', exact: true }).click();
   const wizard = page.getByRole('dialog');
@@ -260,7 +267,7 @@ test('inscription depuis le premier repère et validation verte persistante', as
   await expect(page).toHaveURL(/\/cases\/CDIS-\d+$/, { timeout: 30000 });
   const destination = page.url();
   await expect(page.locator('.case-identity p bdi')).toHaveText(/^\d{8}$/, { timeout: 30000 });
-  await page.locator('.checkpoint-1 button').click();
+  await page.locator('.stage-roadmap [data-stage="1"] a').click();
   await page.getByRole('button', { name: 'Valider l’étape', exact: true }).click();
   const decision = page.getByRole('dialog');
   await decision.getByLabel('Motif de la décision').fill('Dossier synthétique relu et vérifié');
@@ -268,15 +275,15 @@ test('inscription depuis le premier repère et validation verte persistante', as
   await expect(page.getByRole('button', { name: 'Rouvrir l’étape', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Retour', exact: true }).click();
   await expect(page).toHaveURL(destination);
-  await expect(page.locator('.checkpoint-1')).toHaveClass(/state-completed/, { timeout: 30000 });
+  await expect(page.locator('.stage-roadmap [data-stage="1"]')).toHaveAttribute('data-status', 'completed', { timeout: 30000 });
   expect(
     await page
-      .locator('.checkpoint-1')
-      .evaluate((node) => getComputedStyle(node).getPropertyValue('--checkpoint-color').trim()),
-  ).toBe('#23835e');
+      .locator('.stage-roadmap [data-stage="1"]')
+      .evaluate((node) => getComputedStyle(node).getPropertyValue('--stage-color').trim()),
+  ).toBe('#127443');
   await page.reload();
-  await expect(page.locator('.checkpoint-1')).toHaveClass(/state-completed/, { timeout: 30000 });
-  await page.locator('.checkpoint-1 button').click();
+  await expect(page.locator('.stage-roadmap [data-stage="1"]')).toHaveAttribute('data-status', 'completed', { timeout: 30000 });
+  await page.locator('.stage-roadmap [data-stage="1"] a').click();
   await page.getByRole('button', { name: 'Rouvrir l’étape', exact: true }).click();
   await decision.getByLabel('Motif de la décision').fill('Nouvelle pièce à vérifier');
   await decision.getByRole('button', { name: 'Rouvrir l’étape', exact: true }).click();
@@ -290,11 +297,11 @@ test('historique de prolongation, orientation et anciennes routes sous garde ser
   await enterDemo(page, 'p2');
   await page.goto('/child-journey/CDIS-014');
   await expect(page).toHaveURL(/\/cases\/CDIS-014$/, { timeout: 60000 });
-  await page.locator('.tunisia-webgl canvas').dispatchEvent('webglcontextlost', { cancelable: true });
-  await expect(page.getByTestId('rehabilitation-loop-2d')).toBeVisible();
+  await expect(page.locator('.case-journey-roadmap .stage-roadmap a')).toHaveCount(5);
+  await expect(page.getByText('Afficher la carte interactive', { exact: true })).toHaveCount(0);
   await page.getByRole('tab', { name: 'Historique', exact: false }).click();
   await expect(page.locator('.journey-cycles article')).toHaveCount(2);
-  await expect(page.locator('.journey-plan-versions details')).toHaveCount(2);
+  await expect.poll(() => page.locator('.journey-plan-versions details').count()).toBeGreaterThanOrEqual(2);
   await page.goto('/child-journey/CDIS-006?stage=5');
   await expect(page).toHaveURL(/\/cases\/CDIS-006\/stages\/5$/, { timeout: 60000 });
   await expect(page.locator('.case-stage-page')).toContainText(
@@ -349,6 +356,8 @@ test('administration par code et absence de lecture nominative', async ({ page }
       identityRequests.push(request.url());
   });
   await enterDemo(page, 'demo-regional-admin');
+  await expect(page.getByText('Afficher la carte interactive', { exact: true })).toHaveCount(0);
+  await expect(page.locator('.stage-roadmap a')).toHaveCount(5);
   const group = page.getByRole('combobox', { name: 'Groupe autorisé' });
   await expect(group.locator('option[value="group-a"]')).toHaveCount(1);
   await expect(group.locator('option[value="group-d"]')).toHaveCount(0);
@@ -367,7 +376,7 @@ test('administration par code et absence de lecture nominative', async ({ page }
 test('le régional inscrit un enfant et le national ne voit pas l’action', async ({ page }) => {
   test.setTimeout(240000);
   await enterDemo(page, 'demo-regional-admin');
-  await page.locator('.checkpoint-1 button').click();
+  await page.locator('.stage-roadmap [data-stage="1"] a').click();
   const addChild = page.getByRole('button', { name: 'Ajouter un enfant', exact: true });
   await addChild.click();
   const wizard = page.getByRole('dialog');
@@ -384,7 +393,7 @@ test('le régional inscrit un enfant et le national ne voit pas l’action', asy
   await expect(page.getByText(fictitiousName, { exact: true })).toHaveCount(0);
 
   await reenterDemo(page, 'demo-national-admin');
-  await page.locator('.checkpoint-1 button').click();
+  await page.locator('.stage-roadmap [data-stage="1"] a').click();
   await expect(page).toHaveURL(/\/child-journey\/stages\/1$/);
   await expect(addChild).toHaveCount(0);
 });

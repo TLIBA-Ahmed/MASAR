@@ -64,8 +64,8 @@ export function NationalDashboard({ local = false }: { local?: boolean }) {
       />
       <Info tone="orange">
         {l(
-          'محاكاة على ثلاثة مراكز تجريبية و40 ملفاً اصطناعياً. هذه ليست إحصائيات الوزارة أو قائمة رسمية للمراكز الأربعة والعشرين.',
-          'Simulation sur trois centres de démonstration et 40 dossiers synthétiques. Ces chiffres ne sont ni des statistiques ministérielles ni la liste officielle des 24 CDIS.',
+          'محاكاة على ثلاثة مراكز تجريبية بملفات اصطناعية. هذه ليست إحصائيات الوزارة أو قائمة رسمية للمراكز الأربعة والعشرين.',
+          'Simulation sur trois centres de démonstration avec des dossiers synthétiques. Ces chiffres ne sont ni des statistiques ministérielles ni la liste officielle des 24 CDIS.',
         )}
       </Info>
       <Panel className="national-filters">

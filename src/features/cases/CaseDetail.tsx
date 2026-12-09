@@ -30,7 +30,6 @@ import { PlanPanel } from './PlanPanel';
 import { RoadmapHistory } from './RoadmapHistory';
 import { features } from '../../config/features';
 import { requireCase } from '../../services/auth';
-import { isoNow, uid } from '../../utils/date';
 import {
   Avatar,
   Badge,
@@ -47,17 +46,8 @@ import { CaseJourneyRoadmap } from '../child-journey/CaseJourneyRoadmap';
 import { CaseContextActions } from './CaseContextActions';
 import { DraftNavigationGuard } from '../../hooks/useUnsavedChanges';
 import { IntegrationPanel } from '../integration/Integration';
-import { RecommendationLink } from '../../components/recommendations/RecommendationLink';
-import { RecommendationStudio } from '../recommendations/Recommendations';
+import { CaseRecommendationAside } from '../recommendations/CaseRecommendationAside';
 import { accessPolicyService } from '../../services/accessPolicy';
-import { centralRecommendationEngine } from '../../services/recommendations';
-
-const goalRecommendationContexts = [
-  'educational-project',
-  'social-intervention',
-  'professional-resources',
-  'administrative-followup',
-];
 
 const tabs: [string, string, string][] = [
   ['overview', 'نظرة عامة', 'Vue générale'],
@@ -72,7 +62,6 @@ const tabs: [string, string, string][] = [
   ['interventions', 'التدخلات والمتابعة', 'Interventions'],
   ['activities', 'الأنشطة والحضور', 'Activités et présences'],
   ['groups', 'المجموعات', 'Groupes'],
-  ['recommendations', 'التوصيات', 'Recommandations'],
   ['documents', 'الوثائق', 'Documents'],
   ['integration', 'الإدماج', 'Intégration'],
   ['history', 'سجل المتابعة', 'Historique'],
@@ -124,18 +113,39 @@ export function Timeline({ caseId, limit }: { caseId: string; limit?: number }) 
 }
 export function GoalPanel({ c }: { c: Case }) {
   const { l, b, t } = useLocale();
-  const { mutate, data, session } = useWorkspace();
+  const { mutate, confirmGoal, addGoal, data } = useWorkspace();
   const canWrite = data.backend
     ? Boolean(data.backend.access[c.id]?.categories.roadmap?.write)
     : true;
-  const contexts = centralRecommendationEngine.availableContexts(data, session, c.id);
-  const recommendationContext = goalRecommendationContexts
-    .map((id) => contexts.find((item) => item.contextId === id))
-    .find((context) => context !== undefined);
   const run = useAction();
   const [skill, setSkill] = useState('communication');
+  const [adding, setAdding] = useState<Case['goals'][number] | null>(null);
+  const availableSkills = Object.entries(skills).filter(([key]) =>
+    key !== adding?.skill && !c.goals.some((goal) => goal.skill === key),
+  );
+  const nextSkill = availableSkills.some(([key]) => key === skill)
+    ? skill
+    : (availableSkills[0]?.[0] ?? '');
+  const displayedGoals = canWrite && adding && !c.goals.some((goal) => goal.skill === adding.skill)
+    ? [...c.goals, adding]
+    : c.goals;
   const [draftNotes, setDraftNotes] = useState<string | null>(null);
+  const [pending, setPending] = useState<Record<string, { confirmed: boolean }>>({});
   const notes = draftNotes ?? c.projectNotes;
+  const toggle = async (goalId: string, confirmed: boolean) => {
+    const change = { confirmed };
+    setPending((current) => ({ ...current, [goalId]: change }));
+    try {
+      await run(() => confirmGoal(c.id, goalId, confirmed));
+    } finally {
+      setPending((current) => {
+        if (current[goalId] !== change) return current;
+        const next = { ...current };
+        delete next[goalId];
+        return next;
+      });
+    }
+  };
   return (
     <Panel className="goal-panel">
       <DraftNavigationGuard dirty={notes !== c.projectNotes} />
@@ -147,85 +157,64 @@ export function GoalPanel({ c }: { c: Case }) {
         )}
       />
       <div className="goals-list">
-        {c.goals.map((g) => (
-          <label key={g.id} className={`goal-item ${g.confirmed ? 'confirmed' : ''}`}>
-            <input
-              type="checkbox"
-              checked={g.confirmed}
-              disabled={c.status !== 'active' || !canWrite}
-              onChange={() =>
-                run(() =>
-                  mutate((d, s) => {
-                    const target = requireCase(d, s, c.id);
-                    const goal = target.goals.find((x) => x.id === g.id)!;
-                    goal.confirmed = !goal.confirmed;
-                    goal.confirmedBy = s.professionalId;
-                    goal.confirmedAt = isoNow();
-                    recordEvent(
-                      d,
-                      target,
-                      s,
-                      'goal',
-                      bi('تحديث تأكيد هدف تربوي', 'Confirmation d’un objectif actualisée'),
-                      goal.description.ar,
-                    );
-                  }),
-                )
-              }
-            />
-            <span>
-              <strong>{b(g.description)}</strong>
-              <small>
-                {g.confirmed
-                  ? l('هدف مؤكد مهنياً', 'Objectif confirmé')
-                  : l('في انتظار التأكيد', 'À confirmer')}
-              </small>
-            </span>
-            <Target size={15} />
-          </label>
-        ))}
+        {displayedGoals.map((g) => {
+          const change = canWrite ? pending[g.id] : undefined;
+          const isNew = g === adding;
+          const confirmed = change?.confirmed ?? g.confirmed;
+          return (
+            <label key={g.id} className={`goal-item ${confirmed ? 'confirmed' : ''}`}>
+              <input
+                type="checkbox"
+                checked={confirmed}
+                disabled={c.status !== 'active' || !canWrite || isNew}
+                onChange={(event) => void toggle(g.id, event.currentTarget.checked)}
+              />
+              <span>
+                <strong>{b(g.description)}</strong>
+                <small>
+                  {change || isNew ? l('جارٍ الحفظ…', 'Enregistrement…') : confirmed
+                    ? l('هدف مؤكد مهنياً', 'Objectif confirmé')
+                    : l('في انتظار التأكيد', 'À confirmer')}
+                </small>
+              </span>
+              <Target size={15} />
+            </label>
+          );
+        })}
       </div>
       {c.status === 'active' && canWrite && (
         <>
           <form
             className="inline-form"
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
-              run(() =>
-                mutate((d, s) => {
-                  const target = requireCase(d, s, c.id);
-                  if (target.goals.some((g) => g.skill === skill)) throw Error('VALIDATION');
-                  target.goals.push({
-                    id: uid('goal'),
-                    skill,
-                    description: skills[skill as keyof typeof skills],
-                    confirmed: false,
-                    dueDate: target.nextDue,
-                  });
-                  recordEvent(
-                    d,
-                    target,
-                    s,
-                    'goal',
-                    bi('إضافة هدف تربوي للمراجعة', 'Objectif ajouté pour confirmation'),
-                    skills[skill as keyof typeof skills].ar,
-                  );
-                }),
-              );
+              if (!nextSkill || adding) return;
+              const description = skills[nextSkill as keyof typeof skills];
+              setAdding({
+                id: `pending-${nextSkill}`, skill: nextSkill, description,
+                confirmed: false, dueDate: c.nextDue,
+              });
+              try {
+                await run(() => addGoal(c.id, nextSkill, description));
+              } finally {
+                setAdding(null);
+              }
             }}
           >
             <select
               aria-label={l('هدف تربوي جديد', 'Nouvel objectif')}
-              value={skill}
+              value={nextSkill}
+              disabled={!!adding || !availableSkills.length}
               onChange={(e) => setSkill(e.target.value)}
             >
-              {Object.entries(skills).map(([key, value]) => (
+              {!availableSkills.length && <option value="">{l('كل الأهداف مضافة', 'Tous les objectifs sont ajoutés')}</option>}
+              {availableSkills.map(([key, value]) => (
                 <option key={key} value={key}>
                   {b(value)}
                 </option>
               ))}
             </select>
-            <Button variant="secondary" type="submit">
+            <Button variant="secondary" type="submit" disabled={!!adding || !nextSkill}>
               <Plus size={15} />
               {l('إضافة', 'Ajouter')}
             </Button>
@@ -251,22 +240,13 @@ export function GoalPanel({ c }: { c: Case }) {
             }}
           >
             <Field label={l('مساهمة في المشروع المشترك', 'Contribution au projet commun')}>
-              <textarea value={notes} onChange={(e) => setDraftNotes(e.target.value)} />
+              <textarea dir="auto" value={notes} onChange={(e) => setDraftNotes(e.target.value)} />
             </Field>
             <Button type="submit" variant="secondary">
               {t('save')}
             </Button>
           </form>
         </>
-      )}
-      {recommendationContext && (
-        <RecommendationStudio
-          key={`${session?.sessionId}:${data.backend?.fingerprint}:${c.id}:${c.stage}:${c.cycle}:${c.status}:${c.roadmapVersion}:${recommendationContext.contextId}`}
-          caseId={c.id}
-          context={recommendationContext}
-          stage={c.stage === 3 ? 3 : null}
-          inline
-        />
       )}
     </Panel>
   );
@@ -432,9 +412,14 @@ export function CaseDetail() {
     data.backend && caseId ? `/cases/${encodeURIComponent(caseId)}/access` : null,
   );
   const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') ?? 'overview';
+  const tab = params.get('tab') === 'recommendations' ? 'overview' : (params.get('tab') ?? 'overview');
   const [decision, setDecision] = useState(false),
     [identityEpoch, setIdentityEpoch] = useState(0);
+  if (session?.authority === 'server' && !data.backend && caseId) {
+    return tab === 'overview'
+      ? <CaseJourneyRoadmap caseId={caseId} />
+      : <p role="status">{t('loading')}</p>;
+  }
   if (folderError || (!c && !data.backend))
     return (
       <Empty
@@ -473,7 +458,11 @@ export function CaseDetail() {
     }
   }
   const caseForms = Array.from(knownForms.values());
-  const setTab = (tab: string) => setParams({ tab });
+  const setTab = (tab: string) => {
+    const next = new URLSearchParams(params);
+    next.set('tab', tab);
+    setParams(next);
+  };
   const formMap: Record<string, string[]> = {
     interviews: ['F01'],
     psychological: ['F12', 'F18', 'F19', 'F20', 'F21', 'F22'],
@@ -595,6 +584,8 @@ export function CaseDetail() {
           </button>
         ))}
       </div>
+      <div className="case-detail-work-grid">
+        <div className="case-detail-main">
       {tab === 'overview' && (
         <div className="case-overview-grid">
           <div>
@@ -735,36 +726,10 @@ export function CaseDetail() {
       {tab === 'interventions' && <ObservationsPanel key={c.id} c={c} />}
       {tab === 'activities' && <CaseAttendancePanel key={c.id} caseId={c.id} />}
       {tab === 'groups' && <CaseGroupsPanel key={c.id} caseId={c.id} />}
-      {tab === 'recommendations' && (
-        <Panel className="detail-info">
-          <SectionHeading title={t('recommendations')} />
-          <Info>
-            {l(
-              'تُستخدم الأهداف التربوية التي يؤكدها المهني فقط، ولا تُستنتج احتياجات نفسية آلياً.',
-              'Seuls les objectifs confirmés sont utilisés ; aucun besoin psychologique n’est déduit automatiquement.',
-            )}
-          </Info>
-          <RecommendationLink contexts={goalRecommendationContexts} caseId={c.id}>
-            <Sparkles size={16} />
-            {l('فتح محرك التوصيات', 'Ouvrir le moteur de recommandations')}
-          </RecommendationLink>
-          {data.recommendations
-            .filter((r) => r.caseId === c.id)
-            .map((r) => (
-              <div className="session-row" key={r.id}>
-                <strong>
-                  {b(
-                    r.title ??
-                      data.activities.find((a) => a.id === r.activityId)?.title ??
-                      bi(r.id, r.id),
-                  )}
-                </strong>
-                <Badge>{t(r.status)}</Badge>
-              </div>
-            ))}
-        </Panel>
-      )}
       {tab === 'integration' && <IntegrationPanel caseId={c.id} />}
+        </div>
+        <CaseRecommendationAside folder={c} tab={tab} />
+      </div>
       <DecisionModal
         key={`${c.stage}-${c.cycle}`}
         c={c}

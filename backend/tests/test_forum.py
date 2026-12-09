@@ -75,6 +75,38 @@ def test_forum_messages_require_membership_and_cross_centre_is_denied(client):
     assert client.post('/api/v1/forum/posts/missing/comments', json={'body': body}).status_code == 404
 
 
+def test_private_demo_threads_restrict_read_and_send_to_the_pair(client):
+    threads = {'p1': 'conv-demo-khaled-amina', 'p2': 'conv-demo-khaled-nadia',
+               'p4': 'conv-demo-khaled-sana'}
+    all_private = set(threads.values())
+    login(client)
+    before = client.get('/api/v1/forum').json()['conversations']
+    for colleague, thread in threads.items():
+        conversation = next(c for c in before if c['id'] == thread)
+        assert set(conversation['members']) == {'p3', colleague}
+        assert [message['authorId'] for message in conversation['messages']] == ['p3', colleague]
+
+    path = '/api/v1/forum/conversations/'+threads['p2']+'/messages'
+    body = 'Je confirme le créneau de la réunion de démonstration.'
+    sent = client.post(path, json={'body': body})
+    assert sent.status_code == 200
+    seed_forum()
+
+    for colleague, thread in threads.items():
+        login(client, colleague)
+        conversations = client.get('/api/v1/forum').json()['conversations']
+        assert {c['id'] for c in conversations} & all_private == {thread}
+        messages = next(c['messages'] for c in conversations if c['id'] == thread)
+        if colleague == 'p2':
+            assert messages[-1]['id'] == sent.json()['entry_id'] and messages[-1]['body'] == body
+            assert len(messages) == 3
+        else:
+            assert client.post(path, json={'body': body}).status_code == 404
+
+    login(client, 'p1')
+    assert threads['p2'] not in client.get('/api/v1/workspace').text
+
+
 @pytest.mark.parametrize('employee,purpose', [(None, Purpose.FORUM_READ), ('p3', 'case.read'), ('p3', 'unknown')])
 def test_forum_rls_deny_by_default(employee, purpose):
     with transaction(employee, purpose) as c:
@@ -84,8 +116,14 @@ def test_forum_rls_deny_by_default(employee, purpose):
 
 
 @pytest.mark.parametrize('change', [
-    "UPDATE group_assignments SET assignment_status='REVOKED' WHERE id='p3-group-a'",
-    "UPDATE group_assignment_scopes SET revoked_at=now() WHERE group_assignment_id='p3-group-a' AND scope_code='general.read'",
+    """WITH revoked_groups AS (
+        UPDATE group_assignments SET assignment_status='REVOKED' WHERE employee_id='p3' AND assignment_status='ACTIVE'
+    ) UPDATE case_assignments SET assignment_status='REVOKED' WHERE employee_id='p3' AND assignment_status='ACTIVE'""",
+    """WITH revoked_groups AS (
+        UPDATE group_assignment_scopes SET revoked_at=now()
+        WHERE group_assignment_id IN (SELECT id FROM group_assignments WHERE employee_id='p3') AND scope_code='general.read'
+    ) UPDATE assignment_scopes SET revoked_at=now()
+        WHERE case_assignment_id IN (SELECT id FROM case_assignments WHERE employee_id='p3') AND scope_code='general.read'""",
     "UPDATE employee_centres SET active=false WHERE employee_id='p3'",
     "DELETE FROM role_permissions WHERE role_id='educator' AND permission='forum.read'",
     "UPDATE forum_conversations SET members=ARRAY['p1','p2','p4'] WHERE id='conv-1'",
@@ -97,8 +135,12 @@ def test_forum_revocation_is_immediate(change):
             c.execute(text(change))
             c.exec_driver_sql('SET LOCAL ROLE masar_app')
             c.execute(text("SELECT set_config('masar.employee_id','p3',true),set_config('masar.purpose','forum.read',true)"))
-            assert not rows(c, 'SELECT id FROM forum_conversations')
-            if 'members=' not in change:
+            visible = {row['id'] for row in rows(c, 'SELECT id FROM forum_conversations')}
+            if 'members=' in change:
+                assert 'conv-1' not in visible
+                assert 'conv-demo-khaled-nadia' in visible
+            else:
+                assert not visible
                 assert not rows(c, 'SELECT id FROM forum_posts')
         finally:
             tx.rollback()

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -63,13 +63,42 @@ export function GovernorateWelcomePage() {
   const location = useLocation(),
     navigate = useNavigate();
   const mode = useAppStore((s) => s.identityMode);
+  const bootstrapFailed = useAppStore((s) => s.identityMode === 'unavailable' && s.storage === 'error');
   const retryBootstrap = useAppStore((s) => s.retry);
+  const bootstrapRetrying = useRef(false);
   const [selection, setSelection] = useState<WorkplaceSelection | null>(readWorkplace);
   const [query, setQuery] = useState('');
   const registry = useEntryResource<Governorate[]>('/entry/governorates');
   const resource = useEntryResource<EntryCentre[]>(
     selection ? `/entry/governorates/${selection.governorateId}/centres` : null,
   );
+  const { error: registryFailed, retry: retryRegistry } = registry;
+  const { error: centresFailed, retry: retryCentres } = resource;
+  const entryUnavailable = registryFailed || centresFailed || bootstrapFailed;
+  const retryEntry = useCallback(() => {
+    if (registryFailed) retryRegistry();
+    if (centresFailed) retryCentres();
+    if (bootstrapFailed && !bootstrapRetrying.current) {
+      bootstrapRetrying.current = true;
+      void retryBootstrap().finally(() => {
+        bootstrapRetrying.current = false;
+      });
+    }
+  }, [bootstrapFailed, centresFailed, registryFailed, retryBootstrap, retryCentres, retryRegistry]);
+  useEffect(() => {
+    if (!entryUnavailable) return;
+    const retryVisible = () => {
+      if (document.visibilityState === 'visible') retryEntry();
+    };
+    const interval = window.setInterval(retryVisible, 10000);
+    document.addEventListener('visibilitychange', retryVisible);
+    window.addEventListener('online', retryVisible);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', retryVisible);
+      window.removeEventListener('online', retryVisible);
+    };
+  }, [entryUnavailable, retryEntry]);
   useEffect(() => {
     saveReturnPath((location.state as { returnTo?: unknown } | null)?.returnTo);
   }, [location.state]);
@@ -232,7 +261,7 @@ export function GovernorateWelcomePage() {
                 {l('تحميل المراكز المتاحة…', 'Chargement des centres disponibles…')}
               </p>
             )}
-            {(resource.error || registry.error) && (
+            {entryUnavailable && (
               <div className="welcome-entry-error" role="alert">
                 <p>
                   {l(
@@ -240,14 +269,7 @@ export function GovernorateWelcomePage() {
                     'Impossible de charger le registre. Réessayez.',
                   )}
                 </p>
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    registry.retry();
-                    resource.retry();
-                    if (mode === 'unavailable') void retryBootstrap();
-                  }}
-                >
+                <Button variant="secondary" onClick={retryEntry}>
                   {l('إعادة المحاولة', 'Réessayer')}
                 </Button>
               </div>
@@ -307,6 +329,7 @@ export function GovernorateWelcomePage() {
               disabled={
                 !selected ||
                 !centre ||
+                registry.loading ||
                 resource.loading ||
                 resource.error ||
                 registry.error ||
@@ -343,7 +366,7 @@ export function GovernorateWelcomePage() {
                 )}
               </span>
             </p>
-            {mode !== 'demo' && (
+            {mode !== 'demo' && mode !== 'unavailable' && (
               <p className="welcome-empty" role="status">
                 {l(
                   'تسجيل الدخول التجريبي غير متاح. الربط الرسمي بالهوية الرقمية غير مفعّل.',

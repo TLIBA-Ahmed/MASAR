@@ -236,7 +236,7 @@ export function StageDetailsDrawer({
                         <li key={d.id}>
                           <div>
                             <strong>
-                              {d.formId} · v{d.version}
+                              {d.formId ?? b(d.title)} · v{d.version}
                             </strong>
                             <small>
                               {date(d.date)} ·{' '}

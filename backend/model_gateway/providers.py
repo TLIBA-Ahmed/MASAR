@@ -11,6 +11,9 @@ def manifest(model):
     registry=ARTIFACTS/'registry.json'
     if not registry.exists():raise ModelUnavailable('MODEL_NOT_INSTALLED')
     entry=json.loads(registry.read_text(encoding='utf-8')).get(model)
+    if model=='gemma4':
+        from .activity_models import GEMMA_ARTIFACT
+        entry=GEMMA_ARTIFACT
     if not entry or entry.get('status')=='disabled':raise ModelUnavailable('MODEL_DISABLED_OR_MISSING')
     return entry,ARTIFACTS/entry['path']
 

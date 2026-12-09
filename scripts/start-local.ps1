@@ -1,4 +1,4 @@
-param([ValidateSet('local','demo')][string]$AiMode='local',[ValidateRange(1024,65535)][int]$FrontendPort=5173,[ValidateRange(1024,65535)][int]$ApiPort=8000)
+param([ValidateSet('local','demo')][string]$AiMode='local',[ValidateRange(1024,65535)][int]$FrontendPort=5173,[ValidateRange(1024,65535)][int]$ApiPort=8000,[switch]$ActivityDraftWorker,[switch]$SimpleDemoLogin)
 $ErrorActionPreference='Stop'
 $taskRoot=Split-Path $PSScriptRoot -Parent
 Set-Location -LiteralPath $taskRoot
@@ -12,6 +12,7 @@ $env:MASAR_LOCAL_FRONTEND_PORT="$FrontendPort"
 $python=Join-Path $taskRoot '.venv\Scripts\python.exe'
 if(-not(Test-Path -LiteralPath $python)){throw 'Run scripts/setup-local.ps1 first.'}
 $env:AI_MODE=$AiMode
+if($SimpleDemoLogin){$env:MASAR_SIMPLE_DEMO_LOGIN='true'}
 $env:TEMP=Join-Path $taskRoot '.tmp'
 $env:TMP=$env:TEMP
 $logRoot=Join-Path $taskRoot '.tmp\services'
@@ -31,6 +32,9 @@ function Start-MasarProcess($name,$executable,$arguments,$port=0){
 Start-MasarProcess 'gateway' $python @('-m','uvicorn','backend.model_gateway.app:app','--host','127.0.0.1','--port','8001','--workers','1','--no-access-log') 8001
 Start-MasarProcess 'api' $python @('-m','uvicorn','backend.api.app:app','--host','127.0.0.1','--port',"$ApiPort",'--no-access-log') $ApiPort
 Start-MasarProcess 'worker' $python @('-m','backend.workers.indexer')
+if($ActivityDraftWorker){
+  Start-MasarProcess 'activity-drafts' $python @('-m','backend.workers.activity_drafts')
+}
 $node=(Get-Command node).Source
 Start-MasarProcess 'frontend' $node @('scripts/run.mjs','dev','--port',"$FrontendPort") $FrontendPort
 $started | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $logRoot "$stamp-processes.json") -Encoding UTF8

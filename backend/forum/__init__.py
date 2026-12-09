@@ -137,29 +137,38 @@ def seed_forum():
                    'author_id': post['authorId'], 'payload': post, 'created_at': post['date']})
         for conversation in data['conversations']:
             if len({centres[m] for m in conversation['members']}) == 1:
-                # text[] is bound explicitly; payload never controls membership.
-                c.execute(text('''INSERT INTO forum_conversations(id,centre_id,members,payload)
-                    VALUES(:id,:centre,:members,CAST(:payload AS jsonb)) ON CONFLICT DO NOTHING'''),
-                    {'id': conversation['id'], 'centre': centres[conversation['members'][0]],
-                     'members': conversation['members'],
-                     'payload': json.dumps({k: v for k, v in conversation.items() if k != 'members'}, ensure_ascii=False)})
-        _seed_team_exchange(c, exchange)
+                _insert_seed_conversation(c, centres[conversation['members'][0]], conversation)
+        _seed_team_examples(c, exchange)
 
 
-def _seed_team_exchange(c, exchange):
+def _insert_seed_conversation(c, centre, conversation):
+    payload = {key: value for key, value in conversation.items() if key != 'members'}
+    c.execute(text('''INSERT INTO forum_conversations(id,centre_id,members,payload)
+        VALUES(:id,:centre,:members,CAST(:payload AS jsonb)) ON CONFLICT DO NOTHING'''),
+        {'id': conversation['id'], 'centre': centre, 'members': conversation['members'],
+         'payload': json.dumps(payload, ensure_ascii=False)})
+
+
+def _seed_team_examples(c, exchange):
     conversation = one(c, '''SELECT f.payload,f.members FROM forum_conversations f
         JOIN centres ct ON ct.id=f.centre_id
         WHERE f.id=:id AND f.centre_id=:centre AND ct.is_demo AND ct.active
         FOR UPDATE OF f''', id=exchange['conversation_id'], centre=exchange['centre_id'])
-    examples = exchange['messages']
-    authors = {message['authorId'] for message in examples}
-    if not conversation or not authors.issubset(conversation['members']):
+    if not conversation:
         return
-    demo_authors = rows(c, '''SELECT e.id FROM employees e
+    demo_members = {member['id'] for member in rows(c, '''SELECT e.id FROM employees e
         JOIN employee_centres ec ON ec.employee_id=e.id
-        WHERE e.id=ANY(:authors) AND e.is_demo_identity AND e.active
-          AND ec.centre_id=:centre AND ec.active''', authors=list(authors), centre=exchange['centre_id'])
-    if authors != {author['id'] for author in demo_authors}:
+        WHERE e.id=ANY(:members) AND e.is_demo_identity AND e.active
+          AND ec.centre_id=:centre AND ec.active''', members=conversation['members'], centre=exchange['centre_id'])}
+    for private in exchange['private_conversations']:
+        members = set(private['members'])
+        if len(members) == 2 and members <= demo_members and all(
+            message['authorId'] in members for message in private['messages']
+        ):
+            _insert_seed_conversation(c, exchange['centre_id'], private)
+
+    examples = exchange['messages']
+    if not all(message['authorId'] in demo_members for message in examples):
         return
 
     payload = conversation['payload']

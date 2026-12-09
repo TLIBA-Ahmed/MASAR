@@ -1,0 +1,124 @@
+{
+  "model": "gemma4",
+  "scope": "synthetic_smoke",
+  "bilingual_validation": "not_validated",
+  "cpu_threads": 16,
+  "model_threads": 4,
+  "system_ram_gib": 15.6,
+  "revision": "675cff42a74c774d6cb76f76d8eacb49b48c9b93",
+  "languages": {
+    "fr": [
+      {
+        "activity_id": "ACT-001",
+        "language": "fr",
+        "wall_seconds": 18.218,
+        "peak_process_tree_mib": 2518.4,
+        "model_load_ms": 3675.13,
+        "prompt_eval_ms": 3313.87,
+        "generation_ms": 5990.23,
+        "generation_tokens_per_second": 6.51,
+        "json_valid": true,
+        "source_order": true,
+        "selected_excerpts": [
+          "Préparer l’espace, expliquer l’objectif et recueillir l’accord des participants.",
+          "Présenter « Cartes des émotions » progressivement avec un exemple et un temps d’essai.",
+          "Accompagner la réalisation sans jugement et proposer des pauses.",
+          "Recueillir les impressions et documenter la participation et les progrès observés."
+        ]
+      },
+      {
+        "activity_id": "ACT-006",
+        "language": "fr",
+        "wall_seconds": 11.824,
+        "peak_process_tree_mib": 2606.8,
+        "model_load_ms": 1659.0,
+        "prompt_eval_ms": 1657.28,
+        "generation_ms": 6020.24,
+        "generation_tokens_per_second": 6.48,
+        "json_valid": true,
+        "source_order": true,
+        "selected_excerpts": [
+          "Préparer l’espace, expliquer l’objectif et recueillir l’accord des participants.",
+          "Présenter « Expression artistique » progressivement avec un exemple et un temps d’essai.",
+          "Accompagner la réalisation sans jugement et proposer des pauses.",
+          "Recueillir les impressions et documenter la participation et les progrès observés."
+        ]
+      },
+      {
+        "activity_id": "ACT-012",
+        "language": "fr",
+        "wall_seconds": 8.638,
+        "peak_process_tree_mib": 2606.4,
+        "model_load_ms": 1076.16,
+        "prompt_eval_ms": 1075.27,
+        "generation_ms": 4625.97,
+        "generation_tokens_per_second": 7.13,
+        "json_valid": true,
+        "source_order": true,
+        "selected_excerpts": [
+          "Préparer l’espace, expliquer l’objectif et recueillir l’accord des participants.",
+          "Présenter « Respiration et calme » progressivement avec un exemple et un temps d’essai.",
+          "Accompagner la réalisation sans jugement et proposer des pauses.",
+          "Recueillir les impressions et documenter la participation et les progrès observés."
+        ]
+      }
+    ],
+    "ar": [
+      {
+        "activity_id": "ACT-001",
+        "language": "ar",
+        "wall_seconds": 9.355,
+        "peak_process_tree_mib": 2594.5,
+        "model_load_ms": 1808.56,
+        "prompt_eval_ms": 1806.83,
+        "generation_ms": 4248.63,
+        "generation_tokens_per_second": 7.77,
+        "json_valid": true,
+        "source_order": true,
+        "selected_excerpts": [
+          "تهيئة المكان، تقديم الهدف والتحقق من موافقة المشاركين.",
+          "تقديم «بطاقات المشاعر» تدريجياً، مع مثال بسيط وفترة تجربة.",
+          "مرافقة الإنجاز دون إصدار أحكام وإتاحة فترات استراحة.",
+          "تبادل الانطباعات وتوثيق المشاركة والتقدم الملاحظ."
+        ]
+      },
+      {
+        "activity_id": "ACT-006",
+        "language": "ar",
+        "wall_seconds": 9.097,
+        "peak_process_tree_mib": 2605.3,
+        "model_load_ms": 1297.55,
+        "prompt_eval_ms": 1296.63,
+        "generation_ms": 4674.8,
+        "generation_tokens_per_second": 7.06,
+        "json_valid": true,
+        "source_order": true,
+        "selected_excerpts": [
+          "تهيئة المكان، تقديم الهدف والتحقق من موافقة المشاركين.",
+          "تقديم «ورشة التعبير الفني» تدريجياً، مع مثال بسيط وفترة تجربة.",
+          "مرافقة الإنجاز دون إصدار أحكام وإتاحة فترات استراحة.",
+          "تبادل الانطباعات وتوثيق المشاركة والتقدم الملاحظ."
+        ]
+      },
+      {
+        "activity_id": "ACT-012",
+        "language": "ar",
+        "wall_seconds": 8.232,
+        "peak_process_tree_mib": 2609.0,
+        "model_load_ms": 1265.66,
+        "prompt_eval_ms": 1265.01,
+        "generation_ms": 4215.81,
+        "generation_tokens_per_second": 7.83,
+        "json_valid": true,
+        "source_order": true,
+        "selected_excerpts": [
+          "تهيئة المكان، تقديم الهدف والتحقق من موافقة المشاركين.",
+          "تقديم «تنفس وهدوء» تدريجياً، مع مثال بسيط وفترة تجربة.",
+          "مرافقة الإنجاز دون إصدار أحكام وإتاحة فترات استراحة.",
+          "تبادل الانطباعات وتوثيق المشاركة والتقدم الملاحظ."
+        ]
+      }
+    ]
+  },
+  "status": "INFERENCE_TESTED"
+}

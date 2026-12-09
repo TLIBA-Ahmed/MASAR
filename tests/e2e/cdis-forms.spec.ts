@@ -64,12 +64,13 @@ test('les brouillons F17 restent distincts par étape et les versions s’ouvren
   const saveDraft = page.getByRole('button', { name: 'Enregistrer le brouillon', exact: true });
   await page.goto('/cases/CDIS-024');
   const openForm = async (stage: number) => {
-    await page.locator(`.checkpoint-${stage} button`).click();
+    await page.locator(`.stage-roadmap [data-stage="${stage}"] a`).click();
     await expect(page).toHaveURL(new RegExp(`${stagePath}${stage}$`));
     await page.locator('.stage-records > li').filter({ hasText: /F17/ })
       .getByRole('link', { name: 'Ouvrir le formulaire' }).click();
     await expect(page).toHaveURL(new RegExp(`/F17\\?fromStage=${stage}$`));
     await details.click();
+    await expect(page.getByRole('button', { name: 'Saisie vocale' })).toHaveCount(1);
   };
   for (const stage of [2, 3]) {
     await openForm(stage);
@@ -100,4 +101,5 @@ test('les brouillons F17 restent distincts par étape et les versions s’ouvren
   await expect(page.getByRole('cell', { name: 'Observation synthétique, étape 2', exact: true })).toBeVisible();
   await expect(domain).toHaveCount(0);
   await expect(saveDraft).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Saisie vocale' })).toHaveCount(0);
 });

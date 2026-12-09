@@ -1,0 +1,61 @@
+{
+  "scope": "isolated synthetic PostgreSQL, deterministic mode, one authorized session, in-process HTTP",
+  "host_cpu_threads": 16,
+  "host_ram_gib": 15.6,
+  "ranking_and_enqueue": {
+    "wall_seconds": 2.889,
+    "peak_process_tree_mib": 165.1
+  },
+  "queue_wait": [
+    {
+      "wait_seconds": 1.217433,
+      "status": "ready"
+    },
+    {
+      "wait_seconds": 2.292101,
+      "status": "ready"
+    },
+    {
+      "wait_seconds": 3.242003,
+      "status": "ready"
+    }
+  ],
+  "worker": {
+    "wall_seconds": 3.016,
+    "peak_process_tree_mib": 165.1
+  },
+  "reads": [
+    {
+      "parallel_reads": 1,
+      "http_errors": 0,
+      "median_ms": 931.8,
+      "max_ms": 931.8,
+      "wall_seconds": 0.933,
+      "peak_process_tree_mib": 165.2
+    },
+    {
+      "parallel_reads": 5,
+      "http_errors": 0,
+      "median_ms": 1746.3,
+      "max_ms": 1828.8,
+      "wall_seconds": 1.831,
+      "peak_process_tree_mib": 166.7
+    },
+    {
+      "parallel_reads": 10,
+      "http_errors": 0,
+      "median_ms": 1790.0,
+      "max_ms": 3222.5,
+      "wall_seconds": 3.244,
+      "peak_process_tree_mib": 168.2
+    },
+    {
+      "parallel_reads": 20,
+      "http_errors": 0,
+      "median_ms": 3683.45,
+      "max_ms": 5623.4,
+      "wall_seconds": 5.66,
+      "peak_process_tree_mib": 171.1
+    }
+  ]
+}

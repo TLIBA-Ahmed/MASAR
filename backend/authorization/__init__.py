@@ -44,7 +44,16 @@ class AuthorizationService:
     def get_authorized_retrieval_scope(self,purpose: Purpose):
         if not isinstance(purpose,Purpose): raise ValueError('Purpose must originate from a controlled operation')
         return [r['id'] for r in rows(self.db,'SELECT id FROM cases ORDER BY id')]
-    def can_use_recommendation_template(self,case_id,template):
-        if not self.can_access_case(case_id): return False
-        case=one(self.db,'SELECT payload FROM cases WHERE id=:id',id=case_id)
-        return case and case['payload']['status'] in template['allowed_case_statuses'] and all(self.can_access_case(case_id,*scope.rsplit('.',1)) for scope in template['required_scopes'])
+    def can_use_recommendation_template(self,case_id,template,*,case_status=None,case_access=None):
+        def allowed(category,action):
+            if case_access and action in case_access.get(category,{}):
+                return case_access[category][action]
+            return self.can_access_case(case_id,category,action)
+
+        if not allowed('general','read'):
+            return False
+        if case_status is None:
+            case=one(self.db,'SELECT payload FROM cases WHERE id=:id',id=case_id)
+            case_status=case['payload']['status'] if case else None
+        return case_status in template['allowed_case_statuses'] and all(
+            allowed(*scope.rsplit('.',1)) for scope in template['required_scopes'])

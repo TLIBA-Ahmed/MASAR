@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { AppData, SessionContext, Professional, Center, Permission } from '../types';
+import type { AppData, Bi, Case, SessionContext, Professional, Center, Permission } from '../types';
 import { emptyData } from '../data/empty';
 import { api, ApiError, bindApiSession } from '../services/api';
 import { apiRepository } from '../db/apiRepository';
@@ -23,13 +23,16 @@ interface AppStore {
   error: string | null;
   revision: number;
   identityMode: string;
+  simpleDemoLogin: boolean;
   authenticating: boolean;
   centreChoices: EntryCentre[];
   initialize: () => Promise<void>;
-  signIn: (id: string, workplace: WorkplaceSelection, accessCode: string) => Promise<void>;
+  signIn: (name: string, workplace: WorkplaceSelection | null, accessCode: string) => Promise<void>;
   selectCentre: (workplace: WorkplaceSelection) => Promise<void>;
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
+  confirmGoal: (caseId: string, goalId: string, confirmed: boolean) => Promise<void>;
+  addGoal: (caseId: string, skill: string, description: Bi) => Promise<void>;
   mutate: <T>(fn: (data: AppData, session: SessionContext) => T) => Promise<T>;
   reset: () => Promise<void>;
   retry: () => Promise<void>;
@@ -81,8 +84,32 @@ function sessionView(me: EmployeeView, data: AppData): SessionContext {
 let initializing: Promise<void> | undefined;
 let queue: Promise<unknown> = Promise.resolve();
 let generation = 0;
-let refreshing: Promise<void> | undefined;
+let refreshing: { generation: number; promise: Promise<void> } | undefined;
 let endingSession: Promise<unknown> | undefined;
+type RoadmapProjection = Pick<Case, 'goals' | 'projectNotes' | 'roadmapVersion'>;
+function updateRoadmapProjection(caseId: string, path: string, method: 'POST' | 'PATCH', body: unknown) {
+  if (!useAppStore.getState().session) return Promise.reject(Error('SESSION'));
+  const version = generation;
+  const operation = queue.catch(() => undefined).then(async () => {
+    if (version !== generation) throw Error('SESSION_CHANGED');
+    const projection = await api<RoadmapProjection>(
+      `/cases/${encodeURIComponent(caseId)}/roadmap/objectives${path}`, body, { method },
+    );
+    if (version !== generation) return;
+    useAppStore.setState(({ data }) => ({
+      data: {
+        ...data,
+        cases: data.cases.map((item) => item.id === caseId
+            && data.backend?.access[caseId]?.categories.roadmap?.write
+            && (item.roadmapVersion ?? 0) <= (projection.roadmapVersion ?? 0)
+          ? { ...item, ...projection }
+          : item),
+      },
+    }));
+  });
+  queue = operation;
+  return operation;
+}
 const signedOut = () => ({ session: null, centreChoices: [], data: emptyData() });
 export const useAppStore = create<AppStore>((set, get) => ({
   data: emptyData(),
@@ -92,10 +119,12 @@ export const useAppStore = create<AppStore>((set, get) => ({
   error: null,
   revision: 0,
   identityMode: 'unavailable',
+  simpleDemoLogin: false,
   authenticating: false,
   centreChoices: [],
   initialize: () => {
     initializing ??= (async () => {
+      const version = generation;
       try {
         // Remove the obsolete app-owned offline projection; PostgreSQL remains authoritative.
         // No dossier is persisted to browser storage in the full-stack application.
@@ -104,9 +133,12 @@ export const useAppStore = create<AppStore>((set, get) => ({
           professionals: Professional[];
           centers: Center[];
           identity_mode: string;
+          simple_demo_login?: boolean;
         }>('/bootstrap');
+        if (version !== generation) return;
         set({
           identityMode: bootstrap.identity_mode,
+          simpleDemoLogin: bootstrap.simple_demo_login === true,
           data: {
             ...emptyData(),
             professionals: bootstrap.professionals,
@@ -115,16 +147,20 @@ export const useAppStore = create<AppStore>((set, get) => ({
         });
         try {
           const me = await api<EmployeeView>('/me');
+          if (version !== generation) return;
           bindApiSession(me.sessionId);
-          const data = await apiRepository.load();
-          set({ data, session: sessionView(me, data), centreChoices: me.centres });
+          const data = { ...get().data, professionals: [me.professional] };
+          set({ data, session: sessionView(me, data), centreChoices: me.centres, ready: true, storage: 'loading' });
+          void get().refresh();
+          return;
         } catch (error) {
+          if (version !== generation) return;
           bindApiSession(null);
           if (!(error instanceof ApiError && error.status === 401)) throw error;
         }
         set({ ready: true, storage: 'saved', error: null });
       } catch (error) {
-        set({ ready: true, storage: 'error', error: String(error) });
+        if (version === generation) set({ ready: true, storage: 'error', error: String(error) });
       }
     })();
     return initializing;
@@ -146,25 +182,28 @@ export const useAppStore = create<AppStore>((set, get) => ({
       revision: get().revision + 1,
     });
     try {
-      const login = await api<{ sessionId: string }>('/auth/demo/login', {
-        employee_id: id,
-        access_code: accessCode,
-        governorate_id: workplace.governorateId,
-        centre_id: workplace.centreId,
-      });
+      const login = workplace
+        ? await api<{ sessionId: string }>('/auth/demo/login', {
+            employee_id: id,
+            access_code: accessCode,
+            governorate_id: workplace.governorateId,
+            centre_id: workplace.centreId,
+          })
+        : await api<{ sessionId: string }>('/auth/demo/name-login', { name: id, password: accessCode });
       if (version !== generation) return;
       bindApiSession(login.sessionId);
       const me = await api<EmployeeView>('/me');
-      const data = await apiRepository.load();
-      if (version === generation)
+      if (version === generation) {
+        const data = { ...get().data, professionals: [me.professional] };
         set({
           data,
           session: sessionView(me, data),
           authenticating: false,
           centreChoices: me.centres,
-          storage: 'saved',
           error: null,
         });
+        void get().refresh();
+      }
     } catch (error) {
       if (version === generation) {
         bindApiSession(null);
@@ -212,14 +251,27 @@ export const useAppStore = create<AppStore>((set, get) => ({
     }
   },
   refresh: () => {
-    if (refreshing) return refreshing;
+    if (refreshing?.generation === generation) return refreshing.promise;
     if (!get().session) return Promise.resolve();
-    refreshing = (async () => {
-      const version = generation;
+    const version = generation;
+    const promise = (async () => {
       try {
         const data = await apiRepository.load();
         if (version !== generation) return;
-        if (JSON.stringify(data) !== JSON.stringify(get().data))
+        const latest = get().data;
+        if (data.backend?.fingerprint === latest.backend?.fingerprint) {
+          const latestCases = new Map(latest.cases.map((item) => [item.id, item]));
+          data.cases = data.cases.map((item) => {
+            const newer = latestCases.get(item.id);
+            if (newer && (newer.roadmapVersion ?? 0) > (item.roadmapVersion ?? 0)
+                && data.backend?.access[item.id]?.categories.roadmap?.read) {
+              const { goals, projectNotes, roadmapVersion } = newer;
+              return { ...item, goals, projectNotes, roadmapVersion };
+            }
+            return item;
+          });
+        }
+        if (get().storage !== 'saved' || JSON.stringify(data) !== JSON.stringify(get().data))
           set({
             data,
             session: { ...get().session!, assignedCaseIds: data.cases.map((c) => c.id) },
@@ -237,10 +289,15 @@ export const useAppStore = create<AppStore>((set, get) => ({
         } else set({ error: String(error), storage: 'error' });
       }
     })().finally(() => {
-      refreshing = undefined;
+      if (refreshing?.generation === version) refreshing = undefined;
     });
-    return refreshing;
+    refreshing = { generation: version, promise };
+    return promise;
   },
+  confirmGoal: (caseId, goalId, confirmed) =>
+    updateRoadmapProjection(caseId, `/${encodeURIComponent(goalId)}`, 'PATCH', { confirmed }),
+  addGoal: (caseId, skill, description) =>
+    updateRoadmapProjection(caseId, '', 'POST', { skill, description }),
   mutate: <T>(fn: (data: AppData, session: SessionContext) => T) => {
     const session = get().session;
     if (!session) return Promise.reject(Error('SESSION'));

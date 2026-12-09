@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
-import { ArrowRight, BookOpen, Check, Circle, Clock3, FileText, LockKeyhole, Plus } from 'lucide-react';
+import { ArrowRight, BookOpen, Check, Circle, Clock3, FileText, LockKeyhole } from 'lucide-react';
 import { Badge, Button, Empty, Field, Info, Modal, PageHeading, Panel } from '../../components/ui';
 import { stages } from '../../config/workflow';
 import { useLocale } from '../../i18n';
@@ -9,11 +9,8 @@ import { api } from '../../services/api';
 import { useAppStore } from '../../stores/app';
 import type { Stage } from '../../types';
 import { CaseContextActions } from '../cases/CaseContextActions';
-import { NewCaseModal } from '../cases/CaseList';
 import { ProfessionalChildName } from '../cases/ProfessionalChildName';
 import { StageContextualRecommendations } from '../recommendations/StageContextualRecommendations';
-import { AdministrationJourneyOverview } from './AdministrationJourneyOverview';
-import { AssignedChildrenJourneyOverview } from './AssignedChildrenJourneyOverview';
 import { AuthorizedJourneyDocumentLink } from './AuthorizedJourneyDocumentLink';
 import { StageSummary } from './StageSummary';
 import { eventLabels, statusLabels } from './labels';
@@ -25,9 +22,8 @@ import './journey-workspace.css';
 
 const sections = [
   ['summary', 'الملخص', 'Résumé'],
-  ['forms', 'المراحل الفرعية والاستمارات', 'Sous-étapes et formulaires'],
+  ['forms', 'الاستمارات', 'Formulaires'],
   ['objectives', 'الأهداف', 'Objectifs'],
-  ['suggestions', 'التوصيات', 'Recommandations'],
   ['follow-up', 'المتابعة', 'Suivi'],
 ] as const;
 
@@ -51,38 +47,6 @@ const substepStyles = {
   notApplicable: { tone: 'neutral', icon: FileText },
   draft: { tone: 'neutral', icon: FileText },
 } as const;
-
-function StageOverview({ stage }: { stage: Stage }) {
-  const { l, b } = useLocale();
-  const [register, setRegister] = useState(false);
-  const capabilities = useAppStore((state) => state.session?.capabilities);
-  const admin = capabilities?.includes('platform.admin.read');
-  const canCreate = capabilities?.includes('cases.create');
-  const definition = stages[stage - 1];
-  return (
-    <div className="child-journey-page">
-      <PageHeading
-        title={b(definition.title)}
-        description={b(definition.description)}
-        actions={
-          stage === 1 &&
-          canCreate && (
-            <Button onClick={() => setRegister(true)}>
-              <Plus size={18} />
-              {l('إضافة طفل', 'Ajouter un enfant')}
-            </Button>
-          )
-        }
-      />
-      {register && <NewCaseModal open onClose={() => setRegister(false)} />}
-      {admin ? (
-        <AdministrationJourneyOverview stage={stage} />
-      ) : (
-        <AssignedChildrenJourneyOverview stage={stage} />
-      )}
-    </div>
-  );
-}
 
 function StageReview({
   caseId,
@@ -172,8 +136,12 @@ function StageReview({
 }
 
 function CaseStage({ caseId, stage }: { caseId: string; stage: Stage }) {
-  const { l, b, date, t } = useLocale();
+  const { l, b, date, t, lang } = useLocale();
   const { hash } = useLocation();
+  const [activeSection, setActiveSection] = useState<(typeof sections)[number][0]>(() => {
+    const requested = hash.replace('#stage-', '');
+    return sections.some(([id]) => id === requested) ? requested as (typeof sections)[number][0] : 'summary';
+  });
   const library = useAppStore((state) => state.session?.capabilities?.includes('knowledge.read'));
   const refresh = useAppStore((state) => state.refresh);
   const base = `/cases/${encodeURIComponent(caseId)}`;
@@ -183,9 +151,8 @@ function CaseStage({ caseId, stage }: { caseId: string; stage: Stage }) {
   const s = data?.checkpoint;
   const ready = Boolean(s);
   useEffect(() => {
-    if (ready && sections.some(([id]) => hash === `#stage-${id}`)) {
-      document.getElementById(hash.slice(1))?.scrollIntoView();
-    }
+    if (ready && sections.some(([id]) => hash === `#stage-${id}`))
+      setActiveSection(hash.slice(7) as (typeof sections)[number][0]);
   }, [hash, ready]);
   return (
     <article className="child-journey-page case-stage-page">
@@ -262,19 +229,36 @@ function CaseStage({ caseId, stage }: { caseId: string; stage: Stage }) {
                     'Cette étape est future dans le PoC. Les éléments historiques autorisés restent consultables.')}
             </Info>
           )}
-          <nav className="stage-sections" aria-label={l('أقسام المرحلة', 'Sections de l’étape')}>
+          <nav className="stage-sections" role="tablist" aria-label={l('أقسام المرحلة', 'Sections de l’étape')}>
             {sections.map(([id, ar, fr]) => (
-              <a key={id} href={`#stage-${id}`}>
+              <button key={id} type="button" role="tab" id={`stage-tab-${id}`}
+                aria-controls={`stage-panel-${id}`} aria-selected={activeSection === id}
+                tabIndex={activeSection === id ? 0 : -1}
+                onKeyDown={(event) => {
+                  const index = sections.findIndex(([key]) => key === id);
+                  const direction = lang === 'ar' ? -1 : 1;
+                  const next = event.key === 'Home' ? 0 : event.key === 'End' ? sections.length - 1
+                    : event.key === 'ArrowRight' ? (index + direction + sections.length) % sections.length
+                    : event.key === 'ArrowLeft' ? (index - direction + sections.length) % sections.length : -1;
+                  if (next < 0) return;
+                  event.preventDefault();
+                  setActiveSection(sections[next][0]);
+                  document.getElementById(`stage-tab-${sections[next][0]}`)?.focus();
+                }}
+                onClick={() => setActiveSection(id)}>
                 {l(ar, fr)}
-              </a>
+              </button>
             ))}
           </nav>
           <div className="stage-work-grid">
             <div className="stage-content">
+              <div id="stage-panel-summary" role="tabpanel" aria-labelledby="stage-tab-summary" hidden={activeSection !== 'summary'}>
               <Panel id="stage-summary">
                 <h2>{l('ملخص المرحلة', 'Résumé de l’étape')}</h2>
                 <StageSummary caseId={caseId} checkpoint={s} />
               </Panel>
+              </div>
+              <div id="stage-panel-forms" role="tabpanel" aria-labelledby="stage-tab-forms" hidden={activeSection !== 'forms'}>
               <Panel id="stage-forms">
                 <h2>{l('المراحل الفرعية', 'Sous-étapes')}</h2>
                 <ul className="stage-substeps">
@@ -331,7 +315,7 @@ function CaseStage({ caseId, stage }: { caseId: string; stage: Stage }) {
                     );
                   })}
                 </ul>
-                <h2>{l('الاستمارات والوثائق', 'Formulaires et documents')}</h2>
+                <h2 id="stage-documents">{l('الاستمارات والوثائق', 'Formulaires et documents')}</h2>
                 {!(data.forms.length || data.restrictedForms.length) && (
                   <p className="muted">
                     {l(
@@ -398,7 +382,7 @@ function CaseStage({ caseId, stage }: { caseId: string; stage: Stage }) {
                   ))}
                 </ul>
                 {s.documents.length > 0 && (
-                  <details className="stage-document-history">
+                  <details className="stage-document-history" open={s.documents.some((document) => !document.formId) || undefined}>
                     <summary>
                       {l('نسخ الوثائق المحفوظة', 'Versions des documents')} · {s.documents.length}
                     </summary>
@@ -407,7 +391,7 @@ function CaseStage({ caseId, stage }: { caseId: string; stage: Stage }) {
                         <li key={document.id}>
                           <span>
                             <bdi>
-                              {document.formId} · v{document.version}
+                              {document.formId ?? b(document.title)} · v{document.version}
                             </bdi>{' '}
                             · {date(document.date)} · {t(document.status)} · {l('الدورة', 'Cycle')} {document.cycle}
                           </span>
@@ -425,6 +409,8 @@ function CaseStage({ caseId, stage }: { caseId: string; stage: Stage }) {
                   </details>
                 )}
               </Panel>
+              </div>
+              <div id="stage-panel-objectives" role="tabpanel" aria-labelledby="stage-tab-objectives" hidden={activeSection !== 'objectives'}>
               <Panel id="stage-objectives">
                 <h2>{l('أهداف المرافقة', 'Objectifs d’accompagnement')}</h2>
                 {data.goals.length ? (
@@ -463,9 +449,8 @@ function CaseStage({ caseId, stage }: { caseId: string; stage: Stage }) {
                   </Link>
                 )}
               </Panel>
-              <Panel id="stage-suggestions">
-                <StageContextualRecommendations caseId={caseId} stage={stage} />
-              </Panel>
+              </div>
+              <div id="stage-panel-follow-up" role="tabpanel" aria-labelledby="stage-tab-follow-up" hidden={activeSection !== 'follow-up'}>
               <Panel id="stage-follow-up">
                 <h2>{l('المتابعة والآجال', 'Suivi et échéances')}</h2>
                 {data.deadlines.length > 0 && (
@@ -522,8 +507,10 @@ function CaseStage({ caseId, stage }: { caseId: string; stage: Stage }) {
                   {l('تاريخ الملف والدورات', 'Historique du dossier et des cycles')}
                 </Link>
               </Panel>
+              </div>
             </div>
             <div className="stage-context">
+              <StageContextualRecommendations caseId={caseId} stage={stage} focus={activeSection} />
               <CaseContextActions caseId={caseId} />
               {data.professionals.length > 0 && (
                 <Panel>
@@ -566,10 +553,6 @@ function CaseStage({ caseId, stage }: { caseId: string; stage: Stage }) {
 export default function JourneyStagePage() {
   const { caseId, stageId } = useParams();
   const stage = stages.find((item) => String(item.id) === stageId)?.id;
-  if (!stage) return <Navigate to="/child-journey" replace />;
-  return caseId ? (
-    <CaseStage key={`${caseId}:${stage}`} caseId={caseId} stage={stage} />
-  ) : (
-    <StageOverview key={stage} stage={stage} />
-  );
+  if (!caseId || !stage) return <Navigate to="/child-journey" replace />;
+  return <CaseStage key={`${caseId}:${stage}`} caseId={caseId} stage={stage} />;
 }

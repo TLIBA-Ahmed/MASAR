@@ -31,8 +31,16 @@ beforeEach(() => {
   data = createSeed();
 });
 describe('Dataset et portée de démonstration', () => {
-  it('contient 40 dossiers, 30 activités, 22 schémas et les cinq étapes', () => {
-    expect(data.cases).toHaveLength(40);
+  it('contient 100 nouveaux dossiers à Siliana, 30 activités, 22 schémas et les cinq étapes', () => {
+    expect(data.cases).toHaveLength(140);
+    const additional = data.cases.filter((c) => /^CDIS-1\d{3}$/.test(c.id));
+    expect(additional).toHaveLength(100);
+    expect(additional.every((c) => c.centerId === 'siliana')).toBe(true);
+    expect(data.children.filter((c) => additional.some((item) => item.childId === c.id)).every((c) => !/démo|demo|تجريبي/i.test(c.name.fr + c.name.ar))).toBe(true);
+    expect([1, 2, 3, 4, 5].map((stage) => additional.filter((c) => c.stage === stage).length)).toEqual([20, 20, 20, 20, 20]);
+    expect(additional.filter((c) => c.stage >= 4).every((c) => c.historicalDemo)).toBe(true);
+    expect(data.submissions.filter((s) => additional.some((c) => c.id === s.caseId) && s.formId === 'F01')).toHaveLength(160);
+    expect(data.submissions.filter((s) => s.id.startsWith('sub-siliana-'))).toHaveLength(300);
     expect(data.activities).toHaveLength(30);
     expect(forms.map((f) => f.id)).toEqual(
       Array.from({ length: 22 }, (_, index) => `F${String(index + 1).padStart(2, '0')}`),
@@ -42,7 +50,7 @@ describe('Dataset et portée de démonstration', () => {
   });
   it('ne renvoie que les dossiers affectés du centre courant', () => {
     const cases = authorizedCases(data, social);
-    expect(cases).toHaveLength(32);
+    expect(cases).toHaveLength(132);
     expect(cases.every((c) => c.centerId === 'siliana')).toBe(true);
     data.assignments = data.assignments.filter(
       (a) => a.caseId !== 'CDIS-024' || a.professionalId !== 'p1',
@@ -55,12 +63,12 @@ describe('Dataset et portée de démonstration', () => {
   });
   it('produit des agrégats nationaux sans noms ou identifiants individuels', () => {
     const national = aggregateNational(data);
-    expect(national.total).toBe(40);
-    expect(national.centers.reduce((sum, c) => sum + c.total, 0)).toBe(40);
-    expect(national.stages.reduce((a, b) => a + b, 0)).toBe(40);
+    expect(national.total).toBe(140);
+    expect(national.centers.reduce((sum, c) => sum + c.total, 0)).toBe(140);
+    expect(national.stages.reduce((a, b) => a + b, 0)).toBe(140);
     expect(JSON.stringify(national)).not.toContain('CDIS-024');
     expect(JSON.stringify(national)).not.toContain('Adam');
-    expect(aggregateNational(data, { centerId: 'siliana' }).total).toBe(32);
+    expect(aggregateNational(data, { centerId: 'siliana' }).total).toBe(132);
   });
 });
 describe('Source centrale et documents historiques', () => {
@@ -381,6 +389,6 @@ describe('Recherche et persistance', () => {
     await repo.flush();
     const reloaded = await new IndexedDbRepository().load();
     expect(reloaded!.children[0].address).toBe('v2');
-    expect(reloaded!.cases).toHaveLength(40);
+    expect(reloaded!.cases).toHaveLength(140);
   });
 });

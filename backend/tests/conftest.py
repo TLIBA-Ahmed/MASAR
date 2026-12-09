@@ -10,6 +10,7 @@ for line in (Path(__file__).resolve().parents[2]/'.env').read_text(encoding='utf
 _database='masar_test_'+uuid.uuid4().hex[:12]
 os.environ['POSTGRES_DB']=_database
 os.environ['AI_MODE']='demo'
+os.environ['MASAR_SIMPLE_DEMO_LOGIN']='false'  # Keep legacy entry authorization tests isolated from local UI defaults.
 _private=Path(__file__).resolve().parents[2]/'.tmp'/('masar-test-private-'+uuid.uuid4().hex)
 os.environ['MASAR_PRIVATE_PATH']=str(_private)
 _credentials=dict(host=os.environ['POSTGRES_HOST'],port=os.environ['POSTGRES_PORT'],user=os.environ['POSTGRES_USER'],password=os.environ['POSTGRES_PASSWORD'],dbname='postgres',autocommit=True)

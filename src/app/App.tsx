@@ -12,7 +12,6 @@ import { useLocale } from '../i18n';
 import { ToastProvider } from '../components/ui';
 import { Shell } from '../components/layout/Shell';
 import { Login } from '../features/authentication/Login';
-import { GovernorateWelcomePage } from '../features/authentication/GovernorateWelcomePage';
 import {
   EntryLanding,
   RequireCaseAccess,
@@ -130,24 +129,25 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: boolean 
     );
   }
 }
-function PublicEntry({ login = false }: { login?: boolean }) {
+function PublicEntry() {
   const session = useAppStore((state) => state.session);
-  if (session) return <EntryLanding afterLogin={login} />;
-  return login ? <Login /> : <GovernorateWelcomePage />;
+  if (session) return <EntryLanding />;
+  return <Login />;
 }
 
 const router = createBrowserRouter(
   createRoutesFromElements(
     <>
       <Route path="/" element={<PublicEntry />} />
-      <Route path="/login" element={<PublicEntry login />} />
+      <Route path="/login" element={<PublicEntry />} />
       <Route element={<RequireSession />}>
         <Route path="/select-centre" element={<SessionCentrePicker />} />
         <Route path="/logout" element={<SessionExit />} />
         <Route element={<Shell />}>
           <Route path="assigned-children" element={<AssignedChildren />} />
-          <Route path="child-journey" element={<ChildJourneyPage />} />
-          <Route path="child-journey/stages/:stageId" element={<JourneyStagePage />} />
+          <Route path="child-journey" element={<ChildJourneyPage />}>
+            <Route path="stages/:stageId" element={null} />
+          </Route>
           <Route path="administration/cases/:childCode" element={<AdministrativeChildPage />} />
           <Route element={<RequireCaseAccess />}>
             <Route path="child-journey/:caseId" element={<LegacyChildJourney />} />
@@ -196,22 +196,23 @@ const router = createBrowserRouter(
 
 export function App() {
   const { initialize, ready, session, refresh } = useAppStore();
+  const sessionId = session?.sessionId;
   const { t } = useLocale();
   useEffect(() => {
     void initialize();
   }, [initialize]);
   useEffect(() => {
-    if (!session) return;
+    if (!sessionId) return;
     const focus = () => void refresh();
     const timer = window.setInterval(() => {
       if (!document.hidden) focus();
-    }, 5000);
+    }, 30000);
     window.addEventListener('focus', focus);
     return () => {
       window.clearInterval(timer);
       window.removeEventListener('focus', focus);
     };
-  }, [session, refresh]);
+  }, [sessionId, refresh]);
   const loader = (
     <div className="app-loader">
       <img src="/masar.svg" alt="MASAR" />

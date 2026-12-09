@@ -204,6 +204,12 @@ describe('Recherche instantanée autorisée par API', () => {
   });
 });
 describe('Moteur central et validation humaine', () => {
+  const generateDocument = () => {
+    fireEvent.change(screen.getByRole('textbox', { name: /Votre intention/i }), {
+      target: { value: 'Préparer une activité adaptée aux objectifs confirmés.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Créer le document de recommandation/i }));
+  };
   it('ignore une génération devenue obsolète et permet une nouvelle demande', async () => {
     const view = workspace('/recommendations?context=educational-resources&case=CDIS-024');
     let resolve!: (value: unknown) => void;
@@ -214,35 +220,37 @@ describe('Moteur central et validation humaine', () => {
         }) as never,
     );
     act(() => {
-      fireEvent.click(screen.getByRole('button', { name: 'Générer les recommandations' }));
+      generateDocument();
     });
-    expect(screen.getByRole('status').textContent).toContain('Préparation des propositions…');
+    expect(screen.getByRole('status').textContent).toContain('document');
     fireEvent.click(screen.getAllByRole('checkbox')[0]);
     await act(async () => {
       resolve({ status: 'completed', recommendations: [proposal], limitations: [] });
     });
-    expect(view.container.querySelector('.proposal-card')).toBeNull();
+    expect(view.container.querySelector('.recommendation-document')).toBeNull();
     expect(
-      (screen.getByRole('button', { name: 'Générer les recommandations' }) as HTMLButtonElement)
+      (screen.getByRole('button', { name: /Créer le document de recommandation/i }) as HTMLButtonElement)
         .disabled,
     ).toBe(false);
   });
   it('adapte les champs et efface les propositions lors du changement de contexte', async () => {
     const view = workspace('/recommendations?context=educational-resources&case=CDIS-024');
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Générer les recommandations' }));
+      generateDocument();
     });
-    expect(view.container.querySelector('.proposal-card')).toBeTruthy();
+    expect(view.container.querySelectorAll('.recommendation-document')).toHaveLength(1);
+    expect(view.container.querySelector('.recommendation-document')?.textContent).toContain('Objectifs confirmés');
+    expect(view.container.querySelector('.recommendation-document')?.textContent).not.toContain('80%');
     fireEvent.click(
       screen.getByRole('button', { name: 'Projet éducatif individualisé', exact: true }),
     );
-    expect(view.container.querySelector('.proposal-card')).toBeNull();
+    expect(view.container.querySelector('.recommendation-document')).toBeNull();
     expect(screen.getByLabelText('Projet existant, facultatif')).toBeTruthy();
   });
   it('la révocation désélectionne le contexte et ferme la revue', async () => {
     const view = workspace('/recommendations?context=educational-resources&case=CDIS-024');
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Générer les recommandations' }));
+      generateDocument();
     });
     fireEvent.click(screen.getByRole('button', { name: 'Accepter', exact: true }));
     expect(screen.getByRole('dialog')).toBeTruthy();
@@ -253,14 +261,14 @@ describe('Moteur central et validation humaine', () => {
       useAppStore.setState({ data, revision: 1 });
     });
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(view.container.querySelector('.proposal-card')).toBeNull();
+    expect(view.container.querySelector('.recommendation-document')).toBeNull();
     expect(view.container.querySelector('[aria-pressed=true]')).toBeNull();
   });
   it('accepter appelle uniquement le feedback, sans modifier ni planifier le dossier', async () => {
     workspace('/recommendations?context=educational-resources&case=CDIS-024');
     const before = JSON.stringify(useAppStore.getState().data.cases);
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Générer les recommandations' }));
+      generateDocument();
     });
     fireEvent.click(screen.getByRole('button', { name: 'Accepter', exact: true }));
     fireEvent.change(within(screen.getByRole('dialog')).getByRole('textbox'), {
@@ -278,12 +286,12 @@ describe('Moteur central et validation humaine', () => {
   });
   it('préserve la narration lorsque la langue change', async () => {
     workspace('/recommendations?context=educational-resources&case=CDIS-024');
-    const input = screen.getByLabelText('Demande complémentaire, facultative');
+    const input = screen.getByLabelText('Votre intention');
     fireEvent.change(input, { target: { value: 'نص مهني أصلي' } });
     await act(async () => {
       await i18n.changeLanguage('ar');
     });
-    expect((screen.getByLabelText('طلب إضافي، اختياري') as HTMLTextAreaElement).value).toBe(
+    expect((screen.getByLabelText('ما الذي تريد اقتراحه؟') as HTMLTextAreaElement).value).toBe(
       'نص مهني أصلي',
     );
   });

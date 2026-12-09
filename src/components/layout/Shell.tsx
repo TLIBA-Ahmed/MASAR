@@ -6,7 +6,6 @@ import {
   BookOpen,
   CalendarDays,
   ChevronDown,
-  FileStack,
   FolderHeart,
   LayoutDashboard,
   ListTodo,
@@ -14,7 +13,6 @@ import {
   MessageCircle,
   Search,
   ShieldCheck,
-  Sparkles,
   Users,
   Waypoints,
   X,
@@ -33,17 +31,16 @@ import { api } from '../../services/api';
 import './journey-shell.css';
 import './role-accents.css';
 import { WorkspaceBack } from './WorkspaceBack';
+import { CaseLocationBar } from './CaseLocationBar';
 
 const destinations: [string, string, LucideIcon][] = [
   ['childJourney', '/child-journey', Waypoints],
   ['assignedChildren', '/assigned-children', Users],
   ['search', '/search', Search],
-  ['recommendations', '/recommendations', Sparkles],
   ['library', '/library', BookOpen],
   ['cases', '/cases', FolderHeart],
   ['interventions', '/interventions', Activity],
   ['sessionsWorkspace', '/sessions', Users],
-  ['documents', '/documents', FileStack],
   ['supervision', '/supervision', ShieldCheck],
   ['reports', '/reports', Activity],
   ['professionals', '/professionals', Users],
@@ -78,6 +75,8 @@ export function Shell() {
   const profile = useRef<HTMLButtonElement>(null);
   const profileMenu = useRef<HTMLElement>(null);
   const location = useLocation();
+  const waitsForWorkspace = session?.authority === 'server' && !data.backend
+    && !/^\/(?:child-journey|cases\/[^/]+)(?:\/stages\/[1-5])?\/?$/.test(location.pathname);
   const navigate = useNavigate();
   const professional = data.professionals.find((p) => p.id === session?.professionalId);
   const formEditor = /^\/documents\/[^/]+\/F\d+$/.test(location.pathname);
@@ -304,17 +303,20 @@ export function Shell() {
             </Button>
           </div>
         )}
+        <CaseLocationBar />
         <main id="main-content" className="main-content">
           <WorkspaceBack />
           <Suspense fallback={<p role="status">{t('loading')}</p>}>
-            <Fragment key={outletKey}><Outlet /></Fragment>
+            {waitsForWorkspace && storage === 'loading'
+              ? <p role="status">{t('loading')}</p>
+              : <Fragment key={outletKey}><Outlet /></Fragment>}
           </Suspense>
         </main>
         <footer className="app-footer">
           <span>{t('demo')}</span>
           <span>
             <i className={`live-dot ${storage === 'saving' ? 'saving' : ''}`} />
-            {storage === 'saving'
+            {storage === 'loading' ? t('loading') : storage === 'saving'
               ? l('جارٍ الحفظ…', 'Enregistrement…')
               : storage === 'error'
                 ? l('خطأ في التخزين', 'Erreur de stockage')

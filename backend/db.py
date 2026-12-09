@@ -6,7 +6,9 @@ from .config import settings
 
 @lru_cache(maxsize=3)
 def engine(principal='app'):
-    return create_engine(settings.db_url(principal), pool_size=4, max_overflow=2, pool_pre_ping=True, hide_parameters=True, connect_args={'connect_timeout':5})
+    size,overflow=(settings.db_app_pool_size,settings.db_app_pool_overflow) if principal=='app' else (4,2)
+    return create_engine(settings.db_url(principal),pool_size=size,max_overflow=overflow,pool_pre_ping=True,
+                         hide_parameters=True,connect_args={'connect_timeout':5})
 
 
 @contextmanager

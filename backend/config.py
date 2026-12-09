@@ -33,8 +33,17 @@ def configured_origins() -> tuple[str, ...]:
 @dataclass(frozen=True)
 class Settings:
     db_name: str = field(default_factory=lambda: os.getenv('POSTGRES_DB', 'masar'))
+    db_app_pool_size: int = field(default_factory=lambda: max(1,min(12,int(os.getenv('POSTGRES_APP_POOL_SIZE', '8')))))
+    db_app_pool_overflow: int = field(default_factory=lambda: max(0,min(4,int(os.getenv('POSTGRES_APP_POOL_OVERFLOW', '4')))))
     identity_mode: str = field(default_factory=lambda: os.getenv('IDENTITY_MODE', 'demo'))
+    simple_demo_login: bool = field(default_factory=lambda: os.getenv('MASAR_SIMPLE_DEMO_LOGIN', 'true').lower() == 'true')
     ai_mode: str = field(default_factory=lambda: os.getenv('AI_MODE', 'demo'))
+    recommendation_ranker: str = field(default_factory=lambda: os.getenv('RECOMMENDATION_RANKER', 'existing'))
+    activity_draft_model: str = field(default_factory=lambda: os.getenv('ACTIVITY_DRAFT_MODEL', 'disabled'))
+    activity_pregeneration: bool = field(default_factory=lambda: os.getenv('ACTIVITY_PREGENERATION_ENABLED', 'false').lower() == 'true')
+    activity_pregeneration_window: str = field(default_factory=lambda: os.getenv('ACTIVITY_PREGENERATION_WINDOW', '22:00-06:00'))
+    activity_pilot_cases: tuple[str, ...] = field(default_factory=lambda: tuple(
+        value.strip() for value in os.getenv('ACTIVITY_PREGENERATION_CASES', '').split(',') if value.strip()))
     professional_network: bool = field(default_factory=lambda: os.getenv('ENABLE_PROFESSIONAL_NETWORK', 'true').lower() == 'true')
     cookie_secure: bool = field(default_factory=lambda: os.getenv('COOKIE_SECURE', 'false') == 'true')
     origins: tuple[str, ...] = field(default_factory=configured_origins)
@@ -46,6 +55,7 @@ class Settings:
     max_candidates: int = 8
     max_passages: int = 4
     max_context_chars: int = 6000
+    voice_max_seconds: int = field(default_factory=lambda: max(1, min(60, int(os.getenv('MASAR_VOICE_MAX_SECONDS', '60')))))
 
     def db_url(self, principal='app'):
         user = {'app': 'masar_app', 'worker': 'masar_indexer', 'admin': os.getenv('POSTGRES_USER', 'masar_migrator')}[principal]

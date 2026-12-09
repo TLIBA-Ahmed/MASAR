@@ -41,6 +41,12 @@ def test_individual_projection_matches_case_and_never_invents_dates_or_achieveme
     response = client.get('/api/v1/cases/CDIS-024/journey')
     assert response.status_code == 200, response.text
     journey = response.json()
+    identity = client.get('/api/v1/cases/CDIS-024/identity', params={'view': 'display'}).json()
+    assert journey['child_code'] == identity['child_code']
+    assert journey['child']['name'] == {'ar': identity['child_code'], 'fr': identity['child_code']}
+    stage_detail = client.get('/api/v1/cases/CDIS-024/journey/stages/3').json()
+    assert stage_detail['child_code'] == identity['child_code']
+    assert identity['name']['fr'] not in json.dumps(journey, ensure_ascii=False)
     case = next(c for c in client.get('/api/v1/workspace').json()['cases'] if c['id'] == 'CDIS-024')
     assert journey['stage'] == case['stage'] == 3
     assert len(journey['checkpoints']) == 5
@@ -138,8 +144,8 @@ def test_journey_refreshes_after_official_write_without_mutating_workflow(client
     note = 'ملاحظة اصطناعية عن المشاركة. Observation de démonstration.'
     written = client.post('/api/v1/cases/CDIS-024/observations', json={'note': note, 'category': 'educational'})
     assert written.status_code == 200
-    from backend.privacy import ChildPrivacyService
-    with transaction('p3','case.read') as c:visible_note=ChildPrivacyService(c).text(note)
+    from backend.privacy import ChildPrivacyService,omit_privacy_marker
+    with transaction('p3','case.read') as c:visible_note=omit_privacy_marker(ChildPrivacyService(c).text(note))
     with transaction(principal='admin') as c:
         assert one(c,"SELECT payload->>'note' AS note FROM observations WHERE id=:id",id=written.json()['id'])['note']==note
     after = client.get('/api/v1/cases/CDIS-024/journey').json()

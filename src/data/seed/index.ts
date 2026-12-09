@@ -4,6 +4,7 @@ import { brand } from '../../config/brand';
 import { skills, stages } from '../../config/workflow';
 import { addDays } from '../../utils/date';
 import { createActivities } from './activities';
+import { expandedSilianaForms } from './silianaForms';
 import {
   createPartnerStructures,
   createProfessionalResources,
@@ -47,20 +48,25 @@ export function createSeed(): AppData {
   const cases: Case[] = [];
   const events: JourneyEvent[] = [];
   const submissions: FormSubmission[] = [];
-  for (let i = 0; i < 40; i++) {
-    const id = `CDIS-${String(i + 1).padStart(3, '0')}`;
+  // Preserve the original 40 cases and add 100 clearly synthetic Siliana cases.
+  for (let i = 0; i < 140; i++) {
+    const additional = i >= 40;
+    const id = additional ? `CDIS-${i + 961}` : `CDIS-${String(i + 1).padStart(3, '0')}`;
     const fn = first[i % 20],
       ln = last[Math.floor(i / 5) % 8];
-    const centerId = i < 32 ? 'siliana' : i < 36 ? 'gabes' : 'kairouan';
-    const stage: Stage = i === 23 ? 3 : ([1, 2, 3, 3, 4, 5, 2, 3, 5, 1][i % 10] as Stage);
+    const centerId = additional || i < 32 ? 'siliana' : i < 36 ? 'gabes' : 'kairouan';
+    const stage: Stage = additional
+      ? (((i - 40) % 5) + 1) as Stage
+      : i === 23 ? 3 : ([1, 2, 3, 3, 4, 5, 2, 3, 5, 1][i % 10] as Stage);
     const openedAt =
       stage === 1
         ? addDays(demoDate, -(i % 12))
         : stage === 2
           ? addDays(demoDate, -(15 + (i % 14)))
           : addDays(demoDate, -(140 + i * 3));
-    const name =
-      i === 23 ? bi('آدم بن سالم', 'Adam Ben Salem') : bi(`${fn[0]} ${ln[0]}`, `${fn[1]} ${ln[1]}`);
+    const name = i === 23
+      ? bi('آدم بن سالم', 'Adam Ben Salem')
+      : bi(`${fn[0]} ${ln[0]}`, `${fn[1]} ${ln[1]}`);
     const child: Child = {
       id: `child-${i + 1}`,
       name,
@@ -108,6 +114,7 @@ export function createSeed(): AppData {
       supervised: stage >= 3,
       projectNotes:
         stage >= 3 ? 'مشروع تربوي تجريبي: دعم التعبير والتواصل والمشاركة الجماعية.' : '',
+      ...(additional && stage >= 4 ? { historicalDemo: true } : {}),
     };
     for (const s of stages)
       for (let j = 0; j < s.subStages.length; j++)
@@ -191,6 +198,7 @@ export function createSeed(): AppData {
       }
     }
   }
+  submissions.push(...expandedSilianaForms(cases, children, demoDate));
   const data: AppData = {
     schemaVersion: 1,
     demoDate,

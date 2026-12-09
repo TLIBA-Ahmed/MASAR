@@ -19,6 +19,21 @@ DOCX='application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 POST='/api/v1/forum/posts/attachments'
 TEXT=b'Ressource generale pour un atelier collectif.\nSans information individuelle.'
 
+@pytest.fixture
+def revoke_forum_assignments():
+    revoked_ids={'group_assignments':[], 'case_assignments':[]}
+
+    def revoke():
+        with transaction(principal='admin') as c:
+            for table,ids in revoked_ids.items():
+                ids.extend(row['id'] for row in rows(c,f"""UPDATE {table} SET assignment_status='REVOKED'
+                    WHERE employee_id='p3' AND assignment_status='ACTIVE' RETURNING id"""))
+
+    yield revoke
+    with transaction(principal='admin') as c:
+        for table,ids in revoked_ids.items():
+            c.execute(text(f"UPDATE {table} SET assignment_status='ACTIVE' WHERE id=ANY(:ids)"),{'ids':ids})
+
 def upload(client,path=POST,body='Partage de ressources professionnelles.',files=None):
     return client.post(path,data={'body':body},files=files or [('files',('atelier.txt',TEXT,'text/plain'))])
 
@@ -64,16 +79,21 @@ def test_comments_messages_and_attachment_only_posts(client):
     assert comment.status_code==200,comment.text
     source=next(p for p in client.get('/api/v1/forum').json()['posts'] if p['id']==post)
     assert source['body']=='' and source['comments'][-1]['attachments']
-    message=upload(client,'/api/v1/forum/conversations/conv-1/messages/attachments',body='')
+    thread = 'conv-demo-khaled-nadia'
+    thread_upload = f'/api/v1/forum/conversations/{thread}/messages/attachments'
+    message=upload(client,thread_upload,body='')
     assert message.status_code==200,message.text
     key=message.json()['attachment_ids'][0]
     login(client,'p2')
-    conversation=client.get('/api/v1/forum').json()['conversations'][0]
+    conversation=next(c for c in client.get('/api/v1/forum').json()['conversations'] if c['id']==thread)
     assert any(a['id']==key for m in conversation['messages'] for a in m.get('attachments',[]))
     assert client.get('/api/v1/forum/attachments/'+key+'/download').status_code==200
+    login(client,'p1')
+    assert client.get('/api/v1/forum/attachments/'+key+'/download').status_code==404
+    assert upload(client,thread_upload).status_code==404
     login(client,'p6')
     assert client.get('/api/v1/forum/attachments/'+key+'/download').status_code==404
-    assert upload(client,'/api/v1/forum/conversations/conv-1/messages/attachments').status_code==404
+    assert upload(client,thread_upload).status_code==404
 
 
 @pytest.mark.parametrize('extension,mime,raw',[('pdf','application/pdf',pdf()),('docx',DOCX,docx())])
@@ -107,19 +127,16 @@ def test_known_identifiers_in_body_or_filename_are_refused_without_publication(c
     with transaction(principal='admin') as c:assert one(c,'SELECT count(*) AS n FROM forum_posts')['n']==before
 
 
-def test_cross_centre_revocation_and_feature_flag_apply_to_download(client,monkeypatch):
+def test_cross_centre_revocation_and_feature_flag_apply_to_download(client,monkeypatch,revoke_forum_assignments):
     login(client)
     key=upload(client).json()['attachment_ids'][0];url='/api/v1/forum/attachments/'+key+'/download'
     login(client,'p5');assert client.get(url).status_code==404
     login(client)
-    with transaction(principal='admin') as c:c.execute(text("UPDATE group_assignments SET assignment_status='REVOKED' WHERE id='p3-group-a'"))
-    try:
-        assert client.get(url).status_code==404
-        assert upload(client).status_code==404
-    finally:
-        with transaction(principal='admin') as c:c.execute(text("UPDATE group_assignments SET assignment_status='ACTIVE' WHERE id='p3-group-a'"))
     import backend.forum as forum
-    monkeypatch.setattr(forum,'settings',replace(forum.settings,professional_network=False))
+    with monkeypatch.context() as flag:
+        flag.setattr(forum,'settings',replace(forum.settings,professional_network=False))
+        assert client.get(url).status_code==404 and upload(client).status_code==404
+    revoke_forum_assignments()
     assert client.get(url).status_code==404 and upload(client).status_code==404
 
 
@@ -196,18 +213,16 @@ def test_documents_are_checked_again_after_a_new_identity_is_registered(client):
     assert response.status_code==422 and response.json()['detail']['code']=='FORUM_ATTACHMENT_PRIVACY'
 
 
-def test_revocation_during_document_check_never_streams_the_file(client,monkeypatch):
+def test_revocation_during_document_check_never_streams_the_file(client,monkeypatch,revoke_forum_assignments):
     from backend.forum import attachments
     login(client);key=upload(client).json()['attachment_ids'][0]
     original=attachments.validate_attachment
     def revoke(c,item):
         result=original(c,item)
-        with transaction(principal='admin') as admin:admin.execute(text("UPDATE group_assignments SET assignment_status='REVOKED' WHERE id='p3-group-a'"))
+        revoke_forum_assignments()
         return result
     monkeypatch.setattr(attachments,'validate_attachment',revoke)
-    try:assert client.get('/api/v1/forum/attachments/'+key+'/download').status_code==404
-    finally:
-        with transaction(principal='admin') as admin:admin.execute(text("UPDATE group_assignments SET assignment_status='ACTIVE' WHERE id='p3-group-a'"))
+    assert client.get('/api/v1/forum/attachments/'+key+'/download').status_code==404
 
 
 def test_pdf_annotation_metadata_cannot_hide_known_child_names(client):

@@ -1,11 +1,12 @@
 from collections import defaultdict,deque
 from contextlib import contextmanager
+from uuid import UUID
 import hashlib,hmac,secrets,time,json,re
 from fastapi import FastAPI,Request,Response,HTTPException,Query,Path
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
-from pydantic import BaseModel,ConfigDict,Field,SecretStr,model_validator
+from pydantic import BaseModel,ConfigDict,Field,SecretStr,ValidationError,model_validator
 from sqlalchemy.exc import DBAPIError
 from ..config import settings
 from ..db import transaction,rows,one
@@ -13,7 +14,8 @@ from ..identity import DemoIdentityProvider,resolve_employee,token_hash
 from ..identity.entry import governorates,public_centres,demo_profiles,authorized_centres,select_centre,preserve_governorate_labels
 from ..authorization import AuthorizationService,Purpose
 from ..events import audit
-from ..privacy import ChildPrivacyService,ChildIdentityService
+from ..privacy import (ChildPrivacyService, ChildIdentityService, omit_privacy_marker,
+                       preserve_journey_labels, project_workspace_with_canonical_forms)
 from ..forum import snapshot as forum_snapshot,create_post,change_post,send_message
 from ..forum.attachments import IncomingAttachment,publish as publish_forum_attachment,download as download_forum_attachment,MAX_BYTES as FORUM_MAX_BYTES,MAX_FILES as FORUM_MAX_FILES
 from ..journey import overview as journey_overview,read_journey,review_stage,open_document as open_journey_document
@@ -23,12 +25,14 @@ from ..administration.routes import router as administration_router
 from ..administration.reports import router as administration_report_router
 from ..administration.groups import router as administration_group_router
 from ..documents.access_requests import router as form_access_router
-from ..case_management import workspace,create_case,save_form,update_roadmap,add_observation,update_identity
+from ..documents.voice import router as voice_router
+from ..case_management import case_folder,workspace,create_case,save_form,update_roadmap,confirm_goal,add_goal,add_observation,update_identity
 from typing import Literal,Any
 from ..retrieval import AuthorizedRetrievalService
 from ..browser import IntelligentBrowserService
 from ..recommendations import central_recommendation_engine,available_templates,plan_intervention
-from ..documents import register_upload,approve,private_file
+from ..recommendations import activity_proposals
+from ..documents import register_upload,validate_upload,MAX_UPLOAD_BYTES,approve,private_file
 from ..ai_client import gateway,LocalModelError
 from fastapi import UploadFile,File,Form
 from fastapi.responses import FileResponse
@@ -38,6 +42,7 @@ app.include_router(administration_router)
 app.include_router(administration_report_router)
 app.include_router(administration_group_router)
 app.include_router(form_access_router)
+app.include_router(voice_router)
 app.add_middleware(CORSMiddleware,allow_origins=list(settings.origins),allow_credentials=True,allow_methods=['GET','POST','PUT','PATCH'],allow_headers=['Content-Type','X-Masar-CSRF','X-Masar-Session'])
 rate=defaultdict(deque)
 
@@ -58,6 +63,9 @@ class DemoLogin(Payload):
     def workplace_pair(self):
         if (self.governorate_id is None)!=(self.centre_id is None):raise ValueError('Both workplace fields are required together')
         return self
+class NamedDemoLogin(Payload):
+    name:str=Field(min_length=1,max_length=150)
+    password:SecretStr=Field(min_length=1,max_length=64)
 class Reason(Payload): reason: str=Field(min_length=3,max_length=1000)
 class ForumContent(Payload): body: str=Field(min_length=1,max_length=10000)
 class ForumPreference(Payload): active: bool
@@ -103,6 +111,11 @@ class RoadmapUpdate(Payload):
     goals:list[Goal]=Field(max_length=50)
     notes:str=Field(max_length=10000)
     expected_version:int=Field(ge=1)
+class GoalConfirmation(Payload):
+    confirmed:bool
+class GoalAddition(Payload):
+    skill:str=Field(pattern=r'^[a-z][a-z0-9_-]{0,49}$')
+    description:ChildIdentity
 class ObservationInput(Payload):
     note:str=Field(min_length=1,max_length=10000)
     category:Literal['social','educational','psychological','assessment']
@@ -143,6 +156,7 @@ class RecommendationInput(Payload):
     caseId:str=Field(max_length=64)
     stageId:Literal[1,2,3,4,5]|None=None
     language:Literal['ar','fr']
+    projectLanguageHint:Literal['ar','fr']|None=None
     goalIds:list[str]=Field(default_factory=list,max_length=50)
     groupId:str|None=None
     projectId:str|None=None
@@ -150,6 +164,17 @@ class RecommendationInput(Payload):
     constraints:Constraints=Field(default_factory=Constraints)
     request:str=Field(default='',max_length=500)
     additionalConstraints:str=Field(default='',max_length=500)
+    offPeak:bool=False
+class ActivityProposalRequest(Payload):
+    candidateId:str=Field(max_length=120)
+    manual:bool=False
+    retry:bool=False
+class ActivityProposalReview(Payload):
+    version:int=Field(ge=1)
+    status:Literal['draft','approved','rejected']
+    notes:str|None=Field(default=None,max_length=2000)
+    steps:list[str]|None=Field(default=None,max_length=8)
+    reason:str=Field(default='',max_length=1000)
 class Feedback(Reason):status:Literal['ACCEPTED','MODIFIED','REJECTED','DEFERRED']
 class StageRecommendationGeneration(Payload):
     fingerprint:str=Field(pattern=r'^[a-f0-9]{64}$')
@@ -229,9 +254,24 @@ async def security(request,call_next):
                 try:actor=resolve_employee(request).employee_id
                 except HTTPException:actor=None
                 with transaction(actor,Purpose.CASE_READ) as privacy_db:
-                    projected=ChildPrivacyService(privacy_db).project(value)
+                    service=ChildPrivacyService(privacy_db)
+                    projected=(project_workspace_with_canonical_forms(service,value)
+                        if request.method=='GET' and request.url.path in ('/api/v1/workspace','/api/v1/exports/workspace')
+                        else service.project(value))
                     if request.method=='GET' and request.url.path=='/api/v1/entry/governorates' and response.status_code==200:
                         projected=preserve_governorate_labels(value,projected)
+                    if response.status_code==200 and (
+                        re.fullmatch(r'/api/v1/cases/[^/]+/journey(?:/stages/[1-5])?',request.url.path)
+                        or re.fullmatch(r'/api/v1/cases/[^/]+/recommendations/stages/[1-5]',request.url.path)
+                        or request.url.path in ('/api/v1/journeys/assigned','/api/v1/journeys/assigned/search')
+                    ):
+                        projected=preserve_journey_labels(projected)
+                    if (request.method=='POST' and response.status_code==200
+                            and re.fullmatch(r'/api/v1/cases(?:/with-document|/[^/]+/successor)?',request.url.path)
+                            and re.fullmatch(r'(?:[0-9]{8}|CDIS-[0-9]{3,8}|CH-[A-F0-9]{24})',value.get('child_code',''))):
+                        projected['child_code']=value['child_code']
+                    if not request.url.path.startswith('/api/v1/exports/'):
+                        projected=omit_privacy_marker(projected)
                     return projected
             value=await run_in_threadpool(protect)
         except DBAPIError:
@@ -275,9 +315,14 @@ def health():
 
 @app.get('/api/v1/bootstrap')
 def bootstrap(response: Response):
-    with transaction() as c:
-        centres=[centre for g in governorates(c) for centre in public_centres(c,g['id'])]
-    return {'professionals':[],'centers':centres,'csrf_token':new_csrf(response),'identity_mode':settings.identity_mode,'features':{'professionalNetwork':settings.professional_network,'laterLifecycle':False}}
+    simple_demo_login=settings.identity_mode=='demo' and settings.simple_demo_login
+    centres=[]
+    if not simple_demo_login:
+        with transaction() as c:
+            centres=[centre for g in governorates(c) for centre in public_centres(c,g['id'])]
+    return {'professionals':[],'centers':centres,'csrf_token':new_csrf(response),'identity_mode':settings.identity_mode,
+            'simple_demo_login':simple_demo_login,
+            'features':{'professionalNetwork':settings.professional_network,'laterLifecycle':False}}
 
 
 @app.get('/api/v1/entry/governorates')
@@ -292,23 +337,42 @@ def entry_centres(governorate_id:str=Path(pattern=r'^TN-\d{2}$')):
 
 @app.get('/api/v1/auth/demo/professionals')
 def entry_profiles(governorate_id:str=Query(pattern=r'^TN-\d{2}$'),centre_id:str=Query(min_length=1,max_length=64)):
+    if settings.simple_demo_login:
+        raise HTTPException(403,detail={'code':'DEMO_LOGIN_METHOD_UNAVAILABLE'})
     with transaction() as c:return demo_profiles(c,governorate_id,centre_id)
 
 
-@app.post('/api/v1/auth/demo/login')
-def login(body: DemoLogin,request:Request,response:Response):
+def require_new_session(request):
     try:
         resolve_employee(request,bind_session=False)
     except HTTPException as error:
         if error.status_code!=401:raise
     else:
         raise HTTPException(409,detail={'code':'ACTIVE_SESSION'})
+
+
+def demo_session_response(response,token,session_id):
+    response.set_cookie('masar_session',token,httponly=True,secure=settings.cookie_secure,samesite='strict',max_age=28800)
+    return {'csrf_token':new_csrf(response),'mode':'demo','sessionId':session_id}
+
+
+@app.post('/api/v1/auth/demo/login')
+def login(body: DemoLogin,request:Request,response:Response):
+    require_new_session(request)
     token,session_id=DemoIdentityProvider().establish_session(
         body.employee_id,body.access_code.get_secret_value() if body.access_code else '',
         body.governorate_id,body.centre_id)
-    response.set_cookie('masar_session',token,httponly=True,secure=settings.cookie_secure,samesite='strict',max_age=28800)
-    with transaction(body.employee_id,'identity') as c: audit(c,body.employee_id,'session.start','session')
-    return {'csrf_token':new_csrf(response),'mode':'demo','sessionId':session_id}
+    return demo_session_response(response,token,session_id)
+
+
+@app.post('/api/v1/auth/demo/name-login')
+def named_demo_login(body:NamedDemoLogin,request:Request,response:Response):
+    if (not request.client or request.client.host not in ('127.0.0.1','::1')
+            or request.url.hostname not in ('127.0.0.1','localhost','::1')):
+        raise HTTPException(403,detail={'code':'LOCAL_DEMO_REQUIRED'})
+    require_new_session(request)
+    token,session_id=DemoIdentityProvider().establish_session(body.name,body.password.get_secret_value(),by_name=True)
+    return demo_session_response(response,token,session_id)
 
 
 @app.post('/api/v1/auth/logout')
@@ -353,10 +417,7 @@ def group_children(group_id:str,request:Request):
 @app.get('/api/v1/cases/{case_id}')
 def child_folder(case_id:str,request:Request):
     with authorized(request,Purpose.CASE_READ) as (c,e):
-        AuthorizationService(c,e).require_case(case_id)
-        audit(c,e.employee_id,'case.read','case',case_id)
-        data=workspace(c,e)
-        return {'case':next(x for x in data['cases'] if x['id']==case_id),'child':next(x for x in data['children'] if x['id']==next(x['childId'] for x in data['cases'] if x['id']==case_id)),'observations':[x for x in data['events'] if x['caseId']==case_id],'documents':[x for x in data['submissions'] if x['caseId']==case_id]}
+        return case_folder(c,e,case_id)
 
 @app.get('/api/v1/cases/{case_id}/access')
 def child_folder_access(case_id:str,request:Request):
@@ -367,6 +428,7 @@ def child_folder_access(case_id:str,request:Request):
 
 @app.get('/api/v1/workspace')
 def read_workspace(request:Request):
+    # The HTTP boundary projects the combined workspace and Forum in one pass.
     with authorized(request,Purpose.CASE_READ) as (c,e):data=workspace(c,e)
     if settings.professional_network:
         with transaction(e.employee_id,Purpose.FORUM_READ) as c:data.update(forum_snapshot(c,e))
@@ -556,6 +618,35 @@ def forum_file_download(attachment_id:str,request:Request):
 def register_case(body:NewCase,request:Request):
     with authorized(request,Purpose.CASE_WRITE) as (c,e):return create_case(c,e,body.model_dump())
 
+@app.post('/api/v1/cases/with-document')
+def register_case_with_document(request:Request,registration:str=Form(max_length=6000),
+                                file:UploadFile=File(),language:Literal['ar','fr']=Form()):
+    try:
+        body=NewCase.model_validate_json(registration)
+    except ValidationError:
+        raise HTTPException(422,detail={'code':'INVALID_CHILD_REGISTRATION'}) from None
+    created_files=[]
+    try:
+        with authorized(request,Purpose.CASE_WRITE) as (c,e):
+            policy=AuthorizationService(c,e)
+            policy.require_active_session()
+            if not policy.capability('cases.create') or not policy.capability('assessment.write'):
+                policy.deny('registration_document')
+            raw=file.file.read(MAX_UPLOAD_BYTES+1)
+            content_type=file.content_type
+            if content_type in (None,'application/octet-stream'):
+                extension=(file.filename or '').rpartition('.')[-1].lower()
+                content_type={'pdf':'application/pdf','txt':'text/plain'}.get(extension)
+            validate_upload(raw,content_type,registration=True)
+            case=create_case(c,e,body.model_dump())
+            document=register_upload(c,e,case['id'],'assessment','',language,raw,content_type,
+                                     registration=True,created_files=created_files)
+    except Exception:
+        for stored in created_files:
+            stored.unlink(missing_ok=True)
+        raise
+    return {**case,'attachment':document}
+
 @app.post('/api/v1/cases/{case_id}/successor')
 def successive_case(case_id:str,body:Reason,request:Request):
     with authorized(request,Purpose.CASE_WRITE) as (c,e):return create_case(c,e,{'existingCaseId':case_id,'source':body.reason})
@@ -567,6 +658,17 @@ def form_save(body:FormSave,request:Request):
 @app.put('/api/v1/cases/{case_id}/roadmap')
 def roadmap_save(case_id:str,body:RoadmapUpdate,request:Request):
     with authorized(request,Purpose.ROADMAP) as (c,e):return update_roadmap(c,e,case_id,[g.model_dump(exclude_none=True) for g in body.goals],body.notes,body.expected_version)
+
+@app.patch('/api/v1/cases/{case_id}/roadmap/objectives/{goal_id}')
+def roadmap_confirm_goal(case_id:str,goal_id:str,body:GoalConfirmation,request:Request):
+    with authorized(request,Purpose.ROADMAP) as (c,e):
+        return omit_privacy_marker(confirm_goal(c,e,case_id,goal_id,body.confirmed))
+
+
+@app.post('/api/v1/cases/{case_id}/roadmap/objectives')
+def roadmap_add_goal(case_id:str,body:GoalAddition,request:Request):
+    with authorized(request,Purpose.ROADMAP) as (c,e):
+        return omit_privacy_marker(add_goal(c,e,case_id,body.skill,body.description.model_dump()))
 
 @app.post('/api/v1/cases/{case_id}/observations')
 def observation_save(case_id:str,body:ObservationInput,request:Request):
@@ -651,6 +753,26 @@ def generate_recommendations(body:RecommendationInput,request:Request):return ce
 def save_feedback(candidate_id:str,body:Feedback,request:Request):
     with authorized(request,Purpose.FEEDBACK) as (c,e):return central_recommendation_engine.feedback(c,e,candidate_id,body.status,body.reason)
 
+@app.get('/api/v1/cases/{case_id}/recommendations/activity-proposals')
+def list_activity_proposals(case_id:str,request:Request,job_id:list[UUID]=Query(default=[],max_length=3)):
+    with authorized(request,Purpose.RECOMMENDATION) as (c,e):
+        return activity_proposals.list_jobs(c,e,case_id,job_ids=job_id)
+
+@app.post('/api/v1/cases/{case_id}/recommendations/activity-proposals',status_code=202)
+def request_activity_proposal(case_id:str,body:ActivityProposalRequest,request:Request):
+    with authorized(request,Purpose.RECOMMENDATION) as (c,e):
+        return {'jobId':activity_proposals.enqueue(c,e,case_id,body.candidateId,manual=body.manual,retry=body.retry)}
+
+@app.get('/api/v1/cases/{case_id}/recommendations/activity-proposals/{job_id}')
+def open_activity_proposal(case_id:str,job_id:UUID,request:Request):
+    with authorized(request,Purpose.RECOMMENDATION) as (c,e):
+        return activity_proposals.open_job(c,e,case_id,job_id)
+
+@app.post('/api/v1/cases/{case_id}/recommendations/activity-proposals/{job_id}/review')
+def review_activity_proposal(case_id:str,job_id:UUID,body:ActivityProposalReview,request:Request):
+    with authorized(request,Purpose.RECOMMENDATION) as (c,e):
+        return activity_proposals.review(c,e,case_id,job_id,body.version,body.status,body.notes,body.reason,body.steps)
+
 @app.post('/api/v1/cases/{case_id}/planned-interventions')
 def plan(case_id:str,body:Plan,request:Request):
     with authorized(request,Purpose.ROADMAP) as (c,e):return plan_intervention(c,e,case_id,body.model_dump())
@@ -664,7 +786,7 @@ def ai_status(request:Request):
 
 @app.post('/api/v1/documents/upload')
 async def upload_document(request:Request,file:UploadFile=File(),case_id:str=Form(),category:Literal['social','educational','psychological','assessment','administrative']=Form(),title:str=Form(max_length=150),language:Literal['ar','fr']=Form()):
-    raw=await file.read(8*1024*1024+1)
+    raw=await file.read(MAX_UPLOAD_BYTES+1)
     with authorized(request,Purpose.FORM_WRITE) as (c,e):return register_upload(c,e,case_id,category,title,language,raw,file.content_type)
 
 @app.post('/api/v1/document-versions/{version_id}/approve')
@@ -682,7 +804,7 @@ def original_document(version_id:str,request:Request):
         from fastapi.responses import PlainTextResponse
         content=pseudonymous_source(c,source)
         audit(c,e.employee_id,'document.pseudonymous_view','document_version',version_id)
-        return PlainTextResponse(content,headers={'Content-Disposition':'inline; filename="MASAR-source.txt"'})
+        return PlainTextResponse(omit_privacy_marker(content),headers={'Content-Disposition':'inline; filename="MASAR-source.txt"'})
 
 
 @app.post('/api/v1/group-assignments/{assignment_id}/revoke')

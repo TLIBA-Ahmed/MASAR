@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Bookmark, Heart, MessageCircle, Plus, Search, Send } from 'lucide-react';
+import { Bookmark, Heart, LockKeyhole, MessageCircle, Plus, Search, Send } from 'lucide-react';
 import { useWorkspace } from '../../hooks/useWorkspace';
 import { useLocale } from '../../i18n';
 import { api, ApiError, csrfHeader } from '../../services/api';
@@ -20,6 +20,11 @@ import {
   useAction,
 } from '../../components/ui';
 import { normalize } from '../../services/search';
+import type { Conversation } from '../../types';
+
+type MessageDraft = { body: string; files: File[] };
+const emptyMessageDraft: MessageDraft = { body: '', files: [] };
+
 export function ProfessionalNetwork() {
   const { l, b, t, date, lang } = useLocale();
   const { data, session, refresh } = useWorkspace();
@@ -28,7 +33,7 @@ export function ProfessionalNetwork() {
   const [saving, setSaving] = useState(false);
   const [postFiles, setPostFiles] = useState<File[]>([]),
     [commentFiles, setCommentFiles] = useState<Record<string, File[]>>({}),
-    [messageFiles, setMessageFiles] = useState<File[]>([]),
+    [messageDrafts, setMessageDrafts] = useState<Record<string, MessageDraft>>({}),
     [fileError, setFileError] = useState('');
   const [query, setQuery] = useState(''),
     [composer, setComposer] = useState(false),
@@ -37,8 +42,7 @@ export function ProfessionalNetwork() {
     [favorites, setFavorites] = useState(false),
     [conversationId, setConversationId] = useState(
       data.conversations.find((c) => c.members.includes(session!.professionalId))?.id ?? '',
-    ),
-    [message, setMessage] = useState('');
+    );
   const run = useAction();
   async function command(path: string, payload: unknown, method = 'POST', files: File[] = []) {
     setSaving(true);
@@ -69,6 +73,21 @@ export function ProfessionalNetwork() {
     c.members.includes(session!.professionalId),
   );
   const conversation = conversations.find((c) => c.id === conversationId);
+  const privateLabel = l('محادثة خاصة', 'Conversation privée');
+  const conversationTitle = (chat: Conversation) => {
+    if (chat.members.length !== 2) return b(chat.title);
+    const colleagueId = chat.members.find((id) => id !== session?.professionalId);
+    const colleague = data.professionals.find((person) => person.id === colleagueId);
+    return colleague ? b(colleague.name) : privateLabel;
+  };
+  const title = conversation ? conversationTitle(conversation) : '';
+  const draft = messageDrafts[conversationId] ?? emptyMessageDraft;
+  const updateMessageDraft = (id: string, change: Partial<MessageDraft>) => {
+    setMessageDrafts((current) => ({
+      ...current,
+      [id]: { ...(current[id] ?? emptyMessageDraft), ...change },
+    }));
+  };
   const participants = data.professionals.filter((person) =>
     conversation?.members.includes(person.id),
   );
@@ -301,37 +320,51 @@ export function ProfessionalNetwork() {
         <Panel className="messaging-workspace">
           <aside>
             <h2>{l('المحادثات', 'Conversations')}</h2>
-            {conversations.map((c) => (
-              <button
-                className={c.id === conversation?.id ? 'active' : ''}
-                key={c.id}
-                onClick={() => {
-                  setConversationId(c.id);
-                  setMessageFiles([]);
-                  setFileError('');
-                }}
-              >
-                <Avatar name={b(c.title)} />
-                <div>
-                  <strong>{b(c.title)}</strong>
-                  <small>
-                    {c.messages.at(-1)?.body ||
-                      (c.messages.at(-1)?.attachments?.length
-                        ? l('وثيقة مرفقة', 'Document joint')
-                        : '')}
-                  </small>
-                </div>
-              </button>
-            ))}
+            {conversations.map((c) => {
+              const name = conversationTitle(c);
+              const last = c.messages.at(-1);
+              return (
+                <button
+                  type="button"
+                  className={c.id === conversation?.id ? 'active' : ''}
+                  aria-pressed={c.id === conversation?.id}
+                  key={c.id}
+                  onClick={() => {
+                    setConversationId(c.id);
+                    setFileError('');
+                  }}
+                >
+                  <Avatar name={name} />
+                  <div>
+                    <strong>
+                      <bdi>{name}</bdi>
+                    </strong>
+                    {c.members.length === 2 && (
+                      <small className="conversation-privacy">
+                        <LockKeyhole size={12} aria-hidden="true" /> {privateLabel}
+                      </small>
+                    )}
+                    <small>
+                      {last?.body ||
+                        (last?.attachments?.length ? l('وثيقة مرفقة', 'Document joint') : '')}
+                    </small>
+                  </div>
+                </button>
+              );
+            })}
           </aside>
           {conversation ? (
             <div className="conversation">
               <header>
-                <Avatar name={b(conversation.title)} />
+                <Avatar name={title} />
                 <div>
-                  <h3>{b(conversation.title)}</h3>
+                  <h3>
+                    <bdi>{title}</bdi>
+                  </h3>
                   <p>
-                    {conversation.members.length} {l('مهنيين اصطناعيين', 'professionnels fictifs')}{' '}
+                    {conversation.members.length === 2
+                      ? privateLabel
+                      : `${conversation.members.length} ${l('مهنيين اصطناعيين', 'professionnels fictifs')}`}{' '}
                     · {l('محلي فقط', 'Local uniquement')}
                   </p>
                   {participants.length > 0 && (
@@ -351,14 +384,14 @@ export function ProfessionalNetwork() {
                 <Badge>{l('محاكاة', 'Simulation')}</Badge>
               </header>
               <div className="message-list">
-                {conversation.messages
-                  .filter((m) => !query || normalize(m.body).includes(normalize(query)))
-                  .map((m) => (
+                {conversation.messages.map((m) => {
+                  const sender = author(m.authorId);
+                  return (
                     <div
                       key={m.id}
                       className={`message ${m.authorId === session!.professionalId ? 'mine' : ''}`}
                     >
-                      <small>{b(author(m.authorId).name)}</small>
+                      <small>{sender ? b(sender.name) : l('مشارك', 'Participant')}</small>
                       <p className="narrative">{m.body}</p>
                       <ForumAttachments files={m.attachments} />
                       <time>
@@ -369,42 +402,37 @@ export function ProfessionalNetwork() {
                         })}
                       </time>
                     </div>
-                  ))}
+                  );
+                })}
               </div>
               <form
                 className="message-composer"
                 onSubmit={async (e) => {
                   e.preventDefault();
-                  if (saving || (!message.trim() && !messageFiles.length)) return;
+                  if (saving || (!draft.body.trim() && !draft.files.length)) return;
                   const saved = await run(
                     () =>
                       command(
                         `/conversations/${conversation.id}/messages`,
-                        { body: message },
+                        { body: draft.body },
                         'POST',
-                        messageFiles,
+                        draft.files,
                       ),
                     l(
                       'حُفظت الرسالة في مسار — دون إرسال خارجي.',
                       'Message enregistré dans MASAR, sans envoi externe.',
                     ),
                   );
-                  if (saved) {
-                    setMessage('');
-                    setMessageFiles([]);
-                  }
+                  if (saved) updateMessageDraft(conversation.id, emptyMessageDraft);
                 }}
               >
                 <input
-                  required={!messageFiles.length}
-                  value={message}
+                  required={!draft.files.length}
+                  value={draft.body}
                   maxLength={10000}
                   disabled={saving}
-                  onChange={(e) => setMessage(e.target.value)}
-                  placeholder={l(
-                    'رسالة تجريبية عامة للفريق…',
-                    'Message de démonstration à l’équipe…',
-                  )}
+                  onChange={(e) => updateMessageDraft(conversation.id, { body: e.target.value })}
+                  placeholder={l('اكتب رسالة…', 'Écrire un message…')}
                   aria-label={l('الرسالة', 'Message')}
                 />
                 <Button type="submit" disabled={saving}>
@@ -414,10 +442,10 @@ export function ProfessionalNetwork() {
               </form>
               <div className="forum-message-files">
                 <ForumAttachmentPicker
-                  files={messageFiles}
+                  files={draft.files}
                   disabled={saving}
                   label={l('إرفاق وثيقة بالرسالة', 'Joindre au message')}
-                  onChange={setMessageFiles}
+                  onChange={(files) => updateMessageDraft(conversation.id, { files })}
                 />
               </div>
             </div>

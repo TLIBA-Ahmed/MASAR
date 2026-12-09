@@ -1,21 +1,55 @@
 import { Plus, Trash2 } from 'lucide-react';
+import { useRef } from 'react';
 import type { FieldDefinition, FormValue } from '../../types';
 import { useLocale } from '../../i18n';
 import { Button, Field, IconButton } from '../ui';
+import { VoiceInputControl } from './VoiceInputControl';
+import type { VoiceTarget } from '../../services/voice';
 export function DynamicField({
   field,
   value,
   onChange,
   disabled = false,
   error,
+  voiceTarget,
+  onVoiceInsert,
 }: {
   field: FieldDefinition;
   value: FormValue | undefined;
   onChange: (value: FormValue) => void;
   disabled?: boolean;
   error?: string;
+  voiceTarget?: VoiceTarget;
+  onVoiceInsert?: (value: string) => void;
 }) {
   const { l, b } = useLocale();
+  const input = useRef<HTMLInputElement>(null);
+  const textarea = useRef<HTMLTextAreaElement>(null);
+  const caret = useRef<number | null>(null);
+  const voiceEnabled =
+    voiceTarget && !disabled && (field.type === 'text' || field.type === 'textarea') &&
+    !field.shared && !/^(?:id|code)$|(?:Id|ID|Code)$|^demo(?:Identity|Membership|Card)/.test(field.key);
+  function insertVoice(text: string) {
+    const element = textarea.current ?? input.current;
+    if (!element || element.disabled) return false;
+    const current = element.value;
+    const at = Math.min(caret.current ?? current.length, current.length);
+    const before = current.slice(0, at);
+    const after = current.slice(at);
+    const prefix = before && !/\s$/.test(before) ? (after || field.type === 'text' ? ' ' : '\n') : '';
+    const suffix = after && !/^[\s.,،؛!?؟:)]/.test(after) ? ' ' : '';
+    const inserted = prefix + (field.type === 'text' ? text.replace(/[\r\n]+/g, ' ') : text) + suffix;
+    const next = before + inserted + after;
+    if (Array.from(next).length > 16000) return false;
+    (onVoiceInsert ?? onChange)(next);
+    const nextCaret = at + inserted.length;
+    caret.current = nextCaret;
+    requestAnimationFrame(() => {
+      element.focus();
+      element.setSelectionRange(nextCaret, nextCaret);
+    });
+    return true;
+  }
   const errors: Record<string, string> = {
     required: l('هذا الحقل مطلوب.', 'Ce champ est requis.'),
     number: l('يرجى إدخال عدد صحيح ضمن المجال.', 'Saisissez un nombre dans l’intervalle prévu.'),
@@ -199,7 +233,7 @@ export function DynamicField({
       </label>
     );
   return (
-    <div className={field.type === 'textarea' ? 'full-span' : ''}>
+    <div className={`voice-field ${field.type === 'textarea' ? 'full-span' : ''}`}>
       <Field
         label={b(field.label)}
         required={field.required}
@@ -207,6 +241,9 @@ export function DynamicField({
       >
         {field.type === 'textarea' ? (
           <textarea
+            ref={textarea}
+            dir={voiceEnabled ? 'auto' : undefined}
+            onSelect={(event) => { caret.current = event.currentTarget.selectionEnd; }}
             rows={3}
             disabled={disabled}
             value={String(value ?? '')}
@@ -227,6 +264,9 @@ export function DynamicField({
           </select>
         ) : (
           <input
+            ref={input}
+            dir={voiceEnabled ? 'auto' : undefined}
+            onSelect={voiceEnabled ? (event) => { caret.current = event.currentTarget.selectionEnd; } : undefined}
             disabled={disabled}
             type={field.type}
             value={String(value ?? '')}
@@ -242,6 +282,14 @@ export function DynamicField({
           />
         )}
       </Field>
+      {voiceEnabled && (
+        <VoiceInputControl
+          target={voiceTarget}
+          field={field.key}
+          conditionValue={field.condition?.value}
+          onInsert={insertVoice}
+        />
+      )}
       {field.shared && (
         <small className="shared-field-hint">
           {l('مرتبط بالملف المركزي', 'Lié au dossier central')}

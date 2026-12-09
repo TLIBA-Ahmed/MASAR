@@ -78,7 +78,7 @@ CREATE TRIGGER child_identity_capture BEFORE INSERT OR UPDATE ON children FOR EA
 -- The dictionary itself is never returned to an application or indexing principal.
 CREATE FUNCTION privacy.apply(value jsonb,terms text[],replacements text[]) RETURNS jsonb LANGUAGE plpgsql STABLE
 SET search_path=pg_catalog,privacy AS $$
-DECLARE result jsonb; pair record; item jsonb; content text; lowered text; pattern text; ch text; n integer;
+DECLARE result jsonb; pair record; matched record; content text; lowered text; pattern text; ch text;
 BEGIN
  IF jsonb_typeof(value)='object' THEN
   -- A verified employee projection is a separate domain from a child's identity.
@@ -93,24 +93,37 @@ BEGIN
    IF pair.key IN ('id','caseId','case_id','childId','child_id','sourceId','source_id','documentId','document_id','reference_id','content_hash','context_fingerprint','sha256','csrf_token','sessionId','session_id','employeeId','employee_id','professionalId','professional_id','authorId','created_by','validated_by','author_id','formId','form_id','group_id','groupIds','path','model_version','modelExplanationSource','fingerprint') THEN
     result=result||jsonb_build_object(pair.key,pair.value); CONTINUE;
    END IF;
+   -- Canonical codes in an authorized structured projection are identifiers,
+   -- while the same eight digits in narrative text remain subject to masking.
+   IF (pair.key IN ('child_code','childCode') AND jsonb_typeof(pair.value)='string'
+     AND EXISTS(SELECT 1 FROM public.children c WHERE c.child_code=pair.value#>>'{}'))
+     OR (pair.key IN ('name','title')
+     AND pair.value=jsonb_build_object('ar',pair.value->>'fr','fr',pair.value->>'fr')
+     AND EXISTS(SELECT 1 FROM public.children c WHERE c.child_code=pair.value->>'fr')) THEN
+    result=result||jsonb_build_object(pair.key,pair.value); CONTINUE;
+   END IF;
    IF pair.key IN ('first_name','last_name','birth_date','personal_information') THEN CONTINUE; END IF;
    IF pair.key IN ('birthDate','birthplace','address','phone','father','mother','school') THEN
     result=result||jsonb_build_object(pair.key,'');
    ELSE result=result||jsonb_build_object(pair.key,privacy.apply(pair.value,terms,replacements)); END IF;
   END LOOP; RETURN result;
  ELSIF jsonb_typeof(value)='array' THEN
-  result='[]'; FOR item IN SELECT * FROM jsonb_array_elements(value) LOOP result=result||jsonb_build_array(privacy.apply(item,terms,replacements)); END LOOP; RETURN result;
+  SELECT coalesce(jsonb_agg(privacy.apply(element,terms,replacements) ORDER BY ordinal),'[]'::jsonb)
+  INTO result FROM jsonb_array_elements(value) WITH ORDINALITY AS items(element,ordinal);
+  RETURN result;
  ELSIF jsonb_typeof(value)<>'string' THEN RETURN value; END IF;
  content=value#>>'{}';
  lowered=lower(content);
  IF cardinality(terms)>0 THEN
-  FOR n IN SELECT idx FROM generate_subscripts(terms,1) idx WHERE position(terms[idx] in lowered)>0 LOOP
+  FOR matched IN SELECT entry.term,entry.replacement
+    FROM unnest(terms,replacements) WITH ORDINALITY AS entry(term,replacement,ordinal)
+    WHERE position(entry.term in lowered)>0 ORDER BY entry.ordinal LOOP
    pattern='';
-   FOREACH ch IN ARRAY regexp_split_to_array(terms[n],'') LOOP
+   FOREACH ch IN ARRAY regexp_split_to_array(matched.term,'') LOOP
     IF position(ch in ('.^$*+?()[]{}|'||chr(92)))>0 THEN pattern=pattern||chr(92); END IF;
     pattern=pattern||ch;
    END LOOP;
-   content=regexp_replace(content,'(?<![[:alnum:]_])'||pattern||'(?![[:alnum:]_])',replacements[n],'gi');
+   content=regexp_replace(content,'(?<![[:alnum:]_])'||pattern||'(?![[:alnum:]_])',matched.replacement,'gi');
   END LOOP;
  END IF;
  content=regexp_replace(content,'[[:alnum:]._%+-]+@[[:alnum:].-]+[.][[:alpha:]]{2,}','[•••]','gi');

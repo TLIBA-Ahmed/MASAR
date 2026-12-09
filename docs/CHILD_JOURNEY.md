@@ -17,13 +17,11 @@ Les réponses n'incluent ni adresse, coordonnées de l'enfant, téléphone ni do
 
 Le store reste une projection API. Le hook du module annule les requêtes obsolètes, masque les données d'une ancienne session ou d'un ancien périmètre, se renouvelle après une mutation autorisée et interroge l'API toutes les cinq secondes lorsque l'onglet est visible. La recherche utilise un POST différé de 300 ms. Le serveur combine la liste RLS, le groupe actif et le droit nominatif. Le GET d’identité fournit séparément le nom autorisé.
 
-## Route symbolique 3D et alternative 2D
+## Parcours horizontal à cinq étapes
 
-Three.js affiche une route horizontale en relief avec cinq repères fixes. La vue Perspective réutilise le tracé d’origine. Le cadre mobile défile horizontalement. Une boucle indique le retour 4 → 3 lorsqu’une prolongation est documentée. Les informations autorisées du parcours déterminent l’état de chaque étape. Les ressources géographiques locales conservent leur provenance et leur licence.
+La vue collective, la vue administrative et le dossier individuel affichent cinq repères fixes sous forme de cartes horizontales. Le cadre mobile défile horizontalement et reste accessible au clavier. Les informations autorisées du parcours déterminent l’état de chaque étape. Les synthèses et leurs sources sont accessibles sur les pages d’étape. Une prolongation documentée reste consultable dans l’historique des cycles.
 
-WebGL est chargé à la demande, plafonne le ratio de pixels à 1,5 et ne tourne pas en boucle à l'arrêt. Les transitions de caméra sont bornées et la préférence de réduction des animations est respectée. Géométries, matériaux, contrôles et contexte sont libérés au démontage. L'accélération du navigateur n'affecte pas la politique CPU-only des modèles IA.
-
-Le mode SVG 2D reprend le tracé routier et les cinq repères, avec zoom, focus clavier et infobulles. Il est sélectionnable et s’active automatiquement si WebGL échoue ou si le contexte est perdu. La géométrie reste identique en RTL et LTR. Le passage français/arabe conserve dossier, étape, filtres et textes narratifs.
+La carte interactive 3D et son repli SVG ne sont plus affichés dans le parcours. Les ressources géographiques locales restent conservées avec leur provenance et leur licence. Le passage français/arabe conserve dossier, étape, filtres et textes narratifs.
 
 ## Sens des indicateurs
 

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="128" viewBox="0 0 360 128" role="img" aria-label="شعار مسار MASAR، رمز هندسي">
+  <g transform="translate(264 16)">
+    <rect width="96" height="96" rx="22" fill="#123E53"/>
+    <path d="M22 72 V30 L48 55 L74 30 V72" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="square" stroke-linejoin="miter"/>
+    <path d="M48 55 V73" fill="none" stroke="#F4B942" stroke-width="8" stroke-linecap="square"/>
+  </g>
+  <text x="238" y="69" fill="#123E53" font-family="IBM Plex Sans Arabic, Noto Sans Arabic, Arial, sans-serif" font-size="52" font-weight="700" direction="rtl" unicode-bidi="plaintext" text-anchor="start">مسار</text>
+  <text x="238" y="108" fill="#24765E" font-family="Inter, Arial, sans-serif" font-size="30" font-weight="600" text-anchor="end" letter-spacing="1">MASAR</text>
+</svg>

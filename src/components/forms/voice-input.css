@@ -1,0 +1,52 @@
+.voice-field {
+  position: relative;
+}
+.voice-field:has(.voice-input-trigger) :is(input, textarea) {
+  padding-inline-end: 46px;
+}
+.voice-input-trigger {
+  position: absolute;
+  inset-inline-end: 7px;
+  inset-block-start: 29px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+.voice-input-trigger:is(:hover, :focus-visible) {
+  color: #156f60;
+  border-color: var(--border);
+  background: var(--surface);
+}
+.voice-dialog {
+  display: grid;
+  gap: 16px;
+}
+.voice-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.voice-recording {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #a62a38;
+  font-weight: 700;
+}
+@keyframes voice-mic-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .voice-recording svg {
+    animation: voice-mic-pulse 1.5s ease-in-out infinite;
+  }
+}

@@ -28,11 +28,13 @@ export function SearchResults({
   results,
   query,
   compact = false,
+  compactLimit = 3,
   onOpen,
 }: {
   results: SearchResult[];
   query: string;
   compact?: boolean;
+  compactLimit?: number;
   onOpen?: () => void;
 }) {
   const { l, b, date } = useLocale();
@@ -48,7 +50,7 @@ export function SearchResults({
               {b(searchCategories[kind])}
               <span>{group.length}</span>
             </h3>
-            {(compact ? group.slice(0, 3) : group).map((r) => (
+            {(compact ? group.slice(0, compactLimit) : group).map((r) => (
               <Fragment key={`${r.type}-${r.id}`}>
                 <Link
                   to={r.path}

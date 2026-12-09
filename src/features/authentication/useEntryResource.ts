@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../services/api';
 
 export function useEntryResource<T>(path: string | null) {
@@ -20,10 +20,11 @@ export function useEntryResource<T>(path: string | null) {
     return () => controller.abort();
   }, [path, revision]);
   const current = result?.path === path && result?.revision === revision ? result : undefined;
+  const retry = useCallback(() => setRevision((v) => v + 1), []);
   return {
     data: current?.data,
     error: !!current?.error,
     loading: !!path && !current,
-    retry: () => setRevision((v) => v + 1),
+    retry,
   };
 }

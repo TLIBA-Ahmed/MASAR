@@ -2,9 +2,10 @@
 import hashlib,json
 from .providers import ARTIFACTS,manifest,ModelUnavailable
 _verified={}
-def verify(model):
+def verify(model, *, allow_pilot=False):
     entry,path=manifest(model)
-    if entry['status']!='tested-cpu':raise ModelUnavailable('MODEL_NOT_READY')
+    if entry['status']!='tested-cpu' and not (allow_pilot and entry['status']=='pilot'):
+        raise ModelUnavailable('MODEL_NOT_READY')
     for relative,record in entry.get('files',{}).items():
         file=(path/relative).resolve()
         if not file.is_relative_to(ARTIFACTS.resolve()) or not file.is_file():raise ModelUnavailable('MODEL_ARTIFACT_MISSING')

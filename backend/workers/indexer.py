@@ -59,7 +59,9 @@ def process_one():
             passages=source(c,item) # Already pseudonymized once, before chunking or model calls.
             vectors=[]
             if passages and settings.ai_mode=='local':
-                for start in range(0,len(passages),8):vectors.extend(gateway.embeddings([p['chunk_text'] for p in passages[start:start+8]],'passage'))
+                for start in range(0,len(passages),8):
+                    vectors.extend(gateway.embeddings([p['chunk_text'] for p in passages[start:start+8]],
+                                                      'passage',background=True))
             for n,p in enumerate(passages):
                 key=hashlib.sha256(f"{p.get('document_version_id') or p['knowledge_id']}:{p['source_version']}:{p['language']}:{n}".encode()).hexdigest()
                 values=dict(id=key,**p,normalized_text=normalize(p['chunk_text']),chunk_order=n)
@@ -68,9 +70,12 @@ def process_one():
                 c.execute(text(f'INSERT INTO document_chunks({cols}) VALUES({binds}) ON CONFLICT(id) DO UPDATE SET chunk_text=EXCLUDED.chunk_text,normalized_text=EXCLUDED.normalized_text,embedding=EXCLUDED.embedding,embedding_model_version=EXCLUDED.embedding_model_version'),values)
             c.execute(text('UPDATE outbox_events SET processed_at=now(),last_error_code=NULL,attempts=attempts+1 WHERE id=:id'),{'id':item['id']})
             savepoint.commit()
-        except Exception:
+        except Exception as error:
             savepoint.rollback()
-            c.execute(text("UPDATE outbox_events SET attempts=attempts+1,last_error_code=CASE WHEN attempts>=4 THEN 'INDEXING_FAILED_REVIEW' ELSE 'INDEXING_RETRY_REQUIRED' END,next_attempt_at=now()+interval '30 seconds' WHERE id=:id"),{'id':item['id']})
+            if isinstance(error,LocalModelError) and str(error)=='CPU_WORKER_BUSY':
+                c.execute(text("UPDATE outbox_events SET next_attempt_at=now()+interval '10 seconds' WHERE id=:id"),{'id':item['id']})
+            else:
+                c.execute(text("UPDATE outbox_events SET attempts=attempts+1,last_error_code=CASE WHEN attempts>=4 THEN 'INDEXING_FAILED_REVIEW' ELSE 'INDEXING_RETRY_REQUIRED' END,next_attempt_at=now()+interval '30 seconds' WHERE id=:id"),{'id':item['id']})
     return True
 def main():
     parser=argparse.ArgumentParser();parser.add_argument('--once',action='store_true');args=parser.parse_args();count=0

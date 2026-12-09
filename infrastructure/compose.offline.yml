@@ -1,0 +1,92 @@
+services:
+  db:
+    pull_policy: never
+    ports: !reset []
+    volumes: !override
+      - masar-postgres:/var/lib/postgresql
+    networks: !override [data]
+    restart: unless-stopped
+    mem_limit: ${POSTGRES_MEMORY:-1536m}
+    command: [postgres, -c, shared_buffers=64MB, -c, max_connections=40, -c, jit=off]
+    healthcheck:
+      interval: 15s
+      timeout: ${MASAR_HEALTHCHECK_TIMEOUT:-20s}
+      retries: 4
+      start_period: 180s
+  api:
+    build: !reset null
+    image: ${MASAR_API_IMAGE:-masar-api:offline}
+    pull_policy: never
+    volumes: !override
+      - masar-private:/app/.local-data/private
+    restart: unless-stopped
+    depends_on:
+      model-gateway:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=10).close()"]
+      interval: 15s
+      timeout: ${MASAR_HEALTHCHECK_TIMEOUT:-20s}
+      retries: 4
+      start_period: ${MASAR_API_START_PERIOD:-180s}
+  worker:
+    build: !reset null
+    image: ${MASAR_API_IMAGE:-masar-api:offline}
+    pull_policy: never
+    volumes: !override
+      - masar-private:/app/.local-data/private
+    restart: unless-stopped
+    depends_on:
+      model-gateway:
+        condition: service_healthy
+  activity-drafts:
+    build: !reset null
+    image: ${MASAR_API_IMAGE:-masar-api:offline}
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      model-gateway:
+        condition: service_healthy
+  model-gateway:
+    build: !reset null
+    image: ${MASAR_GATEWAY_IMAGE:-masar-model-gateway:offline}
+    pull_policy: never
+    environment:
+      MODEL_THREADS: ${MODEL_THREADS:-4}
+      MASAR_KEV_PYTHON: ${MASAR_KEV_PYTHON:-}
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, python, -c, "import socket; socket.create_connection(('127.0.0.1',8001),10).close()"]
+      interval: 15s
+      timeout: ${MASAR_HEALTHCHECK_TIMEOUT:-20s}
+      retries: 4
+      start_period: ${MASAR_GATEWAY_START_PERIOD:-1200s}
+  frontend:
+    build: !reset null
+    image: ${MASAR_FRONTEND_IMAGE:-masar-frontend:offline}
+    pull_policy: never
+    restart: unless-stopped
+  migrate:
+    profiles: [maintenance]
+    image: ${MASAR_API_IMAGE:-masar-api:offline}
+    pull_policy: never
+    command: [python, -m, backend.bootstrap]
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-masar}
+      POSTGRES_USER: ${POSTGRES_USER:-masar_migrator}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set an offline database password}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?Set an offline application password}
+      POSTGRES_WORKER_PASSWORD: ${POSTGRES_WORKER_PASSWORD:?Set an offline indexer password}
+      AI_MODE: demo
+    volumes:
+      - masar-private:/app/.local-data/private
+    networks: [data]
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  masar-postgres:
+  masar-private:

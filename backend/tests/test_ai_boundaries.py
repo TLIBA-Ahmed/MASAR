@@ -20,6 +20,10 @@ def test_private_gateway_authentication_and_bounds():
         assert c.post('/internal/models/slm/generate',headers=key,json={'task':'x','context':'x','language':'fr','source_ids':['S1'],'evidence_options':[{'source_id':'FORGED','text':'x'}]}).status_code==422
         assert c.post('/internal/models/embeddings',headers=key,json={'texts':['x'*4001],'kind':'query'}).status_code==422
         assert c.post('/internal/models/reranker/score',headers=key,json={'context':'x','candidates':[{'id':'a','text':'x'}]}).status_code==503
+        assert c.post('/internal/models/kev/score',headers=key,json={
+            'context':'fictional','language':'fr','candidates':[{'id':'other','text':'fictional'}]}).status_code==422
+        assert c.post('/internal/models/gemma/activity-draft',json={
+            'activity_id':'ACT-001','language':'ar','goal_skills':[],'excerpts':['fictional']}).status_code==403
 
 def test_no_nonlocal_ai_endpoint(monkeypatch):
     from backend import ai_client
@@ -29,12 +33,13 @@ def test_no_nonlocal_ai_endpoint(monkeypatch):
 def test_model_status_checks_current_artifacts(monkeypatch):
     from backend.model_gateway import app as gateway_module
     from backend.model_gateway.providers import ModelUnavailable
-    def unavailable(kind):raise ModelUnavailable('MODEL_ARTIFACT_MISSING')
+    def unavailable(*args,**kwargs):raise ModelUnavailable('MODEL_ARTIFACT_MISSING')
     monkeypatch.setattr(gateway_module,'verify',unavailable)
+    monkeypatch.setattr(gateway_module,'kev_assets',unavailable)
     with TestClient(gateway_module.app) as c:
         result=c.get('/internal/models/status',headers={'X-Model-Key':settings.gateway_token})
         assert result.status_code==200
-        assert len(result.json()['models'])==4
+        assert set(result.json()['models'])=={'system-one','slm','embeddings','llama.cpp','gemma4','kev'}
         assert all(m['status']=='unavailable' and m['reason']=='MODEL_ARTIFACT_MISSING' for m in result.json()['models'].values())
 
 def test_missing_model_is_explicit_and_no_deterministic_local_fallback(client,monkeypatch):

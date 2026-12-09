@@ -1,5 +1,197 @@
 # État de la migration Full Stack
 
+## Logo du ministère sur la connexion — 8 décembre 2026
+
+À la demande de l’utilisateur, la refonte visuelle précédente de la page de connexion est annulée. La carte centrale, ses deux champs, les couleurs et la logique de session retrouvent leur présentation initiale. Le seul ajout visible est le logo local du ministère des Affaires sociales au centre de l’en-tête. Son texte alternatif suit la langue. Sur petit écran, il occupe une ligne dédiée pour rester lisible sans débordement horizontal.
+
+La version reconstruite est servie par Docker local sur `127.0.0.1:5180`. Le rendu arabe a été vérifié à 1536 px et 390 px ; le libellé français et le texte alternatif du logo ont aussi été vérifiés. La largeur de défilement mobile reste de 390 px pour une fenêtre de 390 px. Aucun déploiement externe.
+
+Vérifications : `npm run lint`, `npm test` (94 tests), `npm run build` et un test backend ciblé sur la connexion locale réussis.
+
+## Recommandations contextuelles et recherche d’accueil — 8 décembre 2026
+
+L’assistant de recommandation apparaît dans la colonne latérale des onglets autorisés du dossier et dans les sections pertinentes des étapes 1 à 3. Les étapes 4 et 5 restent consultables sans nouvelle génération. Le serveur vérifie que l’étape demandée est l’étape active du dossier et que le modèle correspond à cette étape. Le projet individualisé de l’étape 3 produit un document unique à partir des objectifs confirmés et d’une ressource de catalogue éligible ; il n’entre plus dans la génération des fiches d’activité. Les recommandations administratives des étapes 1 et 2 restent utilisables sans objectifs éducatifs confirmés. Une abstention affiche son motif dans la colonne latérale sans ouvrir une fausse fenêtre de document.
+
+Le document déterministe de démonstration comporte une demande, les éléments vérifiés, des actions proposées, les conditions et adaptations, le suivi, les points à vérifier et les sources. Les actions liées aux objectifs de projet sont proposées comme travail professionnel à revoir, sans déduire de faits sur l’enfant. Le mode de rédaction est indiqué. Le retour humain porte sur le document entier ; le serveur revérifie la phase, la ressource et sa version avant d’enregistrer cet avis. Les fiches d’activité détaillées continuent de passer par le pilote CPU local de l’étape 3.
+
+La recherche de l’accueil présente pendant la saisie les pages de travail pertinentes selon les capacités de la session, tous les onglets des dossiers autorisés et les documents issus de la recherche serveur. Elle affiche tous les résultats renvoyés par l’API dans la liste défilante. Entrée dans le champ conserve l’accueil et ses suggestions ; seul le choix explicite d’un résultat ouvre sa destination. Le champ de recherche de la barre supérieure suit aussi cette règle sur l’accueil. La recherche nominative reste dans le corps de la requête, hors de l’URL et du stockage du navigateur.
+
+Vérifications : `npm run lint`, `npm test` (94 tests dans 13 fichiers) et `npm run build` réussis. Les 10 tests backend des propositions d’activité et du document de projet, les 18 tests backend élargis du moteur métier et de la recherche, puis 7 tests ciblés de recherche et confidentialité ont réussi sur PostgreSQL local. La compilation signale uniquement un avertissement de taille pour certains blocs JavaScript.
+
+## Rapport de recommandation unique et typographie accessible — 8 décembre 2026
+
+Les boutons, champs, badges, encadrés, libellés de navigation et contrôles de recherche utilisent des caractères plus lisibles et des cibles de clic agrandies. Les tailles auparavant réduites par `refinements.css` ont été harmonisées avec la nouvelle typographie ; la recherche globale reste disponible dans la barre supérieure.
+
+L'assistant demande désormais une intention explicite. Le contexte de l'onglet actif choisit le type de document : rapport d'activité, aide documentaire, suivi d'échéance, coordination ou orientation. Le résultat visible est un seul document structuré avec intention, contexte, objectifs confirmés, démarche, adaptations, suivi et sources. Les scores, rangs et cartes de candidats restent internes au moteur. Pour les activités, l'intention protégée peut départager les ressources déjà admissibles, sans contourner les objectifs confirmés ni les règles d'éligibilité. Un guide d'activité détaillé produit localement enrichit ce même document lorsqu'il est prêt. Accepter, adapter, refuser ou reporter donne un avis sur la proposition affichée ; la planification demeure une action métier séparée. Le mode IA local ou démo déterministe reste indiqué honnêtement. Dans une page étroite, le document s'ouvre dans une fenêtre large et peut être rouvert.
+
+Vérifications : lint, 89 tests frontend et compilation de production réussis. Les 18 tests backend du moteur de recommandation et des frontières de recherche, puis deux tests ciblés d'activité, ont réussi sur PostgreSQL. La vérification visuelle automatisée supplémentaire a été refusée par le contrôle automatique à cause d'un quota atteint ; elle n'a pas été exécutée.
+
+## Retour terrain CDIS : parcours et lisibilité — 8 décembre 2026
+
+L'accueil professionnel présente les cinq étapes seules et une recherche intelligente, sans liste de dossiers sur cette page. L'ordre visuel suit la langue : 1 à droite en arabe, 1 à gauche en français. Chaque étape ouvre sa propre liste de dossiers avec des caractères et des zones de clic agrandis ; un dossier ouvre ensuite le dossier central. Le repère de l'étape courante du dossier est plus grand, encadré et indiqué par une flèche. Un fil de navigation et le nom de l'enfant, obtenu par lecture d'identité professionnelle contrôlée, restent visibles dans les pages du dossier et des formulaires. L'administration continue à voir le code seul.
+
+La migration `032_structured_child_codes` rétablit le code canonique dans les champs structurés du parcours et de l'étape ; l'optimisation précédente le masquait comme un numéro libre. Les textes narratifs et l'identité privée conservent leurs protections. Le test backend compare désormais le code du parcours et de l'étape à la lecture d'identité autorisée.
+
+La connexion locale de démonstration utilise par défaut le nom et le mot de passe, sans carte ni sélection publique de centre. Le centre de session reste choisi et recontrôlé par le backend ; les profils de démonstration restent synthétiques. Les formulaires d'une étape sont regroupés dans un onglet. La recommandation n'a plus d'entrée globale visible ; l'assistant de l'étape et les assistants contextuels s'ouvrent dans un panneau de la page. Le sujet et les critères restent explicites, les résultats sont des rapports structurés et le retour professionnel reste obligatoire pour enregistrer un avis. Les noms des composants IA ne sont plus présentés dans l'interface métier ; le mode local ou déterministe demeure indiqué.
+
+Vérifications : `npm run lint`, `npm test` (89 tests) et `npm run build` réussis ; 19 tests backend d'entrée et d'affectation et deux tests ciblés de parcours/confidentialité réussis sur PostgreSQL. En navigateur, la connexion synthétique, la liste de l'étape 3, CDIS-024, sa page d'étape et F13 ont été ouverts. Le fil et le nom restent visibles après défilement ; l'accueil ne défile pas aux tailles vérifiées de 1200 × 647 et 390 × 844. Les positions des cinq repères sont de droite à gauche en arabe et de gauche à droite en français sur grand écran. Docker Desktop s'est arrêté une fois pendant les contrôles ; les services locaux ont été relancés et la base est saine. La migration corrective est appliquée à cette base locale.
+
+## Guide dans la recommandation et document à l’enregistrement — 7 décembre 2026
+
+Chaque recommandation affiche les paragraphes du guide Gemma dès que sa fiche est prête. Le guide suit la langue de la fiche. Le navigateur a affiché les cinq sections d’un guide réel de 209 mots en arabe directement dans la première recommandation.
+
+L’enregistrement à l’étape 1 accepte une pièce facultative pour les professionnels habilités. Le fichier PDF ou texte UTF-8 de 8 Mo maximum reste sélectionné pendant la vérification du formulaire. Le serveur crée le dossier et sa pièce jointe dans la même transaction. La liste des documents de l’étape 1 affiche l’intitulé bilingue et le lien d’ouverture sous contrôle d’accès. La pièce est conservée comme brouillon privé. La réponse d’enregistrement restitue le code enfant généré par le serveur.
+
+Vérification avec lint, build, 89 tests frontend et 10 tests backend d’enregistrement, dont deux cas avec pièce jointe. Les tests vérifient la conservation des octets, la visibilité à l’étape 1, les refus hors périmètre et l’absence de création de dossier lorsque le fichier est invalide.
+
+## Connexion locale simplifiée et guides d’activité détaillés — 7 décembre 2026
+
+Le lanceur local accepte `-SimpleDemoLogin`. Il affiche un seul formulaire avec le nom complet du profil fictif, en français ou en arabe, et le mot de passe `1234`. Le compte national fictif utilise `admin / admin`. L’API vérifie l’adresse locale, le mode de démonstration, le compte actif et son centre autorisé. Le changement de centre reste possible après ouverture de session. Les deux types de comptes ont ouvert leur espace depuis le même formulaire lors de l’essai navigateur.
+
+Le bouton « Ajouter » affiche immédiatement l’objectif en attente et envoie une commande ciblée. Le serveur crée un objectif à confirmer et historise la feuille de route. Le navigateur a affiché le nouvel objectif en 50 ms pendant un délai réseau simulé de 1,5 s, puis a rétabli la liste après un refus du serveur.
+
+Gemma 4 local utilise un budget de 1 152 jetons pour produire un guide de préparation, de déroulement, d’adaptation, d’observation et de bilan. La validation exige cinq paragraphes dans la langue attendue et au moins 140 mots. Les étapes provenant du catalogue et leurs références restent visibles dans la fiche. Un guide en français a produit 192 mots. Le navigateur a ouvert depuis les recommandations un guide arabe de 209 mots avec deux références au catalogue. Les inférences mesurées ont pris 63 à 71 s chacune sur ce poste. La génération s’effectue dans la file CPU en arrière-plan.
+
+Lint, build et 89 tests frontend réussis. Quatre tests backend ciblés ont vérifié la connexion par nom, la création d’objectif, le filtrage de la langue et la validation des guides.
+
+## Fiches enrichies et confirmation des objectifs — 7 décembre 2026
+
+Les cases se mettent à jour dès le clic. Chaque confirmation passe par une commande serveur ciblée qui conserve l’historique de la feuille de route. La génération attend la réponse du serveur. Lors d’un essai navigateur à Siliana, deux clics successifs ont affiché leurs états en 48 et 167 ms pendant que la première requête était retardée de 1,8 s. Les deux écritures ont abouti.
+
+Le texte du champ « Contribution au projet commun » donne la langue de sortie à la recommandation intégrée, y compris avant l’enregistrement de la contribution. Seul le code de langue est transmis à cet effet. Dans une interface française, une contribution en arabe a donné trois recommandations arabes en 6,9 s. Le navigateur a ouvert une fiche Gemma locale en arabe avec trois étapes, une idée tirée d’un second document du catalogue et trois conseils pédagogiques distincts. Les mesures sur ce poste donnent 25 à 29 s par inférence enrichie. La file traite les nouvelles fiches d’une même demande dans l’ordre du classement.
+
+Les suggestions de Gemma restent soumises à la revue professionnelle. Une deuxième activité apparaît si elle figure parmi les recommandations admissibles. Le choix du matériel disponible peut élargir cette sélection. La liste d’activités est fournie par le moteur du catalogue pendant la validation professionnelle de KEV.
+
+Vérification locale avec lint, 89 tests frontend, build et 10 tests backend ciblés. Ces derniers comprennent deux parcours avec Gemma CPU réel, trois fiches par langue, modification, approbation en français, rejet en arabe et réouverture de l’historique.
+
+## Connexion et recommandations d’activité — 7 décembre 2026
+
+Le parcours s’ouvre dès que le serveur confirme la session. Le chargement de l’espace complet se poursuit en arrière-plan. La migration `031_privacy_projection_speed` garde les mêmes règles et le même ordre de masquage et évite les copies répétées des tableaux JSON. Sur le poste de test, l’ouverture du parcours après le clic de connexion a pris environ trois secondes. Le chargement des 112 dossiers autorisés est passé de 69 à 23 secondes dans deux mesures locales. Les lectures autorisées du dossier et de l’étape ont réduit le trajet du dossier aux critères d’activité de 37,84 à 15,82 s dans les essais navigateur sur une connexion neuve.
+
+En réhabilitation, le catalogue fournit d’abord les activités éligibles et leur catégorie. Gemma 4 local prépare ensuite les fiches en file d’attente, avec au moins trois étapes si la source les fournit. La langue dominante du texte professionnel détermine la langue des résultats et des fiches. Un essai avec interface française et demande arabe a affiché trois propositions en 6,54 s. Une carte réelle en arabe avec quatre étapes sourcées a été disponible 14,93 s après la réponse. Le classement KEV demeure lié à la validation bilingue professionnelle.
+
+## Reprise de l’entrée géographique après interruption — 7 décembre 2026
+
+L’écran de sélection conserve le gouvernorat choisi lors d’une interruption. Il relance les requêtes en échec toutes les dix secondes pendant que la page est visible, ainsi qu’au retour dans l’onglet ou lorsque le navigateur retrouve une connexion. Le bouton « Réessayer » reste disponible si seuls les services d’identité ont échoué. La poursuite exige toujours le registre et le centre confirmés par le serveur, ainsi que le mode de connexion autorisé.
+
+## Qualification CPU des fiches d’activité — 7 décembre 2026
+
+La réouverture d’une fiche déclenche une lecture serveur dédiée qui revalide la session, le dossier et les sources. La file reporte les délais CPU et les limites de concurrence et reprend les jobs transitoires dans la limite des tentatives. La fenêtre anticipée est configurable en heure de Tunis. La consultation d’un dossier construit une projection limitée au dossier et les permissions de formulaires dans l’espace professionnel sont regroupées au niveau SQL.
+
+Le registre local KEV identifie le checkpoint anglais, le LoRA, le pointer head, le backbone et le code officiel par leurs empreintes. Le pipeline expérimental exporte des cas fictifs groupés, sépare les partitions, conserve le backbone gelé et mesure les classements FR et AR standard et CDIS. Le moteur existant reste sélectionné tant que le checkpoint adapté n’a pas passé les critères professionnels. La recette prévoit une construction séparée, un lot scellé et une VM isolée. La migration `030_activity_proposals` a été rejouée sur PostgreSQL neuf et restaurée depuis une sauvegarde de recette.
+
+**KEV `INFERENCE_TESTED` et adaptation synthétique**. Le checkpoint officiel et le LoRA expérimental ont exécuté chacun 30 scénarios CPU, sans identifiant hors liste. Le LoRA et le pointer head ont été entraînés au cours de six étapes avec le backbone gelé. L’activation professionnelle demeure bloquée jusqu’aux annotations et à la validation métier FR/AR.
+
+**Gemma `INFERENCE_TESTED`**. Six sorties JSON réelles avec extraits autorisés, puis deux parcours API réels de trois fiches, avec modification, approbation en français, rejet en arabe et contrôle de l’historique après reconnexion. Les deux parcours navigateur passent aussi sur Docker Linux avec Gemma réel, rechargement et vérification du contenu sauvegardé inclus. Le lot scellé a passé la vérification de 134 fichiers et l’import de quatre images. La cible ministérielle fait toujours l’objet d’une recette distincte.
+
+Les contrôles de démarrage sont configurables pour les vérifications d’empreintes à froid et la reprise du serveur. La recette de charge a exercé 1, 5, 10 et 20 sessions fictives sans erreur HTTP. L’espace de travail complet a concentré les latences maximales. La série backend générale a rencontré une récupération PostgreSQL. La relance isolée de la suite, le redémarrage complet de la recette après l’incident Docker et l’essai d’inférence KEV Linux restent à confirmer. Les 63 wheels Linux préparées pour cet essai ont passé les contrôles d’empreinte et de dépendances déclarées.
+
+Voir [le rapport d’exécution](ACTIVITY_CPU_REPORT.md), [la recette CPU et le lot hors ligne](ACTIVITY_CPU_DEPLOYMENT.md), [le diagnostic matériel local](../benchmarks/activity-host-local.json) et [les mesures du parcours et de la file](../benchmarks/activity-workflow-local.json).
+
+## Affichage sans marqueur de masquage — 7 décembre 2026
+
+Les réponses affichées dans MASAR omettent le marqueur `[•••]` après la projection de confidentialité. Les valeurs protégées restent absentes des vues générales. Les titres et sous-étapes fixes reprennent les libellés publics du référentiel bilingue. Les libellés officiels du catalogue synthétique sont repris uniquement si leur valeur correspond exactement à la référence. Les originaux, les données saisies en base et les contrôles d’accès à l’identité sont conservés.
+
+Vérification avec lint, 87 tests frontend, build et deux tests backend ciblés. Après redémarrage de l’API locale, le proxy du frontend renvoie les cinq titres bilingues du parcours sans marqueur d’affichage.
+
+## Pilote de recommandations d’activité et de fiches à l’étape 3 — 6 décembre 2026
+
+Le moteur central conserve le catalogue, l’éligibilité, les recommandations documentaires des cinq étapes et la planification indépendante. En réhabilitation active, le pilote peut présenter jusqu’à trois activités et préparer leurs fiches. Le professionnel revoit et modifie le déroulement et les notes dans la page d’étape en arabe ou en français. Le brouillon, les modifications et le résultat motivé de la revue sont conservés par version. Les demandes longues sont traitées par une file PostgreSQL bornée, avec priorité aux demandes interactives et reprise des travaux interrompus. Les droits du dossier et des sources sont vérifiés par le service et par RLS.
+
+Les changements touchent `backend/recommendations`, le Model Gateway, les commandes et types API, `backend/workers/activity_drafts.py` et les composants existants de recommandations. La migration additive `030_activity_proposals` est appliquée à la base locale. Les réglages par défaut conservent Laya et Qwen. Les poids de Laya, E5, Qwen et les binaires llama.cpp existants passent le contrôle d’empreinte.
+
+- **IMPLEMENTED et testé avec données synthétiques**. Classement borné, file et déduplication, récupération après expiration d’un bail, validation documentaire, absence d’effet sur le plan, révocation et affichage arabe.
+- **PILOT / BLOCKED pour KEV**. Le fournisseur, le contrat et l’évaluateur sont livrés. Le checkpoint publié est anglophone. La validation professionnelle de l’adaptateur AR et FR et son exécution CPU restent à faire avec les artefacts et dépendances compatibles.
+- **PILOT / BLOCKED pour Gemma**. L’adaptateur CPU, le schéma JSON et la préparation à partir d’extraits ont été exercés avec un modèle simulé. Le téléchargement du GGUF officiel est resté incomplet. Le gateway rapporte l’absence de l’artefact. Les temps d’inférence et la qualité de rédaction réelle restent à mesurer.
+
+La mesure de la file et des lectures en mode déterministe a utilisé PostgreSQL isolé sur l’i5 local, avec une session synthétique et 1, 5, 10 puis 20 lectures simultanées. La dernière série a obtenu une médiane de 0,93 s pour une lecture et 3,68 s pour vingt lectures, avec zéro erreur HTTP. Le lot de trois fiches a été traité en 3,02 s après sa mise en file. Les résultats ne dimensionnent pas le Xeon du ministère. Voir [mesures du workflow](../benchmarks/activity-workflow-demo.json), [résultat KEV](../benchmarks/kev-pilot-results.json) et [résultat Gemma](../benchmarks/gemma4-pilot-results.json).
+
+Contrôles réussis pour cet incrément avec lint, 87 tests frontend, build, les cinq tests ciblés des fiches, les cinq tests de recommandations d’étape, quatre tests de la passerelle et du moteur historique, ainsi que la mesure de charge synthétique. La série backend élargie a été interrompue pendant la réindexation du corpus par un test du Browser, avec 441 événements en attente dans la base de test. Consulter [l’audit et le circuit documentaire](RECOMMENDATION_ENGINE.md), [le registre et la qualification](AI_MODEL_REGISTRY.md) et [le démarrage et le retour au moteur précédent](DEPLOYMENT.md#fiches-dactivité-de-létape-3).
+
+## Retrait du suffixe « Démo » des 100 nouveaux enfants de Siliana — 6 décembre 2026
+
+Les noms français et arabes des 100 enfants ajoutés au CDIS de Siliana ne portent plus le suffixe numéroté de démonstration. Le jeu source exporté est mis à jour et les 100 identités privées de la base locale ont été corrigées par l'API d'identité autorisée, avec audit et événement de mise à jour pour chaque dossier. Les codes enfants sont restés identiques. Les versions documentaires validées restent immuables ; leurs champs d'identité sont masqués dans les projections générales.
+
+Vérification : 100 identités corrigées, aucun nom personnalisé écrasé, codes inchangés, lint, 86 tests frontend, build et 2 tests backend ciblés réussis.
+
+## Formulaires enrichis pour les 100 enfants synthétiques de Siliana — 6 décembre 2026
+
+Les nouveaux dossiers reçoivent des informations fictives adaptées aux formulaires F01 (accueil), F08 (observation), F12 (synthèse professionnelle) et F13 (projet). Les 100 dossiers ont F01, les 80 dossiers à partir de l'étape 2 ont F08, et les 60 dossiers à partir de l'étape 3 ont F12 et F13. Les textes décrivent des préférences d'activité, des observations documentaires et des objectifs à revoir par un professionnel, sans diagnostic ni cotation de risque. Aucune identité réelle n'est utilisée.
+
+La base locale a reçu 300 nouvelles versions documentaires : 60 nouvelles fiches pour les étapes 1 et 2 et 240 versions 2 en brouillon pour les étapes suivantes. Les versions 1 validées restent intactes. Le rechargement est idempotent et n'écrase aucun récit existant. Vérification : lint, 86 tests frontend, build, 2 tests backend ciblés et lecture des comptes et versions en PostgreSQL réussis.
+
+## Cent enfants synthétiques supplémentaires à Siliana — 6 décembre 2026
+
+Le générateur ajoute 100 enfants et dossiers synthétiques au CDIS de Siliana, avec 20 dossiers à chacune des cinq étapes. Les dossiers historiques existants restent identiques. Les nouvelles positions des étapes 4 et 5 sont explicitement marquées comme exemples historiques ; aucune transition officielle ou clôture automatique n'est créée. Le groupe dédié donne accès aux profils fictifs p1, p2, p3 et p4 selon leurs scopes backend, sans élargir le profil limité p6. Le chargement PostgreSQL est additif et idempotent sur une base déjà peuplée. Le lot exporté est dans `database/seed_data/demo.json` ; les identités restent dans la table privée et les codes enfants sont attribués côté serveur.
+
+Sur la base locale existante, le nombre de dossiers est passé de 50 à 150, dont 142 à Siliana ; les 100 nouveaux dossiers sont répartis 20/20/20/20/20 et le groupe dédié contient 100 membres. Vérification : lint, 86 tests frontend, build et 2 tests backend ciblés réussis, couvrant le chargement répété et l'accès API par groupe. La suite backend de navigation élargie a été interrompue après plusieurs tests réussis en raison de sa durée sur cet hôte ; elle n'est pas déclarée validée pour cet incrément.
+
+## Logo « passage ouvert » intégré à MASAR — 5 décembre 2026
+
+Le pictogramme vectoriel validé dans Figma (deux portiques décalés bleu et vert, accent doré) remplace l’ancien `public/masar.svg`. L’asset commun est utilisé par le favicon, l’entrée publique, le login, la barre de navigation, les écrans de chargement et l’aperçu des documents. Les noms « MASAR » et « مسار » restent affichés dans les composants existants. Le logo institutionnel du ministère et son attribution sont conservés.
+
+Vérification : SVG valide, entrée publique inspectée sur ordinateur et mobile, lint, 86 tests frontend, build et un test backend ciblé réussis. L’application locale sert le nouvel asset sur `http://127.0.0.1:5173/masar.svg`.
+
+## Propositions de logo Figma et Canva — 5 décembre 2026
+
+Un troisième concept est créé dans Figma : deux portiques décalés forment un passage ouvert, avec les textes éditables « MASAR » et « مسار ». La capture du cadre final est conservée dans `design/masar/figma-concept-03.png`. Un concept distinct est créé dans Canva : quatre formes géométriques autour d’un centre ouvert, avec le nom bilingue dans le design. Son symbole est sauvegardé localement sous `design/masar/canva-proposal-symbol.png`. Le lecteur de miniatures Canva renvoie une page blanche alors que la structure du design contient un média visible séparément et le texte bilingue ; la page doit être contrôlée dans l’éditeur avant usage final. Aucun logo n’a été appliqué à l’application.
+
+Vérification : capture Figma et ressource Canva inspectées ; lint, 86 tests frontend, build et un test backend ciblé réussis.
+
+## Proposition alternative du logo — 5 décembre 2026
+
+À la suite du retour sur la silhouette organique de la première proposition, une seconde version figure dans `design/masar/logo-v2-*.svg`. Le pictogramme est un « M » architectural angulaire avec une ouverture centrale dorée ; il n’utilise ni courbe ni repères alignés. Les signatures française et arabe, l’icône et une planche PNG ont été rendues et inspectées, y compris à 32 px. Le logo de l’application n’est pas remplacé à ce stade. Les connecteurs Figma et Canva demandent tous deux une réauthentification ; aucun fichier cloud n’a été créé.
+
+Vérification : trois SVG valides, lint, 86 tests frontend, build et un test backend ciblé réussis.
+
+## Proposition de logo MASAR — 5 décembre 2026
+
+Nouveau concept vectoriel bilingue dans `design/masar/` : cinq repères reliés par un chemin, palette bleu profond, vert et doré. Les signatures française et arabe, l’icône et une planche de prévisualisation sont disponibles en SVG/PNG. Le logo actuel de l’application reste en place en attente du choix de la nouvelle identité visuelle. La connexion Figma demande une réauthentification ; aucun fichier Figma n’a été créé.
+
+Vérification : les trois SVG sont valides et les rendus PNG ont été inspectés. Lint, 86 tests frontend, build et un test backend ciblé réussis.
+
+## Titres des formulaires et collisions de pseudonymisation — 5 décembre 2026
+
+Un nom synthétique contenant « Parcours » provoquait son remplacement par « […] » dans les titres fixes de F15, notamment « Parcours scolaire » et « Parcours professionnel ». Les définitions des formulaires F01–F22 strictement identiques aux modèles publics versionnés du dépôt sont maintenant conservées après la projection de confidentialité du workspace. Les modèles modifiés et tous les contenus de dossier restent soumis à la projection. Un test backend crée une identité fictive provoquant la collision et vérifie à la fois les titres et le masquage du texte individuel.
+
+Vérification : lint, 86 tests frontend, build et 5 tests backend ciblés réussis. L’API locale a été redémarrée et répond avec `AI_MODE=local` et `IDENTITY_MODE=demo`.
+
+## Retrait de la carte interactive pour tous les profils — 5 décembre 2026
+
+Le panneau « Afficher la carte interactive » est retiré de la vue collective professionnelle, de la vue administrative et du dossier individuel. Les cinq cartes horizontales continuent d’ouvrir les étapes, y compris au clavier. Les synthèses sourcées, leurs sources et leur revue restent accessibles depuis les pages d’étape. La carte géographique de l’entrée publique reste indépendante de ce parcours.
+
+Vérification : lint, 86 tests frontend, build, 13 tests backend de navigation et 7 scénarios navigateur ciblés réussis. Ces scénarios couvrent les vues collective et administrative, le dossier individuel, les cinq étapes, les synthèses sourcées, l’historique et l’identité protégée. Le frontend local répond sur `http://127.0.0.1:5173/`.
+
+## Lecture du dossier enregistré par son référent — 5 décembre 2026
+
+Le dossier récemment enregistré par Khaled reste accessible sous son affectation directe ; le refus reproduit concernait la fiche « Informations personnelles ». La lecture détaillée par un éducateur ou psychologue est maintenant limitée au dossier qu’il a lui-même enregistré comme référent, avec rôle, centre, affectation directe, capacité et scope d’identité actifs. Les autres dossiers, les profils administratifs et les autres centres ne reçoivent pas cette lecture. La réponse générale et les exports restent pseudonymisés. La matrice définitive reste à valider dans `QUESTIONS_TO_VALIDATE.md`.
+
+Vérification : lint, 86 tests frontend, build, 2 tests backend ciblés et un parcours navigateur local réussis. La suite de confidentialité compte 9 réussites sur 10 ; l’échec restant est l’assertion préexistante d’export après révocation de groupe, car le profil de test conserve une autre affectation directe. Le navigateur confirme que la fiche détaillée du dossier enregistré par Khaled s’ouvre après correction, tandis que celle d’un dossier accessible seulement par affectation de groupe reste refusée.
+
+## Retrait de la carte secondaire dans la vue collective — 5 décembre 2026
+
+Le panneau « Afficher la carte interactive » est retiré de la vue collective des enfants suivis. Les cinq cartes d’étape, la recherche et la liste des dossiers autorisés restent accessibles. La carte interactive du dossier individuel et celle de la vue administrative restent disponibles.
+
+Vérification : lint, 86 tests frontend, build, test navigateur ciblé et 13 tests backend de navigation réussis. La suite backend complète, lente sur cet hôte, a été interrompue après plusieurs tests sans échec observé ; elle n’est pas déclarée validée pour cet incrément.
+
+## Roadmap horizontale et saisie vocale locale — 4 décembre 2026
+
+La vue collective et le dossier individuel partagent les cinq cartes du parcours. En vue collective, la sélection filtre les dossiers autorisés et conserve le groupe et la recherche en mémoire. Dans un dossier, chaque carte ouvre l’étape existante et reflète son statut officiel. La carte interactive, son repli 2D et les synthèses sourcées restent disponibles dans le panneau dédié.
+
+Les champs textuels éditables prennent en charge la dictée arabe et française via la passerelle CPU et Whisper Small Q5_1. Le professionnel relit le texte avant de l’insérer et enregistre explicitement le brouillon. La transcription n’ajoute aucun droit et le fichier audio reste en mémoire pendant le traitement. Voir [l’installation, les endpoints et les limites](VOICE_INPUT.md).
+
+Validation locale avec données synthétiques. Le lint, le build et les 86 tests frontend passent. Cinq scénarios Chromium couvrent les cartes, la navigation et le statut validé, le repli 2D, la recherche administrative et la dictée avec microphone simulé. Le test de dictée utilise le vrai modèle et confirme l’absence de sauvegarde automatique après insertion. La suite backend compte 158 réussites, dont les cinq nouveaux tests de dictée, et retrouve les cinq échecs de révocation déjà documentés pour le Forum, ses pièces jointes et l’export.
+
+## Conversations privées du Forum — 29 novembre 2026
+
+La messagerie locale propose à Khaled trois conversations individuelles de démonstration avec Nadia, Amina et Sana. Chaque participant voit le nom de son interlocuteur et la mention « Conversation privée » en français ou en arabe. Chaque fil contient un échange fictif sur l’organisation d’un atelier. Les brouillons de texte et les pièces sélectionnées restent associés à leur conversation.
+
+Les conversations sont créées dans le centre de démonstration de Siliana pour les membres synthétiques actifs de l’équipe. Les droits du Forum et l’appartenance au fil restent vérifiés côté serveur, y compris pour l’envoi et le téléchargement de pièces jointes. L’initialisation des trois fils a conservé les deux conversations existantes et une seconde exécution a donné le même résultat.
+
+Le lint, les 76 tests frontend, le build et quatre tests backend ciblés passent. Deux scénarios Chrome vérifient la conversation d’équipe, les trois fils privés, l’isolation des brouillons et l’interface mobile en arabe.
+
+La suite backend générale compte 153 tests réussis et retrouve les cinq échecs de révocation documentés dans l’incrément de recherche.
+
 ## Échange dans la messagerie du Forum — 29 novembre 2026
 
 Dans « Équipe pluridisciplinaire », Khaled Jebali échange avec Nadia Ben Amor, psychologue, et Amina Ayari, travailleuse sociale, sur la préparation d’un atelier. L’en-tête affiche les participants et leurs rôles en français ou en arabe. Les quatre messages fictifs ont été insérés dans la conversation existante du centre de démonstration de Siliana, après les deux premiers messages. Les douze messages préexistants ont été conservés et une seconde exécution a laissé la conversation identique.

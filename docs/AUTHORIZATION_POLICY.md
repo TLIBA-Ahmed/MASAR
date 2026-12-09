@@ -23,7 +23,7 @@ Les pièces jointes du Forum héritent du périmètre de leur publication ou con
 
 L’accès au dossier et l’accès à l’identité sont contrôlés séparément. La route dédiée exige une session active, un rôle professionnel, le centre et l’affectation actifs, `general.read`, une capacité et un scope d’identité. Social, éducation et psychologie peuvent recevoir le scope de lecture. Le profil éducateur limité conserve ses scopes restreints. Les administrateurs utilisent les projections par code. Une combinaison de rôles professionnels et administratifs reste sans accès nominatif tant qu’un sélecteur de contexte professionnel distinct n’est pas validé.
 
-Le mode `view=display` renvoie le nom bilingue et le code au composant professionnel courant. Les informations personnelles détaillées exigent en plus le rôle social actif. Les exports généraux, la carte, la recherche et le contexte de recommandation utilisent des projections pseudonymisées.
+Le mode `view=display` renvoie le nom bilingue et le code au composant professionnel courant. Les informations personnelles détaillées exigent le rôle social actif ou, pour un éducateur ou psychologue, une affectation individuelle active au dossier qu’il a lui-même enregistré comme référent, avec le scope `child.identity.read` non révoqué. Le centre, la session, le rôle, la finalité et la capacité restent contrôlés par `authz.identity_permitted`. Une affectation de groupe seule ne donne pas cette lecture détaillée. Les exports généraux, la carte, la recherche et le contexte de recommandation utilisent des projections pseudonymisées.
 
 ## Administration et formulaires
 

@@ -7,7 +7,7 @@ import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useLocale } from '../../i18n';
 import { useAppStore } from '../../stores/app';
 import type { Bi, Stage } from '../../types';
-import { TunisiaMap3D } from './TunisiaMap3D';
+import { StageRoadmap } from './StageRoadmap';
 import { unloadedCheckpoints } from './labels';
 import { useJourneyResource } from './useJourneyResource';
 
@@ -23,7 +23,6 @@ const pageSize = 12;
 
 export function AdministrationJourneyOverview({ stage }: { stage?: Stage }) {
   const { l, b, date, t } = useLocale();
-  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const initialCode = (params.get('code') ?? '').replace(/[^a-z\d-]/gi, '').slice(0, 40);
   const [typedCode, setCode] = useState<string | null>(null);
@@ -31,9 +30,19 @@ export function AdministrationJourneyOverview({ stage }: { stage?: Stage }) {
   const query = useDebouncedValue(code.trim());
   const [offset, setOffset] = useState(0);
   const group = params.get('group') ?? '';
+  const navigate = useNavigate();
+  const destination = (id: Stage) => {
+    const suffix = group ? '?' + new URLSearchParams({ group }) : '';
+    return `/child-journey/stages/${id}${suffix}`;
+  };
+  const openStage = (id: Stage) => void navigate(destination(id));
   const filter = new URLSearchParams({ q: query, limit: String(pageSize), offset: String(offset) });
   if (stage) filter.set('stage', String(stage));
   if (group) filter.set('group_id', group);
+  const countsFilter = new URLSearchParams(filter);
+  countsFilter.delete('stage');
+  countsFilter.delete('offset');
+  countsFilter.set('limit', '1');
   const {
     data: result,
     error,
@@ -43,20 +52,24 @@ export function AdministrationJourneyOverview({ stage }: { stage?: Stage }) {
     total: number;
     stages?: { stage: Stage; count: number }[];
   }>(`/admin/journeys/cases?${filter}`);
+  const { data: overview } = useJourneyResource<{ stages: { stage: Stage; count: number }[] }>(
+    stage ? `/admin/journeys/cases?${countsFilter}` : null,
+  );
   const { data: scope } = useJourneyResource<{
     groups: { id: string; name: Bi; status: string }[];
   }>('/admin/groups');
+  const counts = stage ? overview : result;
   const checkpoints = unloadedCheckpoints.map((item) => ({
     ...item,
-    childCount: result
-      ? (result.stages?.find((entry) => entry.stage === item.id)?.count ?? 0)
+    childCount: counts
+      ? (counts.stages?.find((entry) => entry.stage === item.id)?.count ?? 0)
       : undefined,
   }));
-  const resultsFirst = Boolean(!stage && (group || code.trim()));
   const roster = (
-    <Panel className="journey-roster">
+    <Panel className="journey-roster journey-admin-roster">
       <SectionHeading
         title={l('ملفات في النطاق الإداري', 'Dossiers du périmètre administratif')}
+        subtitle={stage ? b(stages[stage - 1].title) : undefined}
         actions={result && <Badge>{result.total}</Badge>}
       />
       {error ? (
@@ -81,7 +94,9 @@ export function AdministrationJourneyOverview({ stage }: { stage?: Stage }) {
                 </strong>
                 <small>{date(item.opened_at)}</small>
               </div>
-              <ArrowUpRight size={18} />
+              <span className="journey-admin-open">
+                {l('فتح الملف', 'Ouvrir le dossier')} <ArrowUpRight size={16} aria-hidden="true" />
+              </span>
             </Link>
           ))}
         </div>
@@ -110,7 +125,7 @@ export function AdministrationJourneyOverview({ stage }: { stage?: Stage }) {
   );
   return (
     <>
-      <div className="journey-work-search">
+      {stage && <div className="journey-work-search">
         <label className="search-input">
           <Search size={18} />
           <input
@@ -145,21 +160,12 @@ export function AdministrationJourneyOverview({ stage }: { stage?: Stage }) {
               </option>
             ))}
         </select>
-      </div>
-      {resultsFirst && roster}
-      {!stage && (
-        <TunisiaMap3D
-          overview
-          checkpoints={checkpoints}
-          selected={null}
-          onSelect={(id) =>
-            void navigate(
-              `/child-journey/stages/${id}${group ? '?' + new URLSearchParams({ group }) : ''}`,
-            )
-          }
-        />
-      )}
-      {!resultsFirst && roster}
+      </div>}
+      {!stage ? <StageRoadmap
+        checkpoints={checkpoints}
+        onSelect={(id) => { setOffset(0); openStage(id); }}
+        destination={destination}
+      /> : roster}
     </>
   );
 }

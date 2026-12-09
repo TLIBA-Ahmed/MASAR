@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="380" height="128" viewBox="0 0 380 128" role="img" aria-label="Logo MASAR مسار">
+  <g transform="translate(0 16)">
+    <rect width="96" height="96" rx="24" fill="#123E53"/>
+    <path d="M21 72 C21 62 29 57 38 57 C47 57 46 41 55 39 C64 37 65 48 72 43 C77 40 77 30 82 25" fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="21" cy="72" r="4.5" fill="#54BCA9"/>
+    <circle cx="38" cy="57" r="4.5" fill="#54BCA9"/>
+    <circle cx="55" cy="39" r="4.5" fill="#54BCA9"/>
+    <circle cx="72" cy="43" r="4.5" fill="#54BCA9"/>
+    <circle cx="82" cy="25" r="6" fill="#F4B942"/>
+  </g>
+  <text x="122" y="69" fill="#123E53" font-family="Inter, Arial, sans-serif" font-size="54" font-weight="700" letter-spacing="1">MASAR</text>
+  <text x="124" y="108" fill="#24765E" font-family="IBM Plex Sans Arabic, Noto Sans Arabic, Arial, sans-serif" font-size="32" font-weight="600" direction="rtl" unicode-bidi="plaintext" text-anchor="end">مسار</text>
+</svg>

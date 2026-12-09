@@ -17,7 +17,7 @@
   display: flex;
   width: 100%;
   min-width: 0;
-  height: 40px;
+  min-height: 44px;
   padding: 7px 12px;
   color: var(--muted);
 }
@@ -34,7 +34,7 @@
   width: 100%;
   min-width: 0;
   color: var(--text);
-  font-size: 11px;
+  font-size: 16px;
 }
 .global-search input:focus {
   border: 0;
@@ -59,7 +59,7 @@
   border: 1px solid var(--border);
   border-radius: 6px;
   padding: 3px 8px;
-  font-size: 11px;
+  font-size: 14px;
 }
 .global-search-mode:hover,
 .global-search-mode[aria-pressed='true'] {
@@ -378,7 +378,7 @@
   }
   .topbar .global-search {
     display: flex;
-    height: 38px;
+    min-height: 44px;
   }
   .topbar-actions > a.icon-button,
   .topbar-actions > .avatar {
@@ -394,7 +394,7 @@
     gap: 8px;
   }
   .context-choice {
-    font-size: 11px;
+    font-size: 14px;
     padding: 13px 10px;
     gap: 8px;
   }

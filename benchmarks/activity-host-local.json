@@ -1,0 +1,58 @@
+{
+  "os": "Windows-11-10.0.22000-SP0",
+  "architecture": "AMD64",
+  "cpu_model": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+  "physical_cores": 12,
+  "threads": 16,
+  "cpu_features": {
+    "sse4.2": true,
+    "avx": true,
+    "avx2": true,
+    "avx512f": false
+  },
+  "memory_gib": {
+    "total": 15.63,
+    "available": 2.1
+  },
+  "free_workspace_gib": 483.72,
+  "host_rss": {
+    "fastapi": {
+      "process_count": 1,
+      "rss_mib": 159.3
+    },
+    "model_gateway": {
+      "process_count": 1,
+      "rss_mib": 14.2
+    },
+    "inference_workers": {
+      "process_count": 0,
+      "rss_mib": 0.0
+    },
+    "indexer": {
+      "process_count": 0,
+      "rss_mib": 0.0
+    },
+    "activity_worker": {
+      "process_count": 0,
+      "rss_mib": 0.0
+    },
+    "postgresql": {
+      "process_count": 0,
+      "rss_mib": 0.0
+    },
+    "frontend": {
+      "process_count": 1,
+      "rss_mib": 89.0
+    },
+    "llama_cpp": {
+      "process_count": 0,
+      "rss_mib": 0.0
+    }
+  },
+  "docker": {
+    "engine": "linux x86_64 8131002368",
+    "masar_containers": [
+      "masar-db-1|791.1MiB / 7.573GiB"
+    ]
+  }
+}

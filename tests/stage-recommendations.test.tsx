@@ -2,6 +2,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StageRecommendationCards } from '../src/features/recommendations/StageContextualRecommendations';
+import { ActivityProposals } from '../src/features/recommendations/ActivityProposals';
+import * as journeyResource from '../src/features/child-journey/useJourneyResource';
 import i18n from '../src/i18n';
 import {
   centralRecommendationEngine,
@@ -60,7 +62,7 @@ describe('Recommandations contextuelles', () => {
     );
     expect(screen.getAllByRole('article')).toHaveLength(3);
     expect(
-      screen.getByRole('heading', { name: 'Recommandations intelligentes de l’étape' }),
+      screen.getByRole('heading', { name: 'Propositions pour cette étape' }),
     ).toBeTruthy();
     const expand = screen.getByRole('button', { name: 'Voir toutes les recommandations' });
     expect(expand.getAttribute('aria-expanded')).toBe('false');
@@ -70,7 +72,7 @@ describe('Recommandations contextuelles', () => {
     await act(async () => {
       await i18n.changeLanguage('ar');
     });
-    expect(screen.getByRole('heading', { name: 'التوصيات الذكية للمرحلة' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'مقترحات لهذه المرحلة' })).toBeTruthy();
     expect(screen.getByText('استمارة 1')).toBeTruthy();
     expect(document.documentElement.dir).toBe('rtl');
   });
@@ -110,6 +112,41 @@ describe('Recommandations contextuelles', () => {
       expect(feedback).toHaveBeenCalledWith('stage-run-form-0', 'DEFERRED', 'À revoir en réunion.'),
     );
     expect(generate).toHaveBeenCalledWith('CDIS-024', 3, context.fingerprint);
+    expect(retry).toHaveBeenCalledOnce();
+  });
+
+  it('ouvre une fiche arabe et soumet une nouvelle version pour revue', async () => {
+    const retry = vi.fn();
+    const job = {
+        id: 'job-1', candidateId: 'candidate-1', activityId: 'ACT-002', status: 'ready', mode: 'demo', canReview: true,
+        versions: [{ version: 1, status: 'draft', payload: {
+          title: 'الرسم الجماعي', language: 'ar', category: 'creativity', steps: ['شرح هدف النشاط'],
+          duration: 30, participants: 1, conditions: '', adaptations: '',
+          professional_notes: '', goal_skills: ['creativity'], materials: ['paper'],
+          source: { label: 'المكتبة', version: 1, path: '/library?activity=ACT-002' },
+        } }],
+    };
+    const resource = vi.spyOn(journeyResource, 'useJourneyResource').mockImplementation((path) => ({
+      error: false,
+      retry,
+      data: path?.endsWith('/job-1')
+        ? { ...job, versions: [{ ...job.versions[0], version: 2 }, ...job.versions] }
+        : path ? { jobs: [job] } : null,
+    }));
+    const review = vi.spyOn(centralRecommendationEngine, 'reviewActivityDraft').mockResolvedValue({});
+    await act(async () => i18n.changeLanguage('ar'));
+    render(<MemoryRouter><ActivityProposals caseId="CDIS-024" refresh={0} /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'فتح البطاقة' }));
+    expect(resource).toHaveBeenCalledWith('/cases/CDIS-024/recommendations/activity-proposals/job-1');
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByRole('textbox', { name: 'خطوات النشاط من الأرشيف' }).closest('[dir]')?.getAttribute('dir')).toBe('rtl');
+    fireEvent.change(dialog.getByRole('textbox', { name: 'سبب قرار المراجعة' }), {
+      target: { value: 'مراجعة مهنية' },
+    });
+    fireEvent.click(dialog.getByRole('button', { name: 'اعتماد البطاقة' }));
+    await waitFor(() => expect(review).toHaveBeenCalledWith('CDIS-024', 'job-1', {
+      version: 2, status: 'approved', notes: '', reason: 'مراجعة مهنية',
+    }));
     expect(retry).toHaveBeenCalledOnce();
   });
 });
