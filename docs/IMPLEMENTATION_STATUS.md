@@ -1,5 +1,23 @@
 # État de la migration Full Stack
 
+## Archivage des références et traces de vérification — 9 décembre 2026
+
+À la demande de pousser tous les fichiers restants, les 22 guides et formulaires de `document de referrence/document et formulaire/` et les traces locales de vérification `.playwright-mcp/` sont ajoutés au dépôt. Les documents de référence sont conservés sans modification ; les pages scannées inspectées sont des modèles vierges. Les traces concernent l’application locale et les données de démonstration. Cet ajout ne modifie aucun code applicatif ; les résultats de tests du dernier incrément restent ceux indiqués ci-dessous.
+
+## Recherche nominative dans les deux barres — 9 décembre 2026
+
+Les professionnels peuvent saisir directement un prénom, un nom ou un code enfant dans la barre supérieure et dans celle de l’accueil. Le bouton de bascule « Enfants » n’est plus nécessaire : les enfants autorisés apparaissent dans une section dédiée à côté des suggestions de pages et de documents. La recherche utilise le POST `/journeys/assigned/search`, après 300 ms, avec les contrôles serveur existants des affectations, des groupes et du scope d’identité. Les rôles administratifs n’effectuent pas de recherche nominative.
+
+Les noms affichés sont obtenus uniquement par le GET dédié `cases/{id}/identity?view=display` ; les suggestions conservent le code enfant. Aucun nom saisi n’est placé dans une URL ou un stockage du navigateur. Les résultats nominatifs restent éphémères, sont masqués immédiatement au changement de saisie ou de périmètre et leurs requêtes sont annulées à la fermeture. L’affichage est limité à cinq suggestions d’enfants.
+
+Vérifications : lint, 103 tests frontend et build réussis. Le test backend `test_private_name_search_rechecks_identity_scope_and_groups` passe. Vérification navigateur sur les deux barres avec le prénom synthétique « Nour », puis ouverture directe du dossier sans nom dans l’URL. Les deux échecs du précédent passage complet backend, documentés ci-dessous, restent hors de cet incrément.
+
+## Suggestions dans les deux barres de recherche — 9 décembre 2026
+
+La barre supérieure et la recherche de l’accueil partagent désormais les mêmes destinations bilingues : pages et onglets de dossiers du périmètre courant. Les pages sont proposées dès la frappe, puis les documents et ressources proviennent de l’API autorisée après 300 ms. Entrée conserve la page actuelle et place le focus dans les suggestions ; choisir un lien ouvre directement sa destination. Le renvoi systématique vers Intelligent Browser est supprimé de la barre supérieure. La recherche d’accueil dispose d’un bouton d’effacement et limite ses suggestions pour garder une liste utilisable.
+
+Vérifications : lint, 97 tests frontend et build réussis ; les six tests backend `test_search_bilingual_authorized` passent. Vérification navigateur sur les deux barres : suggestions Calendrier et F13, Entrée sans navigation, arabe sur mobile 390 px sans débordement horizontal. Le précédent passage complet backend s’est terminé avec 178 réussites, 5 tests ignorés et deux échecs préexistants dans `test_multiple_centres_are_selected_only_from_verified_assignments_after_identity` et `test_projection_and_permanent_codes` ; ces deux échecs restent à résoudre. Aucun déploiement externe.
+
 ## Logo du ministère sur la connexion — 8 décembre 2026
 
 À la demande de l’utilisateur, la refonte visuelle précédente de la page de connexion est annulée. La carte centrale, ses deux champs, les couleurs et la logique de session retrouvent leur présentation initiale. Le seul ajout visible est le logo local du ministère des Affaires sociales au centre de l’en-tête. Son texte alternatif suit la langue. Sur petit écran, il occupe une ligne dédiée pour rester lisible sans débordement horizontal.

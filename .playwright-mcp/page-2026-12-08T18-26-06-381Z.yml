@@ -1,0 +1,25 @@
+- generic [ref=e7]:
+  - banner [ref=e8]:
+    - link "مسار · MASAR" [ref=e9] [cursor=pointer]:
+      - /url: /
+    - generic "العربية | Français" [ref=e11]:
+      - button "العربية" [ref=e12] [cursor=pointer]
+      - button "Français" [ref=e14] [cursor=pointer]
+  - main [ref=e15]:
+    - generic [ref=e16]:
+      - heading "تسجيل الدخول" [level=1] [ref=e17]
+      - paragraph [ref=e18]: ادخل إلى مساحة عملك.
+      - generic [ref=e19]:
+        - generic [ref=e20]:
+          - text: الاسم الكامل
+          - emphasis [ref=e21]: "*"
+        - textbox "الاسم الكامل *" [disabled] [ref=e22]: Khaled Jebali
+      - generic [ref=e23]:
+        - generic [ref=e24]:
+          - text: كلمة المرور
+          - emphasis [ref=e25]: "*"
+        - generic [ref=e26]:
+          - textbox "كلمة المرور * إظهار كلمة المرور" [disabled] [ref=e27]: "1234"
+          - button "إظهار كلمة المرور" [ref=e28] [cursor=pointer]
+      - button "جارٍ الاتصال…" [disabled] [ref=e34]
+  - contentinfo [ref=e33]: بيانات اصطناعية للتجربة فقط

@@ -1,0 +1,120 @@
+- generic [ref=e35]:
+  - banner [ref=e36]:
+    - generic [ref=e37]:
+      - generic [ref=e38]:
+        - link "مسار — الصفحة الرئيسية" [ref=e39] [cursor=pointer]:
+          - /url: /child-journey
+          - generic [ref=e40]:
+            - strong [ref=e41]: مسار
+            - text: MASAR
+        - img "الجمهورية التونسية — وزارة الشؤون الاجتماعية" [ref=e43]
+      - generic [ref=e149]:
+        - strong [ref=e150]: مركز الدفاع والإدماج الاجتماعي بسليانة
+        - generic [ref=e151]: سليانة
+    - search [ref=e153]:
+      - searchbox "البحث الشامل في مسار" [ref=e157]
+      - generic [ref=e158]: Ctrl K
+      - button "الأطفال" [ref=e159] [cursor=pointer]
+    - generic [ref=e53]:
+      - generic "العربية | Français" [ref=e54]:
+        - button "العربية" [ref=e55] [cursor=pointer]
+        - button "Français" [ref=e57] [cursor=pointer]
+      - button "الإشعارات" [ref=e59] [cursor=pointer]
+      - link "المنتدى" [ref=e63] [cursor=pointer]:
+        - /url: /network
+      - button "القائمة المهنية" [ref=e67] [cursor=pointer]:
+        - generic [aria-hidden] [ref=e68]: خا
+  - generic [ref=e71]:
+    - generic [ref=e678]:
+      - navigation "مسار التنقل" [ref=e679]:
+        - list [ref=e680]:
+          - listitem [ref=e681]:
+            - link "المسار" [ref=e682] [cursor=pointer]:
+              - /url: /child-journey
+          - listitem [ref=e683]:
+            - text: /
+            - link "المرحلة 3 · التأهيل والمرافقة" [ref=e684] [cursor=pointer]:
+              - /url: /child-journey/stages/3
+          - listitem [ref=e685]:
+            - text: /
+            - link "ملف الطفل" [ref=e686] [cursor=pointer]:
+              - /url: /cases/CDIS-024?fromStage=3
+          - listitem [ref=e687]:
+            - text: /
+            - generic [ref=e688]: المرحلة 3 · التأهيل والمرافقة
+      - generic "الطفل في هذا الملف" [ref=e689]:
+        - strong [ref=e690]: آدم بن سالم
+        - generic [ref=e691]: CDIS-024
+    - main [ref=e72]:
+      - button "رجوع" [ref=e237] [cursor=pointer]
+      - article [ref=e692]:
+        - generic [ref=e693]:
+          - heading "التأهيل والمرافقة" [level=1] [ref=e695]
+          - button "المصادقة على المرحلة" [ref=e697] [cursor=pointer]
+        - generic [ref=e700]:
+          - strong [ref=e701]: آدم بن سالم
+          - generic [ref=e702]: المرحلة الحالية
+          - generic [ref=e703]: الدورة 1
+          - generic [ref=e704]: الفترة غير موثقة
+          - generic [ref=e705]: 6/10 مراحل فرعية موثقة
+        - link "المكتبة التربوية" [ref=e706] [cursor=pointer]:
+          - /url: /library
+        - tablist "أقسام المرحلة" [ref=e709]:
+          - tab "الملخص" [selected] [ref=e710] [cursor=pointer]
+          - tab "الاستمارات" [ref=e711] [cursor=pointer]
+          - tab "الأهداف" [ref=e712] [cursor=pointer]
+          - tab "المتابعة" [ref=e713] [cursor=pointer]
+        - generic [ref=e714]:
+          - tabpanel "الملخص" [ref=e716]:
+            - generic [ref=e717]:
+              - heading "ملخص المرحلة" [level=2] [ref=e718]
+              - status [ref=e719]: جارٍ تحميل مساحة العمل…
+          - generic [ref=e720]:
+            - group [ref=e721]:
+              - generic "مساعد هذه المرحلة" [ref=e722] [cursor=pointer]
+            - complementary "متابعة الطفل" [ref=e723]:
+              - generic [ref=e724]:
+                - generic [ref=e725]:
+                  - heading "الحضور والغياب" [level=2] [ref=e730]
+                  - generic [ref=e731]:
+                    - link "المجموعات" [ref=e732] [cursor=pointer]:
+                      - /url: /cases/CDIS-024?tab=groups
+                    - link "عرض سجل الحضور" [ref=e738] [cursor=pointer]:
+                      - /url: /cases/CDIS-024?tab=activities
+                - list [ref=e741]:
+                  - listitem [ref=e742]:
+                    - link "الرسم الجماعي 16 نوفمبر 2026 مبرمجة" [ref=e743] [cursor=pointer]:
+                      - /url: /attendance?caseId=CDIS-024&session=session-demo
+                      - generic [ref=e744]:
+                        - text: الرسم الجماعي
+                        - generic [ref=e745]: 16 نوفمبر 2026
+                      - generic [ref=e746]: مبرمجة
+                  - listitem [ref=e747]:
+                    - link "تحدي التعاون 11 نوفمبر 2026 حاضر" [ref=e748] [cursor=pointer]:
+                      - /url: /attendance?caseId=CDIS-024&session=session-13
+                      - generic [ref=e749]:
+                        - text: تحدي التعاون
+                        - generic [ref=e750]: 11 نوفمبر 2026
+                      - generic [ref=e751]: حاضر
+            - generic [ref=e752]:
+              - heading "المهنيون المساهمون" [level=2] [ref=e753]
+              - list [ref=e754]:
+                - listitem [ref=e755]:
+                  - generic [ref=e756]:
+                    - strong [ref=e757]: خالد الجبالي
+                    - generic [ref=e758]: مربّ مختص
+                - listitem [ref=e759]:
+                  - generic [ref=e760]:
+                    - strong [ref=e761]: سناء الهمامي
+                    - generic [ref=e762]: الإدارة
+        - navigation "التنقل بين المراحل" [ref=e763]:
+          - link "المرحلة السابقة" [ref=e764] [cursor=pointer]:
+            - /url: /cases/CDIS-024/stages/2
+          - link "المرحلة التالية" [ref=e765] [cursor=pointer]:
+            - /url: /cases/CDIS-024/stages/4
+    - contentinfo [ref=e143]:
+      - generic [ref=e144]: نموذج تجريبي — Social Tech Challenge
+      - generic [ref=e145]:
+        - text: محفوظ في قاعدة مسار المحلية
+        - generic [ref=e147]: ·
+        - generic [ref=e148]: بيانات اصطناعية فقط
