@@ -185,8 +185,8 @@ describe('Recherche instantanée autorisée par API', () => {
     await advance(299);
     expect(request).not.toHaveBeenCalled();
     await advance(1);
-    expect(request).toHaveBeenCalledTimes(1);
-    const signal = request.mock.calls[0][2]?.signal as AbortSignal;
+    expect(request.mock.calls.filter((c) => c[0] === '/search')).toHaveLength(1);
+    const signal = request.mock.calls.find((c) => c[0] === '/search')![2]?.signal as AbortSignal;
     expect(view.container.querySelectorAll('mark').length).toBeGreaterThan(0);
     fireEvent.change(input, { target: { value: 'coopération' } });
     expect(signal.aborted).toBe(true);

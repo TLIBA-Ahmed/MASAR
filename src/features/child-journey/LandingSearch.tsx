@@ -4,6 +4,8 @@ import { FileText, Search, X } from 'lucide-react';
 import { useSearchDestinations } from '../../hooks/useSearchDestinations';
 import { useIntelligentSearch } from '../../hooks/useIntelligentSearch';
 import { useLocale } from '../../i18n';
+import { useChildSearch } from '../../hooks/useChildSearch';
+import { ChildSearchResults } from '../../components/search/ChildSearchResults';
 import { SearchResults } from '../../components/search/SearchResults';
 
 export function LandingSearch() {
@@ -13,7 +15,9 @@ export function LandingSearch() {
   const root = useRef<HTMLFormElement>(null);
   const response = useIntelligentSearch(query);
   const destinations = useSearchDestinations(query);
-  const hasResults = destinations.length + response.results.length > 0;
+  const childSearch = useChildSearch(open ? query : '');
+  const hasResults =
+    destinations.length + response.results.length + childSearch.children.length > 0;
   const close = () => setOpen(false);
   return (
     <form
@@ -39,7 +43,9 @@ export function LandingSearch() {
           id="journey-intelligent-search"
           type="search"
           value={query}
-          maxLength={300}
+          maxLength={200}
+          autoCorrect="off"
+          spellCheck={false}
           autoComplete="off"
           aria-expanded={open && Boolean(query.trim())}
           aria-controls="journey-home-suggestions"
@@ -58,8 +64,8 @@ export function LandingSearch() {
             }
           }}
           placeholder={l(
-            'ابحث عن صفحة أو تبويب أو وثيقة',
-            'Rechercher une page, un onglet ou un document',
+            'ابحث عن طفل أو صفحة أو وثيقة',
+            'Rechercher un enfant, une page ou un document',
           )}
         />
         {query && (
@@ -94,6 +100,7 @@ export function LandingSearch() {
               ))}
             </section>
           )}
+          <ChildSearchResults children={childSearch.children} onOpen={close} />
           {response.results.length > 0 && (
             <section>
               <h3>{l('وثائق وموارد مصرح بها', 'Documents et ressources autorisés')}</h3>
@@ -107,11 +114,13 @@ export function LandingSearch() {
             </section>
           )}
           <p role="status">
-            {response.pending
+            {response.pending || childSearch.pending
               ? l('جارٍ البحث…', 'Recherche…')
-              : !hasResults
-                ? l('لا توجد نتائج ضمن نطاقك.', 'Aucun résultat dans votre périmètre.')
-                : null}
+              : childSearch.error
+                ? l('تعذر البحث عن الأطفال.', 'La recherche d’enfants est indisponible.')
+                : !hasResults
+                  ? l('لا توجد نتائج ضمن نطاقك.', 'Aucun résultat dans votre périmètre.')
+                  : null}
           </p>
         </div>
       )}

@@ -11,6 +11,7 @@ vi.mock('../src/hooks/useWorkspace', () => ({
   }),
 }));
 vi.mock('../src/hooks/useIntelligentSearch', () => ({
+  searchDebounceMs: 300,
   useIntelligentSearch: (query: string) => ({
     pending: false,
     results: query.toLowerCase().includes('f13')
