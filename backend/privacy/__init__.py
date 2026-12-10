@@ -124,6 +124,37 @@ def project_workspace_with_canonical_forms(privacy_service,value):
     return projected
 
 
+def preserve_staff_names(db,original,projected):
+    """Restore verified staff names on administration account responses.
+
+    Staff surnames can coincide with synthetic child names, which the child
+    dictionary would otherwise erase (e.g. "Khaled Jebali" -> "Khaled"). A field
+    is restored only when the original value equals the authoritative
+    employees record for that id, so no child narrative can ride along.
+    """
+    pairs=[]
+    def collect(source,target):
+        if isinstance(source,dict) and isinstance(target,dict):
+            if isinstance(source.get('id'),str) and isinstance(source.get('roles'),list):
+                pairs.append((source,target))
+            for key,item in source.items():
+                collect(item,target.get(key))
+        elif isinstance(source,list) and isinstance(target,list):
+            for item,other in zip(source,target):collect(item,other)
+    collect(original,projected)
+    if not pairs:return projected
+    from ..db import rows
+    staff={r['id']:r['payload'] for r in rows(db,'SELECT id,payload FROM employees WHERE id=ANY(:ids)',
+                                                 ids=[source['id'] for source,_ in pairs])}
+    for source,target in pairs:
+        record=staff.get(source['id'])
+        if not record:continue
+        for field in ('name','specialty'):
+            if field in source and source[field]==record.get(field):
+                target[field]=source[field]
+    return projected
+
+
 def preserve_journey_labels(projected):
     """Use the public catalogue for fixed workflow labels on journey routes."""
     from ..journey.catalogue import STAGES

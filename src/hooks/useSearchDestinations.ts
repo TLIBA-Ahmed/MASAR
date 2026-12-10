@@ -1,5 +1,6 @@
 import { useWorkspace } from './useWorkspace';
 import { normalize } from '../services/search';
+import { phoneticMatch, textKeys } from '../services/phonetic';
 import { features } from '../config/features';
 
 interface Destination {
@@ -126,36 +127,47 @@ const tabs = [
   { key: 'history', ar: 'تاريخ الملف', fr: 'Historique du dossier', terms: 'suivi' },
 ];
 
-function matches(destination: Destination, query: string) {
+function exactMatch(destination: Destination, query: string) {
   const words = normalize(query).split(' ').filter(Boolean);
   const haystack = normalize(`${destination.ar} ${destination.fr} ${destination.terms ?? ''}`);
   return words.length > 0 && words.every((word) => haystack.includes(word));
 }
 
+// Arabic typed for a French label, French for Arabic, or Derja/Arabizi spellings.
+function soundsLike(destination: Destination, query: string) {
+  const words = normalize(query).split(' ').filter(Boolean);
+  const raw = `${destination.ar} ${destination.fr} ${destination.terms ?? ''}`;
+  const haystack = normalize(raw);
+  const keys = textKeys(raw);
+  return (
+    words.length > 0 && words.every((word) => haystack.includes(word) || phoneticMatch(word, keys))
+  );
+}
+
 export function useSearchDestinations(query: string) {
   const { cases, session } = useWorkspace();
   if (!session) return [];
-  const availablePages = pages
-    .filter((page) => {
-      if (page.scope === 'case') return session?.role !== 'national_admin';
-      if (page.scope === 'knowledge') return session?.capabilities?.includes('knowledge.read');
-      if (page.scope === 'network') return features.professionalNetwork;
-      if (page.scope === 'admin') return session?.capabilities?.includes('platform.admin.read');
-      if (page.scope === 'access-request')
-        return session?.capabilities?.includes('form.access.request');
-      if (page.scope === 'professional') return session?.role !== 'national_admin';
-      return true;
-    })
-    .filter((page) => matches(page, query));
-  const availableTabs = cases
-    .flatMap((folder) =>
-      tabs.map((tab) => ({
-        path: `/cases/${encodeURIComponent(folder.id)}?tab=${tab.key}`,
-        ar: `${tab.ar} · ${folder.id}`,
-        fr: `${tab.fr} · ${folder.id}`,
-        terms: `${tab.terms} ${folder.id}`,
-      })),
-    )
-    .filter((tab) => matches(tab, query));
-  return [...availablePages, ...availableTabs].slice(0, 12);
+  const availablePages = pages.filter((page) => {
+    if (page.scope === 'case') return session?.role !== 'national_admin';
+    if (page.scope === 'knowledge') return session?.capabilities?.includes('knowledge.read');
+    if (page.scope === 'network') return features.professionalNetwork;
+    if (page.scope === 'admin') return session?.capabilities?.includes('platform.admin.read');
+    if (page.scope === 'access-request')
+      return session?.capabilities?.includes('form.access.request');
+    if (page.scope === 'professional') return session?.role !== 'national_admin';
+    return true;
+  });
+  const availableTabs = cases.flatMap((folder) =>
+    tabs.map((tab) => ({
+      path: `/cases/${encodeURIComponent(folder.id)}?tab=${tab.key}`,
+      ar: `${tab.ar} · ${folder.id}`,
+      fr: `${tab.fr} · ${folder.id}`,
+      terms: `${tab.terms} ${folder.id}`,
+    })),
+  );
+  const candidates = [...availablePages, ...availableTabs];
+  // Sound-alike matches only when the typed text matches nothing directly.
+  const exact = candidates.filter((item) => exactMatch(item, query));
+  const found = exact.length ? exact : candidates.filter((item) => soundsLike(item, query));
+  return found.slice(0, 12);
 }
